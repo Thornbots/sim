@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Reject `compare_runs` comparisons with no shared records, malformed trace
+  objects or missing object fields. Keep optional outputs optional and report
+  which absent/empty files were not compared; require finite numeric tolerance.
+
 - Stop tracking colcon `build/`, `install/` and `log/` output from a 2026-10-02
   test run, and ignore those directories at the package root.
 - Publish one run summary for every guarded integration suite. Use its verdict
