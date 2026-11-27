@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Hold AMCL to lockstep in every producer-chain E2E stage. AMCL answers every
+  scan, `map_pose_publisher` uses an answer only 50 ms after its scan and waits
+  for it, and AMCL starts from the spawn prior at 5 s with `amcl_seed`. AMCL's
+  compute time, wall-timed `/initialpose` retries and time-seeded draws had
+  chosen RELOCALIZE, and with it the `mcb_match` route and drive-phase hit rate,
+  by host CPU.
 - Reject `compare_runs` comparisons with no shared records, malformed trace
   objects or missing object fields. Keep optional outputs optional and report
   which absent/empty files were not compared; require finite numeric tolerance.
