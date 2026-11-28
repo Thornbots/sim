@@ -14,6 +14,12 @@
   compute time, wall-timed `/initialpose` retries and time-seeded draws had
   chosen RELOCALIZE, and with it the `mcb_match` route and drive-phase hit rate,
   by host CPU.
+- Record the Gazebo pane with a follow camera: the `FollowCamera` gz GUI plugin
+  frames our robot and the nearest opponent at native resolution, smoothed in
+  sim time, so MCB and localization videos need no digital zoom.
+  `record_e2e.py capture --camera preset` keeps the fixed view.
+- Recolor the localization RViz trails with Okabe-Ito colours and nested
+  widths, mark the robot with a white disc and heading arrow, and dim lidar.
 - Reject `compare_runs` comparisons with no shared records, malformed trace
   objects or missing object fields. Keep optional outputs optional and report
   which absent/empty files were not compared; require finite numeric tolerance.
