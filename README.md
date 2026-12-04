@@ -74,7 +74,7 @@ current Gazebo truth and reports RMS/p95/max error, together with local
 and global pose errors, global xy std and pose age. The proposed held-position
 p95 gate is 0.35 m; `AMCL_RELAY_BASELINE=1` records the old policy without
 applying that new gate. Use a fresh `MMM_EVIDENCE_DIR` for every repeat.
-The [dated investigation](../docs/investigations/absolute-relocalize-2026-11-11.md)
+The [dated investigation](../docs/investigations/absolute-relocalize-2026-11-11.html)
 records three runs per team before and after. Hosted scheduling and this
 low-speed fixture do not establish physical robot accuracy.
 
@@ -99,6 +99,10 @@ With a display, both suites open a Gazebo view over the drive loop and an
 RViz view of the field map, lidar and recent pose trails. The trails compare
 Gazebo truth, raw odometry translated by its boot position, and EKF odometry
 before map correction. The drift suite also shows the corrected map pose.
+Trails use the colour-blind-safe Okabe-Ito colours, widest first so overlaps
+stay visible: truth white (the robot is a dark-rimmed white disc with a heading arrow),
+raw odometry orange `#E69F00`, EKF sky blue `#56B4E9` and map pose magenta
+`#CC79A7`. Lidar points are small, translucent light grey.
 The EKF suite displays the saved field map for reference with its map
 backend disabled. Use `headless:=true` to skip the two viewers.
 
@@ -295,7 +299,7 @@ as on the aiming bench, and `process_noise_accel:=` sets the tracker's.
 the tracker's radius noise, initial radius and radius prior standard deviation;
 empty values use the node defaults declared in `target_tracker.cpp`.
 `log_innovations:=true` opts into the tracker's innovation diagnostics.
-`emit_normal:=true normal_yaw_noise_rad:=0.1` sends plate normals
+`emit_normal:=true` sends plate normals
 ([emulator model](#target-driver--cv-target-emulator)), `normal_flip_probability:=` mirrors some,
 and `use_measured_normal:=false` makes the tracker ignore them.
 The [G.1 investigation](docs/cv-estimation-g1-2026-10-15.md#matched-radius-and-prior-trials)
@@ -437,19 +441,19 @@ outside the launch tree to clean up:
   SIGINT to the launch leader on interruption.
 - The firmware process has its own process group on purpose, so a group SIGINT
   cannot kill it mid-tick; it exits when gz closes its stdin.
-- The checker rejects SIGTERM/SIGKILL escalation and notes every non-zero node
-  exit, including -2. The run summary requires clean teardown.
-- `gz_bridge` frees its ROS context before `main` returns
-  ([`src/gz_bridge.cpp`](src/gz_bridge.cpp)). `ros_gz_bridge`'s node is
-  referenced from its own handles, services and timer, so with the global context the participant
-  and rmw's graph-listener thread outlived `main` and Fast DDS's singleton
-  destroyed the participant under that thread (SIGSEGV or `pure virtual method
-  called`, about 2% of early interrupts). Teardown is bounded: three seconds after
-  `spin()` returns a watchdog leaves with a message on stderr (`teardown exceeded 3 s`,
-  once in about 1,000 exits before it existed), and `GZ_BRIDGE_ABORT_ON_HANG=1` aborts for a core.
-  `tools/bridge_teardown_stress.py N MIN MAX OUT` hunts for a regression: it interrupts four
-  bridges and three subscribers together after a random delay and counts bridge deaths and
-  watchdog exits.
+- The checker reports SIGTERM/SIGKILL escalation and nonzero node exits.
+  When the E2E supervisor verifies that it reaped the owned stack and the
+  native result is complete, a termination after shutdown is recorded in
+  `teardown` without changing the scored verdict. An incomplete result or
+  an unverified process group still fails.
+- The coordinated E2E launch uses UDP for ROS transport in the sim launch
+  and for the UART and robot nodes. The spawn verifier releases its Gazebo
+  client once it has confirmed the spawn. The scorer disconnects its
+  Gazebo truth subscriptions before stopping the publishers. `gz_bridge`
+  takes SIGINT/SIGTERM on the executor thread,
+  disconnects its Gazebo subscriptions, and destroys its ROS context on
+  that thread. The launch supervisor still bounds a stuck shutdown.
+  `tools/bridge_teardown_stress.py N MIN MAX OUT` exercises concurrent exits.
 
 `tools/lifecycle_check.sh` is the acceptance test. For each of `mcb_parked`,
 `mcb_drive`, `mcb_match` and `tracking` it ends a run by completion, Ctrl-C
@@ -829,7 +833,20 @@ the aiming path uses raw `odom` and bypasses both navigation corrections.
 Missing
 stamped TF is reported as unavailable; latest TF is never substituted to
 calculate these errors. `ros2 run sim compare_runs LOG_DIR_A LOG_DIR_B`
-prints the first record where two runs' logs diverge.
+prints the first record where two runs' logs diverge. It compares JSON object
+records in `shots.jsonl`, `states.jsonl`, `poses.jsonl` and `route.jsonl`.
+Files absent on both sides are reported as unexamined; empty optional files
+are allowed when another shared file contains usable records. Missing counterparts,
+malformed records, missing object fields and unequal record sequences fail.
+Each record needs a finite numeric stamp (`t`, or `t_fire` for CV shots)
+and its core payload: boolean `hit` for shots; boolean `valid`, finite
+`centre_xy_m` and three finite `vel_err` components for states; two finite
+`truth_xy` components for poses/routes. Extra fields and null optional
+diagnostics (such as unavailable stamped TF) are preserved. Empty objects,
+metadata-only records and invalid core types fail even alongside valid streams.
+No shared usable records also fails, including two empty directories or empty logs.
+A comparison pass describes only the available traces; it does not establish
+scored-stage completion or replace the suite and native log-checker gates.
 `poses.jsonl` samples head-TF and localization at 20 Hz even when tracking
 is lost and no shots fire. Every parked cell requires at least 95% finite
 stamped map-localization samples, p95 error at most 0.15 m and maximum error
@@ -941,8 +958,9 @@ Capture accepts every [suite runner](#run-the-tests) suite and forwards
 `name:=value` launch arguments, for example `scenario:=odom_stuck` for
 `localization_drift`. For the MCB stages, build the selected firmware backend
 as described in [MCB emulator](#mcb-emulator). Capture shows RViz for aim and
-tracking. Localization, EKF and the MCB stages tile RViz left and Gazebo right.
-The default capture pace is `real_time_factor:=1.0` for aim and
+tracking. Localization, EKF and the MCB stages tile RViz left and Gazebo right,
+with the Gazebo view under the [follow camera](#follow-camera) (`--camera preset`
+keeps the fixed preset view instead). The default capture pace is `real_time_factor:=1.0` for aim and
 tracking and `0.5` for the other suites. The take directory keeps the desktop
 video, clock samples, launch logs and [run summary](#run-summary). Capture
 and render both use the summary verdict. Render requires PASS.
@@ -953,9 +971,27 @@ intervals where available and cutting jumps in the simulation clock. The
 banner shows the suite verdict, absolute sim time and available cell or
 segment labels. Match videos also show run-wide Sentry referee credits per
 scored shot from the summary. Use `--start` and `--end` with absolute sim
-seconds to choose a window or `--gz-zoom` to crop the MCB Gazebo pane.
+seconds to choose a window. `--gz-zoom` crops the MCB Gazebo pane of
+`--camera preset` takes; follow-camera takes are already framed at native
+resolution and need no zoom.
 `--pr-clip` also writes a 960×540
 `<output-stem>-pr.mp4` with up to 30 seconds of the render, under 10 MB.
+
+### Follow camera
+
+`src/gui/FollowCamera.cpp` is a gz GUI plugin in each recording preset
+(`rviz/*-gz.config`). It stays idle until `/gui/follow_camera`
+(`gz.msgs.Boolean`) enables it; the recorder does so once the windows are
+placed. It then moves the 3D view's own camera, so the pane is rendered at its
+on-screen size rather than cropped from a wide shot, and it costs no extra
+render pass. The camera keeps the preset's world yaw and pitch, aims midway
+between our robot (`<robot>`, default `sentry`) and the nearest listed
+`<target>` within `max_span`, and backs off until both fit, never closer than
+`min_width` metres across. A new target must be a quarter nearer to take over.
+Motion is a critically damped spring stepped in sim time from `/world/field/clock`
+with robot-velocity feed-forward (`include/sim/follow_camera.hpp`), so it does
+not lag a steadily driving robot and repeats with the sim, not the wall clock.
+Every `Settings` field can be set as a child element of the plugin.
 
 ## Notes
 
@@ -1044,9 +1080,7 @@ collision hulls, sensor/muzzle frames, head joint origins and armor faces. It wa
 imported once into `urdf/sentry_v2/`; there is no generator, so edit the URDF and
 meshes directly when the CAD changes. `thornbots_pkg` carries matching visual
 assets and TF geometry, and `test_cv_bench.cpp` checks the two agree. See
-[robot geometry](../thornbots_pkg/README.md#robot-geometry) for frame conventions
-and the [dated investigation](../docs/investigations/sentry-cad-2026-10-26.md)
-for the archive checksum, derivation and validation.
+[robot geometry](../thornbots_pkg/README.md#robot-geometry) for frame conventions.
 
 The yaw bearing is centred on the chassis axis; zero pitch points the gun
 horizontally along +x, and the origin is on the ground under the chassis centre.
@@ -1074,8 +1108,8 @@ the plates are corrected.
 Not from the CAD: mass/inertia (the export's gram-scale values are not
 credible), chassis collision, wheels and suspension (travel +-2 cm, 2200 N/m
 per corner, damping), pitch limits (+-0.6 rad), controllers, plugins and topics
-remain the earlier approximations. The two odometry pods are omitted; see the
-[odometry pod table](../docs/investigations/sentry-cad-2026-10-26.md#odometry-pods).
+remain the earlier approximations. The two
+[odometry pods](../thornbots_pkg/README.md#odometry-pods) are omitted.
 
 `sentry_v2.urdf.xacro` wraps the URDF for gz: colours, the lidar and camera
 sensors and the plugins.
@@ -1571,9 +1605,15 @@ datasheet estimates; measure them on the robot. Set both to 0 for the old
 
 `emit_normal` (off) adds each plate's outward normal in the camera body
 frame with `has_normal`, as keypoint PnP would: rotated about world up by
-`normal_yaw_noise_rad` (0) noise, reported as `normal_yaw_std`, and with
-`normal_flip_probability` (0) replaced by IPPE's mirrored solution, the
-normal reflected about the line of sight. `bench_world` takes the same three
+Gaussian noise whose std, also reported as `normal_yaw_std`, is
+`roi_depth_node`'s [pixel-noise model](../Realsense_ROI_Depth_Rectifier/README.md#keypoint-plate-pose)
+(`include/sim/normal_noise_model.hpp`) for `normal_keypoint_px_std` (1 px) on
+the placeholder plate at the D435's 615 px focal length, floored at
+`normal_yaw_std_floor_rad` (0.03). Yaw is weak head-on, where the std reaches
+pi, and about 0.05 rad at 45 degrees and 3 m. A noisy normal facing away from
+the camera is withheld, as the node drops that solve. With
+`normal_flip_probability` (0) the normal is replaced by IPPE's mirrored
+solution, reflected about the line of sight. `bench_world` takes the same
 parameters, drawn after its position noise so those draws are unchanged.
 
 ### target_state_truth: the aiming bench's perfect knowledge
@@ -1821,7 +1861,9 @@ Each holds physics at its node's own tick and waits for an ack group `a|b`: the 
 `~/tx_ack/<type>` (the frame reached its queue) or the producer's none-mark (nothing to
 send this tick). Chains: `cv_target` (40 Hz), `detector` (60 Hz, through selector and
 tracker; the tracker is told to run `process_delay_s` 25 ms after the capture so it, and
-its stamp, sit on a hold), `nav` (10 Hz), `ekf` (counted acks: one relay frame or mark
+its stamp, sit on a hold), `manager` (`target_manager`'s 5 ms decision grid, acked per
+tick on `/target_manager/tick_ack`, so a confidence-decay clear decided between frames
+reaches the firmware at its tick), `nav` (10 Hz), `ekf` (counted acks: one relay frame or mark
 per tick, including a none-mark for invalid map results when stamped TF or
 fresh backend covariance is unavailable; the stock EKF's period is set to 34 ms, a whole number of ms, and it takes its
 phase from the first non-zero clock, which `boot_hold_s` fixes) and `scan` (rf2o's quality
@@ -1875,13 +1917,29 @@ The other inputs that used to depend on message timing are keyed by stamp too:
   not run-to-run identical. Its absolute corrections now affect firmware
   navigation; parked aim continues in raw odometry. A per-EKF map result
   (including invalid results) keeps lockstep live without making AMCL particles
-  deterministic.
+  deterministic. AMCL answers every scan, the `scan` chain waits until
+  `map_pose_publisher` has seen it, and that publisher answers an EKF tick only once
+  AMCL has answered every scan `AMCL_DELAY_S` (50 ms) or more before it, using only
+  those. AMCL starts from the spawn prior at the first scan from 5 s with
+  `amcl_seed` (default 1), whatever its wall-timed activation and `/initialpose`
+  did ([lockstep AMCL](../sentry_localization/README.md#configamclyaml)). Before this,
+  AMCL's compute time and start chose RELOCALIZE, so the route and the drive-phase
+  engagement followed host load
+  ([measurements](../docs/investigations/drive-wallclock-2026-11-27.html)).
 
 Run-to-run differences are located with `MCB_UART_TRACE=<file>`, which makes the MCB
 plugin log `<sim ns> <bytes> <hex>` for every Jetson-to-MCB read; diff two runs' traces to see
 the first frame that reached the firmware on a different step. The measurements and the
 remaining work are in the
 [T17 investigation](docs/t17-consistent-runs-2026-11-05.md).
+
+In epoch-zero runs the MCB publishes clock zero until physics is released.
+The first 1 ms hold continues until the pose probe sees the EKF output and
+the pose-consumption endpoints. This lets the EKF start its timer at that
+same first positive clock even if the process is late. Waypoint navigation
+and the scorer subscribe reliably to the held clock. The scoring window
+counts advancing simulation time and has a wall-clock guard for stalled
+ticks.
 
 `/sim/lockstep/status` reports holds, per-chain wall wait and timeout counts.
 The harness requires fresh status, at least one hold, and zero timeouts;
@@ -1947,7 +2005,8 @@ t=0, verified in the paused scene. The EKF starts at epoch zero from the
 spawn team's start (`seed_known_team:=blue`, which skips only its wait for
 referee and `/odom` data); the map backend keeps its referee gate, and
 `initial_pose_setter` gives AMCL its start pose by wall-timed retries once TF
-exists, since AMCL is off the hit path. `epoch_startup_timeout_s` defaults to
+exists; with producer chains AMCL restarts from the same prior at 5 s, so those
+retries cannot reach the hit path. `epoch_startup_timeout_s` defaults to
 90 s hosted and 1200 s for the board, which boots inside robot creation; the gate
 and spawn check wait 60 s longer. Optional `epoch_coordinator_delay_s` and
 `epoch_readiness_extra` exercise startup order and missing-readiness failure.
@@ -2424,6 +2483,24 @@ as a scenario error. The existing 10% diagnostic threshold uses the
 geometric contact rate. Accuracy floors, repeated-run
 spread and standalone-versus-sequence equivalence are tracked in
 [ROADMAP A](../docs/ROADMAP.md#a-acceptance-details).
+#### Encounters and shot miss breakdown
+
+`run_suite.sh mcb_match` forwards `amcl_seed`, `red_delay_s` (the red robots' scripted
+routes and spin-up start this much later), `detector_seed` and `detector_noise`
+(`true`: the estimation bench's D435 ray noise, [ray model](#target-driver--cv-target-emulator)) to the stack
+it starts, so repeated runs can be distinct encounters. Same arguments give the same
+shots.
+
+<a id="shot-miss-breakdown"></a>
+Each Sentry shot's `miss_breakdown` in `shots.jsonl` splits its miss at the front panel
+it passed nearest into right/up metres of that panel, each part carried along the shot's
+path into the panel's plane (plus its normal offset), for the target the held
+TARGET_STATE was nearest at its stamp: `tracker` (the held state carried to the crossing
+by the MCB's model, against truth at the stamp carried the same way), `prediction`
+(that model's truth against the real crossing) and `aim` (the shot against the held
+model), which sum to `miss`. It also records the state's age, flight time, centre,
+velocity, spin and phase error against truth at the stamp.
+
 Detector occlusion, non-chassis appendage blockers, heat, ammo and respawn
 are not modeled; live commitments are in [A-model](../docs/ROADMAP.md#a-acceptance-details). Hurt-panel feedback is supplied, but the firmware's
 `delta_angle_got_hit_in` response has separate

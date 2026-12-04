@@ -9,6 +9,28 @@
   viewer position from stamps, not callback time, and filters scored states
   on the logged precision. Runs are not yet byte-identical: `target_manager`'s
   ungated refresh timer still varies.
+- Deliver each lockstep scan and the clock sample at a hold to readers that
+  discovery matched late or that a CPU stall delayed. Producer-chain stages
+  latch `/scan` and read it reliably in rf2o, AMCL and `map_pose_publisher`,
+  and robot clock readers become transient-local. A dropped scan or missed
+  clock sample had held `mcb_match` forever under load.
+- `pose_consumed` names the input or TF that still holds a POSE after 5 s.
+- Hold AMCL to lockstep in every producer-chain E2E stage. AMCL answers every
+  scan, `map_pose_publisher` uses an answer only 50 ms after its scan and waits
+  for it, and AMCL starts from the spawn prior at 5 s with `amcl_seed`. AMCL's
+  compute time, wall-timed `/initialpose` retries and time-seeded draws had
+  chosen RELOCALIZE, and with it the `mcb_match` route and drive-phase hit rate,
+  by host CPU.
+- Record the Gazebo pane with a follow camera: the `FollowCamera` gz GUI plugin
+  frames our robot and the nearest opponent at native resolution, smoothed in
+  sim time, so MCB and localization videos need no digital zoom.
+  `record_e2e.py capture --camera preset` keeps the fixed view.
+- Recolor the localization RViz trails with Okabe-Ito colours and nested
+  widths, mark the robot with a white disc and heading arrow, and dim lidar.
+- Reject `compare_runs` comparisons with no shared records, malformed trace
+  objects or missing object fields. Keep optional outputs optional and report
+  which absent/empty files were not compared; require finite numeric tolerance.
+
 - Stop tracking colcon `build/`, `install/` and `log/` output from a 2026-10-02
   test run, and ignore those directories at the package root.
 - Publish one run summary for every guarded integration suite. Use its verdict
