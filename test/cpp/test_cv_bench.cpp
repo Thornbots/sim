@@ -96,6 +96,12 @@ TEST(EstimationMetrics, NeverConverges) {
   EXPECT_TRUE(
       cb::summarize_case(records({.2, .2}), 0, 0)["converge_s"].is_null());
 }
+TEST(EstimationMetrics, SettlingBoundaryUsesLoggedPrecision) {
+  auto samples = records({.01});
+  samples[0]["t"] = 1.7;
+  const auto summary = cb::summarize_case(samples, .7, 1.);
+  EXPECT_EQ(summary["steady_states"].get<int>(), 1);
+}
 TEST(EstimationMetrics, CellAxes) {
   EXPECT_EQ(cb::cell_id("flat", 0, "lateral", 0),
             "flat-stationary-lateral-shooter0");

@@ -17,8 +17,8 @@
 // detections (cv_target_emulator.py). rate 0 is lockstep: /clock holds at 0
 // until the nodes under test are up, detections go out once the tracker's
 // clock reads the last tick, the tracker echoes each before /clock moves on,
-// and mcb_aim_standin answers each 40 Hz tick at its own step, so every
-// run sees the same sim times. case_seed starts a case at the next
+// and mcb_aim_standin ticks each step before the next, so every run sees
+// the same sim times. case_seed starts a case at the next
 // case_align_s boundary, the noise keyed on (seed, case_seed, frame, panel).
 // see README.md for design rationale
 
@@ -178,9 +178,7 @@ public:
     pace_slack_s_ = declare_parameter("pace_slack_s", 0.005);  // the scorer's gate only
     // Wall deadlock guard per lockstep wait on a live publisher: a slow host waits, never times out.
     max_wait_s_ = declare_parameter("max_wait_s", 60.0);
-    // mcb_aim_standin's replan rate; its timer starts at sim time 0.
-    aim_tick_ns_ = static_cast<int64_t>(1e9 / declare_parameter("aim_rate_hz", 40.0));
-    // A whole number of aim ticks (4 at 40 Hz), so each case sees the same tick phase.
+    // A whole number of mcb_aim_standin's 40 Hz replans, so each case sees the same phase.
     case_align_steps_ = std::max<int64_t>(
       1, std::llround(declare_parameter("case_align_s", 0.1) / physics_step_s_));
     startup_wait_s_ = declare_parameter("startup_wait_s", 60.0);  // wall, for the nodes
@@ -251,6 +249,9 @@ public:
     markers_rate_hz_ = declare_parameter("markers_rate_hz", 30.0);
     // Noise key; vary it to sample the noise, the same seed replays a run.
     seed_ = static_cast<uint64_t>(declare_parameter("seed", 0));
+    // Hold at sim time 0 until /bench/pacing enables, so a scorer sets its first case
+    // at a fixed sim time rather than wherever a free-running world has got to.
+    progress_enabled_ = !declare_parameter("start_paused", false);
     declare_parameter("case_seed", 0);
 
     param_cb_ = add_on_set_parameters_callback(
@@ -284,7 +285,6 @@ public:
       det_pub_ = create_publisher<PanelDetectionArray>("cv/panel_detections", 10);
     } else {
       const auto sensor_qos = rclcpp::QoS(10).reliable();
-      paused_pub_ = create_publisher<std_msgs::msg::Header>("/bench/paused", 10);
       color_pub_ = create_publisher<sensor_msgs::msg::Image>("/color/image_raw", sensor_qos);
       depth_pub_ = create_publisher<sensor_msgs::msg::Image>("/depth/image_rect_raw", sensor_qos);
       color_info_pub_ = create_publisher<sensor_msgs::msg::CameraInfo>("/color/camera_info", sensor_qos);
@@ -324,6 +324,9 @@ public:
           }
         }));
     }
+    // Latched: a scorer that starts after a start_paused hold still sees it.
+    paused_pub_ = create_publisher<std_msgs::msg::Header>(
+      "/bench/paused", rclcpp::QoS(1).reliable().transient_local());
     marker_pub_ = create_publisher<MarkerArray>("target_markers", 10);
     // Each case's start (stamp) and case_seed (frame_id), latched for the scorer.
     case_pub_ = create_publisher<std_msgs::msg::Header>(
@@ -384,14 +387,21 @@ public:
       "/bench/pacing", [this](
         std_srvs::srv::SetBool::Request::SharedPtr request,
         std_srvs::srv::SetBool::Response::SharedPtr response) {
+        // Off keeps the progress, so the world holds where the scorer's last
+        // progress allows; on lets it run one allowance past that hold.
+        double t;
+        {
+          std::lock_guard<std::mutex> lock(mutex_);
+          t = t_;
+        }
         std::lock_guard<std::mutex> lock(gate_mutex_);
         progress_enabled_ = request->data;
-        progress_.reset();
+        if (request->data) {progress_ = progress_ ? std::max(*progress_, t) : t;}
         gate_cv_.notify_all();
         response->success = true;
       });
     subs_.push_back(create_subscription<std_msgs::msg::Header>(
-        "/bench/progress", qos, [this](std_msgs::msg::Header::ConstSharedPtr m) {
+        "/bench/progress", rclcpp::QoS(100).reliable(), [this](std_msgs::msg::Header::ConstSharedPtr m) {
           on_progress(from_stamp(m->stamp));
         }));
 
@@ -426,33 +436,26 @@ private:
     gate_cv_.notify_all();
   }
 
-  // A tick whose stamp isn't a step with a deadline in it means the timer
-  // didn't start at sim time 0, and runs won't repeat.
+  // A first tick after the first step means the stand-in started late, and
+  // runs won't repeat.
   void on_aim(int64_t stamp_ns, bool has_point)
   {
     std::lock_guard<std::mutex> lock(gate_mutex_);
+    if (last_aim_ns_ < 0 && stamp_ns > step_ns()) {
+      RCLCPP_WARN(get_logger(), "lockstep: first /cv/target/tick at %.3f s, after the first "
+        "step; runs won't repeat exactly", stamp_ns * 1e-9);
+    }
     last_aim_ns_ = std::max(last_aim_ns_, stamp_ns);
     if (has_point) {expected_point_ns_ = stamp_ns;}
-    if (!tick_due(stamp_ns) && !warned_phase_) {
-      warned_phase_ = true;
-      RCLCPP_WARN(get_logger(), "lockstep: /cv/target/tick at %.3f s is off the aim stand-in's "
-        "phase from sim time 0; runs won't repeat exactly", stamp_ns * 1e-9);
-    }
     gate_cv_.notify_all();
   }
 
   void on_progress(double stamp)
   {
     std::lock_guard<std::mutex> lock(gate_mutex_);
-    if (!progress_enabled_) {return;}
+    // Taken while paused too: the hold must reflect the scorer's last progress.
     progress_ = progress_ ? std::max(*progress_, stamp) : stamp;
     gate_cv_.notify_all();
-  }
-
-  // An aim tick deadline (k * aim_tick_ns_) falls in the step ending at t_ns.
-  bool tick_due(int64_t t_ns) const
-  {
-    return t_ns / aim_tick_ns_ > (t_ns - step_ns()) / aim_tick_ns_;
   }
 
   int64_t step_ns() const {return substeps_ * physics_step_ns_;}
@@ -528,16 +531,6 @@ private:
     publish_clock();
     if (rate_ <= 0.0) {await_nodes();}
     while (!stop_ && rclcpp::ok()) {
-      if (cv_source_ == "images") {
-        std::unique_lock<std::mutex> lock(gate_mutex_);
-        if (!progress_enabled_) {
-          std_msgs::msg::Header paused;
-          paused.stamp = to_stamp(t_);
-          paused_pub_->publish(paused);
-          gate_cv_.wait(lock, [this] {return stop_ || progress_enabled_;});
-          if (stop_) {break;}
-        }
-      }
       const double next_t = (n_ + substeps_) * physics_step_s_;
       if (rate_ > 0.0) {
         std::this_thread::sleep_until(
@@ -545,15 +538,24 @@ private:
       } else {
         std::unique_lock<std::mutex> lock(gate_mutex_);
         // The scorer only paces: it may trail a period plus pace_slack_s.
-        if (progress_) {
-          const double allow = 1.0 / truth_rate_hz_ + pace_slack_s_;
-          if (!wait_for(lock, "/bench/progress", [&] {
-              return !progress_ || *progress_ + allow >= next_t;
-            })) {
+        const double allow = 1.0 / truth_rate_hz_ + pace_slack_s_;
+        const auto ahead = [&] {return progress_ && *progress_ + allow < next_t;};
+        if (progress_ && progress_enabled_) {
+          if (!wait_for(lock, "/bench/progress", [&] {return !progress_enabled_ || !ahead();})) {
             progress_.reset();
           }
           if (count_publishers("/bench/progress") == 0) {progress_.reset();}
         }
+        // Paused: hold at the last step the progress allows, so the hold doesn't
+        // depend on when the request arrived. /bench/paused carries that progress.
+        while (!stop_ && !progress_enabled_ && (!progress_ || ahead())) {
+          std_msgs::msg::Header paused;
+          paused.stamp = to_stamp(progress_ ? *progress_ : t_);
+          paused_pub_->publish(paused);
+          const auto held = progress_;
+          gate_cv_.wait(lock, [&] {return stop_ || progress_enabled_ || progress_ != held;});
+        }
+        if (stop_) {break;}
       }
       const int64_t shown_ns = n_ * physics_step_ns_;  // the /clock nodes last saw
       for (int i = 0; i < substeps_; ++i) {step();}
@@ -600,7 +602,9 @@ private:
         });
       }
       publish_clock();
-      if (rate_ <= 0.0 && aim_live_ && tick_due(t_ns)) {
+      // Every step, not just aim ticks: the stand-in ticks each ms of sim time,
+      // so this pins its first tick and the clock it reads each state at.
+      if (rate_ <= 0.0 && aim_live_) {
         std::unique_lock<std::mutex> lock(gate_mutex_);
         wait_for(lock, "/cv/target/tick", [&] {
           return last_aim_ns_ >= t_ns && last_point_ns_ >= expected_point_ns_;
@@ -1125,7 +1129,7 @@ private:
 
   // Parameters.
   double rate_, clock_step_s_, physics_step_s_, pace_slack_s_, max_wait_s_, startup_wait_s_;
-  int64_t aim_tick_ns_, case_align_steps_, physics_step_ns_;
+  int64_t case_align_steps_, physics_step_ns_;
   int substeps_;
   std::map<std::string, double> live_;  // changed at runtime by the bench
   bool detections_enabled_;
@@ -1170,7 +1174,6 @@ private:
   int64_t image_frame_ns_ = -1, last_echo_ns_ = -1, last_pose_ns_ = -1;
   bool image_result_received_ = false, image_selection_received_ = false;
   bool image_result_nonempty_ = false, image_due_ = false;
-  bool warned_phase_ = false;
   std::optional<double> progress_;
   bool progress_enabled_ = true;
   rclcpp::Service<std_srvs::srv::SetBool>::SharedPtr pacing_service_;

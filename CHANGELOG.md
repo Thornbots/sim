@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Start every estimation case at the same sim time on every run, also under
+  host load. `bench_world` holds at each pacing handoff where the scorer's last
+  progress allows (`start_paused:=true` from the suite) and gates on
+  `mcb_aim_standin`'s tick each step; the scorer takes arrival age and the
+  viewer position from stamps, not callback time, and filters scored states
+  on the logged precision. Runs are not yet byte-identical: `target_manager`'s
+  ungated refresh timer still varies.
 - Stop tracking colcon `build/`, `install/` and `log/` output from a 2026-10-02
   test run, and ignore those directories at the package root.
 - Publish one run summary for every guarded integration suite. Use its verdict

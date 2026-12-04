@@ -77,6 +77,7 @@ def _stack(context):
              'camera_latency_s': camera_latency,
              'yaw_bearing_damping': float(cfg['yaw_bearing_damping']),
              'seed': int(cfg['seed']),
+             'start_paused': _is_true(context, 'start_paused'),
              'cv_source': cfg['cv_source'],
              'horizontal_fov': (float(cfg['image_horizontal_fov'])
                                 if cfg['cv_source'] == 'images' else 1.5184),
@@ -226,6 +227,9 @@ def generate_launch_description():
         DeclareLaunchArgument('yaw_bearing_damping', default_value='0.0',
                               description="the yaw bearing's drag on the head "
                                           '(N m s/rad), unmeasured'),
+        DeclareLaunchArgument('start_paused', default_value=LaunchConfiguration('run_tests'),
+                              description='hold /clock at 0 until the scorer enables '
+                                          '/bench/pacing (default: run_tests)'),
         DeclareLaunchArgument('seed', default_value='0',
                               description="bench_world's noise key: a run replays "
                                           'with the same seed; vary it to sample noise'),

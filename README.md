@@ -217,8 +217,8 @@ GTest summaries and clock or lockstep stalls.
 
 The images estimation test reports accuracy metrics without applying emulator limits; it
 requires at least 50% of frames to contain detections and compares two loaded runs.
-Its arrival age uses the later of the input-frame and state stamps as the
-lockstep arrival time, including the age of a held state.
+Both modes take a state's arrival age from the later of its input-frame and
+state stamps (the lockstep arrival time), including the age of a held state.
 
 `bench_world` also has an experimental `cv_source:=images` mode. It renders
 640×480 RGB and aligned millimetre depth from panel truth and publishes camera
@@ -253,7 +253,8 @@ timer starts at 0 and each case starts on a 0.1 s boundary (`case_align_s`).
 A step's detections go out only once the tracker's `/cv/tracker/clock_ack`
 shows it reads the last `/clock`, since it stamps `TargetState` with `now()`;
 `/clock` then waits for the tracker to echo each one on
-`/cv/tracker/measurement`, and for the stand-in's aim on each aim tick. The scorer
+`/cv/tracker/measurement`, and for the stand-in's tick at each step (it ticks
+every sim ms), so it reads every `/clock` before the next step's input. The scorer
 only paces, up to `pace_slack_s` behind. The loop also waits for
 the manager's input acknowledgment, which waits for the stand-in's consumption
 acknowledgments on `/cv/target/managed_ack`, and for a publish tick's indicated
@@ -263,12 +264,14 @@ prove that the next consumer has processed its input. A loaded host only slows
 these waits ([why](#lockstep-waits-and-load)); a topic whose publisher is gone stops
 gating, and one that stays silent past `max_wait_s` (60 s wall, a deadlock guard)
 is logged as a lockstep timeout, and that run may not repeat.
-The estimation scorer uses `/bench/pacing` (`std_srvs/SetBool`) to hand off
-its progress gate between cells. It waits for the inactive acknowledgement
-while still servicing truth, then writes results without holding the clock.
-Before resetting the next cell it clears its old `/bench/case` acknowledgement,
-enables pacing, and sends the parameter request; that request can itself
-dispatch the new case callback. Active samples keep their carried truth stamp
+The estimation scorer uses `/bench/pacing` (`std_srvs/SetBool`) to hold the
+world between cells. The suite launches `bench_world` with `start_paused:=true`,
+so `/clock` holds at 0 until the first cell. Each cell's progress stops at the
+last truth before its end, and pacing off holds the world at the last step that
+progress allows; latched `/bench/paused` carries that progress, so the scorer
+knows the hold has taken it. The hold, and so the next case's start, is a
+function of sim stamps alone, not of when the request arrived. With the world
+held, the scorer sends the next cell's parameters, then enables pacing. Active samples keep their carried truth stamp
 on `/bench/progress`. The handoff does not disable tracker/aim gates or change
 the scored watchdog. Missing or rejected handoffs fail the run.
 See the [harness investigation](docs/de-harness-2026-11-02.md) for validation status.
