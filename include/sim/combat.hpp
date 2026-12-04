@@ -74,6 +74,17 @@ struct PanelCrossing
 std::optional<PanelCrossing> segment_panel_crossing(
   const Eigen::Vector3d & start, const Eigen::Vector3d & end, const Eigen::Matrix4d & panel);
 
+struct Trajectory
+{
+  Eigen::Vector3d origin;
+  Eigen::Vector3d velocity;
+
+  Eigen::Vector3d position(double elapsed) const;
+};
+Trajectory launch_trajectory(
+  const Eigen::Vector3d & origin, const Eigen::Vector3d & barrel,
+  const Eigen::Vector3d & inherited_velocity);
+
 struct Impact
 {
   double impact_t = 0.0;

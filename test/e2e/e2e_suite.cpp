@@ -42,7 +42,9 @@ public:
         cb::truncate(cb::options.log_dir + "/" + f);
       control = std::make_shared<sim::SimTimeNode>("e2e_stack");
       scorer = std::make_shared<ee::Scorer>(
-          cb::options.stage, cb::options.log_dir + "/shots.jsonl");
+          cb::options.stage, cb::options.log_dir + "/shots.jsonl",
+          !cb::options.headless && cb::options.projectile_balls,
+          !cb::options.headless && cb::options.armor_hit_blinks);
       timing::Phase phase("bringup");
       timing::set_sim_clock([this]() { return scorer->now_s(); });
       if (cb::options.stage != "mcb_parked") {
@@ -60,6 +62,8 @@ public:
                 "ros2", "launch", "sim", "e2e.launch.py", "run_tests:=false",
                 "headless:=" +
                     std::string(cb::options.headless ? "true" : "false"),
+                "armor_hit_blinks:=" +
+                    std::string(cb::options.armor_hit_blinks ? "true" : "false"),
                 "stage:=" + cb::options.stage, "backend:=" + cb::options.backend, "target_speed:=0.0",
                 "pose_latency_s:=" + cb::number(cb::options.pose_latency_s),
                 "target_spin_hz:=0.0", "real_time_factor:=" + cb::options.rtf,

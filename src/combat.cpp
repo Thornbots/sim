@@ -194,6 +194,19 @@ std::optional<double> segment_panel_hit(
   return std::nullopt;
 }
 
+Eigen::Vector3d Trajectory::position(double elapsed) const
+{
+  const Eigen::Vector3d gravity(0.0, 0.0, kGravity);
+  return origin + velocity * elapsed + gravity * (elapsed * elapsed / 2);
+}
+
+Trajectory launch_trajectory(
+  const Eigen::Vector3d & origin, const Eigen::Vector3d & barrel,
+  const Eigen::Vector3d & inherited_velocity)
+{
+  return {origin, kMuzzleSpeed * barrel + inherited_velocity};
+}
+
 ShotResolver::ShotResolver(Mesh field_mesh, Mesh hull_mesh, std::vector<Eigen::Matrix4d> armor_offsets)
 : field(std::move(field_mesh)), hull(std::move(hull_mesh)), ghost_hull(hull),
   armors(std::move(armor_offsets))
@@ -212,9 +225,10 @@ Impact ShotResolver::resolve(
   std::optional<double> until, int start_step,
   const Eigen::Vector3d & launch_velocity) const
 {
-  const Eigen::Vector3d velocity = kMuzzleSpeed * barrel + launch_velocity;
+  const auto trajectory = launch_trajectory(origin, barrel, launch_velocity);
+  const auto & velocity = trajectory.velocity;
   const Eigen::Vector3d gravity(0.0, 0.0, kGravity);
-  const Eigen::Vector3d end = origin + velocity * kFlightS + gravity * (kFlightS * kFlightS / 2);
+  const Eigen::Vector3d end = trajectory.position(kFlightS);
   const Eigen::Vector3d low = (origin.cwiseMin(end).array() - 0.4).matrix();
   const Eigen::Vector3d high = (origin.cwiseMax(end).array() + 0.4).matrix();
   Mesh nearby_field;
@@ -228,8 +242,8 @@ Impact ShotResolver::resolve(
   for (int step = start_step; step < steps; ++step) {
     const double t0 = step * kStepS;
     const double t1 = (step + 1) * kStepS;
-    const Eigen::Vector3d a = origin + velocity * t0 + gravity * (t0 * t0 / 2);
-    const Eigen::Vector3d b = origin + velocity * t1 + gravity * (t1 * t1 / 2);
+    const Eigen::Vector3d a = trajectory.position(t0);
+    const Eigen::Vector3d b = trajectory.position(t1);
     std::vector<Candidate> candidates;
     const auto wall = segment_mesh_hit(a, b, nearby_field);
     if (wall) {
@@ -311,13 +325,13 @@ void ShotResolver::add_crossing(
   Impact & impact, const std::string & shooter, const Eigen::Vector3d & origin,
   const Eigen::Vector3d & velocity, double launch, const Histories & histories) const
 {
-  const Eigen::Vector3d gravity(0.0, 0.0, kGravity);
+  const Trajectory trajectory{origin, velocity};
   const double flight = impact.impact_t - launch;
   for (int step = 0; step * kStepS < flight; ++step) {
     const double t0 = step * kStepS;
     const double t1 = std::min((step + 1) * kStepS, flight + 1e-9);
-    const Eigen::Vector3d a = origin + velocity * t0 + gravity * (t0 * t0 / 2);
-    const Eigen::Vector3d b = origin + velocity * t1 + gravity * (t1 * t1 / 2);
+    const Eigen::Vector3d a = trajectory.position(t0);
+    const Eigen::Vector3d b = trajectory.position(t1);
     for (const auto & [name, history] : histories) {
       if (name == shooter) {
         continue;

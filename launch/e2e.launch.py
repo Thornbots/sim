@@ -262,6 +262,9 @@ def _tests(context):
             cmd += [opt, ','.join(config[arg].replace(',', ' ').split())]
     if _is_true(context, 'headless'):
         cmd.append('--headless')
+    for arg in ('projectile_balls', 'armor_hit_blinks'):
+        if not _is_true(context, arg):
+            cmd.append('--no-' + arg.replace('_', '-'))
     if not _is_true(context, 'firmware_fixes'):
         cmd.append('--no-firmware-fixes')
     if not _is_true(context, 'lockstep'):
@@ -410,13 +413,6 @@ def generate_launch_description():
                               "'udp_only' if '", coordinated, "' == 'true' else 'default'"]),
                           'use_rf2o': 'true', 'load_map': 'true'}.items())
 
-    match_environment = Node(
-        package='sim', executable='match_environment', name='match_environment', output='screen',
-        parameters=[{'use_sim_time': True, 'stage': LaunchConfiguration('stage'),
-                     'red_delay_s': ParameterValue(
-                         LaunchConfiguration('red_delay_s'), value_type=float),
-                     'deterministic_epoch_zero': ParameterValue(
-                         LaunchConfiguration('deterministic_epoch_zero'), value_type=bool)}])
     # The bridge opens the pty once, so it starts after the emulator makes it.
     uart_ready = Node(package='sim', executable='mcb_ready', arguments=[
         LaunchConfiguration('mcb_device_link'),
@@ -510,6 +506,16 @@ def generate_launch_description():
             parameters=[opponent_params], remappings=[('/target/ground_truth_odom', path_topic)])
         extras = []
         windows = not _is_true(context, 'headless') and display_error() is None
+        match_environment = Node(
+            package='sim', executable='match_environment',
+            name='match_environment', output='screen',
+            parameters=[{'use_sim_time': True, 'stage': LaunchConfiguration('stage'),
+                         'darken_defeated_armor': not (
+                             windows and _is_true(context, 'armor_hit_blinks')),
+                         'red_delay_s': ParameterValue(
+                             LaunchConfiguration('red_delay_s'), value_type=float),
+                         'deterministic_epoch_zero': ParameterValue(
+                             LaunchConfiguration('deterministic_epoch_zero'), value_type=bool)}])
         if windows:
             extras.append(Node(package='sim', executable='target_state_markers',
                                parameters=[{'use_sim_time': True}]))
@@ -709,6 +715,10 @@ def generate_launch_description():
                               description="extra gtest args, e.g. '--gtest_fail_fast'"),
         DeclareLaunchArgument('headless', default_value='false',
                               description='skip the gz GUI and rviz2'),
+        DeclareLaunchArgument('projectile_balls', default_value='true',
+                              description='show flying projectile balls in Gazebo'),
+        DeclareLaunchArgument('armor_hit_blinks', default_value='true',
+                              description='blink scored armor lights in Gazebo'),
         DeclareLaunchArgument('referee_hud', default_value='true',
                               description='show the Gazebo referee overlay in mcb_match'),
         DeclareLaunchArgument('foxglove', default_value=FOXGLOVE_DEFAULT,

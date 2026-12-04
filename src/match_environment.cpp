@@ -502,6 +502,7 @@ private:
   }
 
   void setup_combat() {
+    darken_defeated_armor_ = declare_parameter("darken_defeated_armor", true);
     gz_ = std::make_unique<gz::transport::Node>();
     armor_offsets_ = armor_offsets();
     for (const auto &name : path_names_) {
@@ -532,7 +533,8 @@ private:
       for (const auto &value : status.values) {
         if (value.key == "hp" && hp_.count(status.name)) {
           hp_.at(status.name) = std::stoi(value.value);
-          if (hp_.at(status.name) == 0 && !dark_armor_.count(status.name) &&
+          if (darken_defeated_armor_ && hp_.at(status.name) == 0 &&
+              !dark_armor_.count(status.name) &&
               darken_armor(status.name)) {
             dark_armor_.insert(status.name);
             RCLCPP_INFO(get_logger(), "Darkened armor on defeated robot %s", status.name.c_str());
@@ -701,6 +703,7 @@ private:
   uint64_t seed_;
   std::map<std::string, int> hp_;
   std::map<std::string, Matrix4> stopped_roots_;
+  bool darken_defeated_armor_ = true;
   std::set<std::string> dark_armor_;
   Vector2 world_velocity_ = Vector2::Zero();
   std::map<std::string, Truth> truth_;

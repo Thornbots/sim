@@ -15,6 +15,7 @@
 #ifndef SIM__E2E_HARNESS_HPP_
 #define SIM__E2E_HARNESS_HPP_
 #include "sim/combat.hpp"
+#include "sim/combat_visuals.hpp"
 #include "sim/cv_bench.hpp"
 #include "sim/match_scenario.hpp"
 #include "sim/pose_history.hpp"
@@ -48,7 +49,8 @@ struct Offsets {
 Offsets urdf_offsets();
 class Scorer : public SimTimeNode {
 public:
-  explicit Scorer(const std::string &stage, const std::string &logpath);
+  explicit Scorer(const std::string &stage, const std::string &logpath,
+                  bool show_balls = false, bool blink_armor = false);
   void reset();
   void spin_for(double seconds) override;
   bool wait_until(const std::function<bool()> &predicate, double timeout,
@@ -137,10 +139,18 @@ private:
   Json miss_breakdown(double launch, const Vec &origin, const Vec &velocity, double until);
   void fire_tick();
   void visualize_scene();
-  void visualize_shot(const std::string &kind, const Json &shot);
+  std::pair<double, combat::Histories> shot_histories() const;
+  void draw_display_only_flights();
+  struct DisplayShot {
+    std::string shooter;
+    double launch;
+    int next_step = 0;
+    bool launched = false;
+  };
+  std::vector<DisplayShot> display_only_flights_;
+  std::unique_ptr<combat_visuals::Display> combat_display_;
   rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr visual_pub_, scene_pub_;
   std::vector<geometry_msgs::msg::Point> visual_route_;
-  int visual_id_ = 0;
   bool hold_match_park();
   void sync_referee();
 };

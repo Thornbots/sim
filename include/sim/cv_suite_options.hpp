@@ -33,6 +33,7 @@ struct Options {
   double duration = 0, shooter = 0, chassis = 0, latency = 0;
   std::optional<double> spin, shot_yaw, shot_spin, panel_switch_margin_rad;
   double model_yaw_jitter_rad = 0;
+  bool projectile_balls = true, armor_hit_blinks = true;
   bool headless = false, external = false, skip_stationary = false,
        only_stationary = false, blackout = false, no_firmware_fixes = false,
        fail_fast = false, lockstep = true, images = false;
@@ -60,6 +61,10 @@ inline void parse_options(int &argc, char **argv) {
       options.images = true;
     else if (arg == "--headless")
       options.headless = true;
+    else if (arg == "--no-projectile-balls")
+      options.projectile_balls = false;
+    else if (arg == "--no-armor-hit-blinks")
+      options.armor_hit_blinks = false;
     else if (arg == "--backend") {
       options.backend = value();
       if (options.backend != "hosted" && options.backend != "renode")

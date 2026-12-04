@@ -2512,6 +2512,27 @@ as a scenario error. The existing 10% diagnostic threshold uses the
 geometric contact rate. Accuracy floors, repeated-run
 spread and standalone-versus-sequence equivalence are tracked in
 [ROADMAP A](../docs/ROADMAP.md#a-acceptance-details).
+
+#### Combat visuals
+
+With a Gazebo window open, each launcher exit in `mcb_match`, `mcb_drive` and
+`mcb_parked` draws one fluorescent green-yellow ball
+([ARCC BS27 S48](../docs/ARCC_2026_SENTRY_CONTEXT.md#armor-geometry-and-building-limits)). It
+follows the ballistic resolver's path from muzzle to first impact or the
+flight limit. The 17 mm ball scales up with camera distance to stay visible.
+Pass `projectile_balls:=false` to hide balls.
+
+In `mcb_match`, each credited hit switches off its armor face and light strips
+for 150 ms of simulated time. The panel lights up again unless the robot has
+been defeated. Pass `armor_hit_blinks:=false` to disable the flash.
+
+The harness hands flight and referee events to a display worker. It buffers
+150 ms of simulation time so the scorer's 100 ms cadence can supply the
+impact before the ball reaches it on screen. The same worker keeps defeated
+armor dark. In the drive and parked diagnostics the display uses the match
+resolver for ball endpoints, and the original diagnostics calculate their
+scores. Headless suites skip the display worker.
+
 #### Encounters and shot miss breakdown
 
 `run_suite.sh mcb_match` forwards `amcl_seed`, `red_delay_s` (the red robots' scripted
