@@ -257,8 +257,17 @@ timer starts at 0 and each case starts on a 0.1 s boundary (`case_align_s`).
 A step's detections go out only once the tracker's `/cv/tracker/clock_ack`
 shows it reads the last `/clock`, since it stamps `TargetState` with `now()`;
 `/clock` then waits for the tracker to echo each one on
-`/cv/tracker/measurement`, and for the stand-in's tick at each step (it ticks
-every sim ms), so it reads every `/clock` before the next step's input. The scorer
+`/cv/tracker/measurement`. Each step then goes first to the stand-in on its own
+remapped clock, `/bench/standin_clock`, and the loop waits for its tick (it ticks
+every sim ms). Only then does `/clock` move, and the loop waits for
+`target_manager`'s `/target_manager/tick_ack`, sent once the stand-in has consumed
+whatever that 5 ms decision tick sent. So a timer refresh or clear reaches the
+stand-in at the same sim ms on every run. After each pose the loop also waits for
+`/tf` to show it on `tf_ack_frames` (`root`, `head_pitch`): under load
+`robot_state_publisher` otherwise queues and drops joint states, and the tracker
+interpolates its camera pose across the gap. With emulator detections the tracker
+runs with `tf_lookahead_s:=0.001`, as in E2E; images mode holds the world at the
+frame, so the newest sample is the frame's own. The scorer
 only paces, up to `pace_slack_s` behind. The loop also waits for
 the manager's input acknowledgment, which waits for the stand-in's consumption
 acknowledgments on `/cv/target/managed_ack`, and for a publish tick's indicated

@@ -50,9 +50,13 @@ def _is_true(context, name):
     return context.launch_configurations[name].lower() in ('true', '1', 'yes')
 
 
-def cv_node(executable, package='thornbots_pkg', **params):
+STANDIN_CLOCK = '/bench/standin_clock'
+
+
+def cv_node(executable, package='thornbots_pkg', remappings=None, **params):
     return Node(package=package, executable=executable, name=executable.removesuffix('.py'),
-                output='screen', parameters=[{'use_sim_time': True, **params}])
+                output='screen', parameters=[{'use_sim_time': True, **params}],
+                remappings=remappings)
 
 
 def _require_aim_standin():
@@ -77,6 +81,9 @@ def _stack(context):
              'camera_latency_s': camera_latency,
              'yaw_bearing_damping': float(cfg['yaw_bearing_damping']),
              'seed': int(cfg['seed']),
+             'standin_clock_topic': STANDIN_CLOCK,
+             # odom_tf_broadcaster's and robot_state_publisher's moving frames.
+             'tf_ack_frames': ['root', 'head_pitch'],
              'start_paused': _is_true(context, 'start_paused'),
              'cv_source': cfg['cv_source'],
              'horizontal_fov': (float(cfg['image_horizontal_fov'])
@@ -104,6 +111,11 @@ def _stack(context):
                'pose_latency_s': 0.0,
                # bench_world waits on it so the tracker's now() repeats run to run.
                'clock_ack_topic': '/cv/tracker/clock_ack',
+               # Emulator detections go out 60 ms after capture: wait for TF past the
+               # query, since tf2 returns a sample exactly at it or slerps at ratio 0
+               # (not bit-exact) by whether the next has arrived. Images mode holds the
+               # world at the frame, so no newer sample can arrive and none is waited for.
+               'tf_lookahead_s': 0.001 if cfg['cv_source'] == 'emulator' else 0.0,
                'target_state_none_topic': '/cv/manager/input_ack',
                'confidence_decay_tau_s': float(cfg['confidence_decay_tau_s'])}
     for name in ('process_noise_accel', 'process_noise_radius', 'panel_radius_m',
@@ -121,9 +133,13 @@ def _stack(context):
         cv_node('target_manager', state_ack_topic='/cv/manager/input_ack',
                 consumer_ack_topic='/cv/target/managed_ack',
                 target_state_none_topic='/cv/manager/no_send',
+                # bench_world waits on each decision tick, so timer sends repeat run to run.
+                tick_ack_topic='/target_manager/tick_ack',
                 confidence_decay_tau_s=float(cfg['confidence_decay_tau_s'])),
         # The MCB's planner stands in: aim only, nothing fires.
-        cv_node('mcb_aim_standin', package='sim', fire_enabled=False,
+        # Its own /clock, which bench_world sends first each step (STANDIN_CLOCK).
+        cv_node('mcb_aim_standin', package='sim', remappings=[('/clock', STANDIN_CLOCK)],
+                fire_enabled=False,
                 tick_topic='/cv/target/tick', state_ack_topic='/cv/target/managed_ack'),
     ]
     if cfg['cv_source'] == 'images':

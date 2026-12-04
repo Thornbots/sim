@@ -2,13 +2,16 @@
 
 ## Unreleased
 
-- Start every estimation case at the same sim time on every run, also under
-  host load. `bench_world` holds at each pacing handoff where the scorer's last
-  progress allows (`start_paused:=true` from the suite) and gates on
-  `mcb_aim_standin`'s tick each step; the scorer takes arrival age and the
-  viewer position from stamps, not callback time, and filters scored states
-  on the logged precision. Runs are not yet byte-identical: `target_manager`'s
-  ungated refresh timer still varies.
+- Make same-seed estimation runs byte-identical, also under host load.
+  `bench_world` holds at each pacing handoff where the scorer's last progress
+  allows (`start_paused:=true` from the suite). Each step it sends
+  `mcb_aim_standin` its own clock first and waits for its tick, then waits for
+  `target_manager`'s `tick_ack_topic` and, after each pose, for `/tf` on
+  `tf_ack_frames`. The tracker uses `tf_lookahead_s:=0.001`. The scorer takes
+  arrival age and the viewer position from stamps, not callback time, and
+  filters scored states on the logged precision.
+- Wait up to 120 s, not 10 s, for Renode's control server: a loaded host timed
+  out `mcb_match` bring-up.
 - Deliver each lockstep scan and the clock sample at a hold to readers that
   discovery matched late or that a CPU stall delayed. Producer-chain stages
   latch `/scan` and read it reliably in rf2o, AMCL and `map_pose_publisher`,
