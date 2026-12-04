@@ -1,9 +1,11 @@
 // Copyright 2026 Thornbots. SPDX-License-Identifier: Apache-2.0
+#include <chrono>
 #include <csignal>
 #include <fstream>
 #include <iostream>
 #include <memory>
 #include <sstream>
+#include <thread>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <ament_index_cpp/get_package_share_directory.hpp>
@@ -95,15 +97,17 @@ public:
         std::vector<std::string>{(root / "renode").string(), "--disable-gui", "--plain",
                                   "--port", "-1", script.string()},
         (directory_ / "renode.log").string(), sim::LaunchOptions::emulator());
-    for (int attempt = 0; attempt < 100; ++attempt) {
+    // A deadlock guard, not a speed limit: a loaded host starts .NET Renode slowly
+    // (10 s timed out a full E2E bring-up in a 4-CPU container).
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(120);
+    while (!sim::type_c::listening(std::stoul(port))) {
       if (!process_->alive()) throw std::runtime_error(process_->read_log());
-      if (sim::type_c::listening(std::stoul(port))) {
-        board_ = std::make_unique<sim::type_c::Board>(port);
-        break;
+      if (std::chrono::steady_clock::now() >= deadline) {
+        throw std::runtime_error("Renode control-server startup timeout (120 s)");
       }
-      if (attempt == 99) throw std::runtime_error("Renode control-server startup timeout");
       std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
+    board_ = std::make_unique<sim::type_c::Board>(port);
   }
   sim::type_c::Board &board() { return *board_; }
   const fs::path &directory() const { return directory_; }
