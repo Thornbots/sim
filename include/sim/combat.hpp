@@ -123,6 +123,8 @@ struct ShotRuling
 class Referee
 {
 public:
+  static constexpr int kStartHp = 400;  // Sentry maximum HP; see ARCC_2026_SENTRY_CONTEXT.md
+
   explicit Referee(std::vector<std::pair<std::string, std::string>> teams);
 
   ShotRuling apply(const std::string & shooter, double launch, const Impact & impact);

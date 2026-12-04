@@ -43,14 +43,20 @@
 #include "nav_msgs/msg/odometry.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "sim/field.hpp"
+#include "sim/match_scenario.hpp"
 #include "std_msgs/msg/header.hpp"
 #include "tinyxml2.h"
 
 namespace
 {
 
-std::string xacro_opponent(const std::string & name)
+// A match robot wears its team colours and role sticker (README.md#team-look).
+std::string xacro_opponent(const std::string & name, bool team_look)
 {
+  const auto & teams = sim::match_scenario::teams();
+  const auto & roles = sim::match_scenario::roles();
+  const std::string team_arg = "team:=" + (team_look ? teams.at(name) : std::string());
+  const std::string role_arg = "role:=" + (team_look ? roles.at(name) : "sentry");
   const std::string file = ament_index_cpp::get_package_share_directory("sim") +
     "/urdf/sentry_v2.urdf.xacro";
   const std::string name_arg = "name:=" + name;
@@ -67,7 +73,7 @@ std::string xacro_opponent(const std::string & name)
     if (dup2(output[1], STDOUT_FILENO) < 0) {_exit(127);}
     close(output[1]);
     execlp("xacro", "xacro", file.c_str(), "opponent:=true", name_arg.c_str(),
-      static_cast<char *>(nullptr));
+      team_arg.c_str(), role_arg.c_str(), static_cast<char *>(nullptr));
     _exit(127);
   }
   close(output[1]);
@@ -97,14 +103,9 @@ void visit_elements(tinyxml2::XMLElement * element,
   }
 }
 
-std::string opponent_urdf(const std::string & name, double path_hz)
+// Keep the collision-shape view used by the other E2E stages.
+void use_collision_visuals(tinyxml2::XMLDocument & document)
 {
-  tinyxml2::XMLDocument document;
-  const std::string xml = xacro_opponent(name);
-  if (document.Parse(xml.c_str()) != tinyxml2::XML_SUCCESS || !document.RootElement()) {
-    throw std::runtime_error("could not parse opponent URDF");
-  }
-  // Match opponents.py: render collision shapes, then fix all chassis joints.
   visit_elements(document.RootElement(), [&document](tinyxml2::XMLElement * element) {
     if (std::strcmp(element->Name(), "link") != 0 || !element->FirstChildElement("collision")) {
       return;
@@ -129,6 +130,17 @@ std::string opponent_urdf(const std::string & name, double path_hz)
       element->InsertEndChild(visual);
     }
   });
+}
+
+std::string opponent_urdf(const std::string & name, double path_hz, bool team_look)
+{
+  tinyxml2::XMLDocument document;
+  const std::string xml = xacro_opponent(name, team_look);
+  if (document.Parse(xml.c_str()) != tinyxml2::XML_SUCCESS || !document.RootElement()) {
+    throw std::runtime_error("could not parse opponent URDF");
+  }
+  if (!team_look) {use_collision_visuals(document);}
+  // Fix all chassis joints but the gimbal's.
   visit_elements(document.RootElement(), [](tinyxml2::XMLElement * element) {
     if (std::strcmp(element->Name(), "joint") != 0) {return;}
     const char * joint_name = element->Attribute("name");
@@ -173,6 +185,7 @@ public:
   OpponentDriver() : Node("opponent_driver")
   {
     name_ = declare_parameter<std::string>("name", "opponent_0");
+    team_look_ = declare_parameter("team_look", false);
     z_ = declare_parameter("z", -0.0115);
     initial_yaw_ = declare_parameter("initial_yaw", 0.0);
     // Rate of the path this opponent rides, when a lockstep run needs its pose per tick.
@@ -308,7 +321,7 @@ private:
           RCLCPP_INFO(get_logger(), "%s ready at epoch zero", name_.c_str());
           return;
         }
-        if (sdf.empty()) {sdf = opponent_urdf(name_, path_hz_);}
+        if (sdf.empty()) {sdf = opponent_urdf(name_, path_hz_, team_look_);}
         gz::msgs::EntityFactory request;
         request.set_sdf(sdf);
         request.set_name(name_);
@@ -361,7 +374,7 @@ private:
     auto names = model_names();
     if (names && !present(names)) {
       gz::msgs::EntityFactory request;
-      request.set_sdf(opponent_urdf(name_, path_hz_));
+      request.set_sdf(opponent_urdf(name_, path_hz_, team_look_));
       request.set_name(name_);
       request.set_allow_renaming(false);
       request.mutable_pose()->mutable_position()->set_x(start_->first);
@@ -381,6 +394,7 @@ private:
   }
 
   std::string name_;
+  bool team_look_;
   double z_, initial_yaw_, path_hz_ = 0.0;
   std::optional<std::pair<double, double>> start_;
   std::unique_ptr<gz::transport::Node> gz_node_;

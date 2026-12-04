@@ -298,7 +298,7 @@ install(TARGETS actor_driver DESTINATION lib/${PROJECT_NAME})
 add_executable(opponent_driver src/opponent_driver.cpp)
 target_compile_features(opponent_driver PUBLIC cxx_std_17)
 target_include_directories(opponent_driver PRIVATE include)
-target_link_libraries(opponent_driver gz-transport::core gz-msgs::core tinyxml2::tinyxml2)
+target_link_libraries(opponent_driver suite_support gz-transport::core gz-msgs::core tinyxml2::tinyxml2)
 ament_target_dependencies(opponent_driver ament_index_cpp nav_msgs rclcpp)
 install(TARGETS opponent_driver DESTINATION lib/${PROJECT_NAME})
 
@@ -336,6 +336,40 @@ target_link_libraries(match_environment
 ament_target_dependencies(match_environment
   ament_index_cpp diagnostic_msgs geometry_msgs nav_msgs rcl_interfaces rclcpp std_msgs urdf)
 install(TARGETS match_environment DESTINATION lib/${PROJECT_NAME})
+
+find_package(gz_common_vendor REQUIRED)
+find_package(gz-common REQUIRED COMPONENTS graphics)
+add_executable(referee_hud src/referee_hud.cpp)
+target_compile_features(referee_hud PUBLIC cxx_std_17)
+target_link_libraries(referee_hud Eigen3::Eigen combat suite_support
+  gz-common::graphics gz-transport::core gz-msgs::core)
+ament_target_dependencies(referee_hud ament_index_cpp diagnostic_msgs rclcpp)
+install(TARGETS referee_hud DESTINATION lib/${PROJECT_NAME})
+
+# The team look's armor faces (README.md#team-look): each role's sticker, else its number.
+add_executable(armor_face_texture tools/armor_face_texture.cpp)
+target_compile_features(armor_face_texture PRIVATE cxx_std_17)
+target_include_directories(armor_face_texture PRIVATE include)
+target_link_libraries(armor_face_texture Eigen3::Eigen gz-common::graphics)
+set(ARMOR_FACES)
+foreach(face "sentry;rm2026_fig5_sentry;7" "standard;rm2026_fig3_standard_3;3")
+  list(GET face 0 role)
+  list(GET face 1 icon)
+  list(GET face 2 number)
+  set(icon ${CMAKE_CURRENT_SOURCE_DIR}/urdf/sentry_v2/textures/${icon}.png)
+  set(out ${CMAKE_CURRENT_BINARY_DIR}/textures/armor_face_${role}.png)
+  set(depends armor_face_texture)
+  if(EXISTS ${icon})
+    list(APPEND depends ${icon})
+  endif()
+  add_custom_command(OUTPUT ${out}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/textures
+    COMMAND armor_face_texture ${icon} ${number} ${out}
+    DEPENDS ${depends})
+  list(APPEND ARMOR_FACES ${out})
+endforeach()
+add_custom_target(armor_face ALL DEPENDS ${ARMOR_FACES})
+install(FILES ${ARMOR_FACES} DESTINATION share/${PROJECT_NAME}/urdf/sentry_v2/textures)
 
 add_executable(pose_emulator src/pose_emulator.cpp)
 target_compile_features(pose_emulator PUBLIC cxx_std_17)
@@ -548,6 +582,15 @@ if(BUILD_TESTING)
   ament_add_gtest(test_clock_bridge test/cpp/test_clock_bridge.cpp TIMEOUT 90)
   target_link_libraries(test_clock_bridge suite_support gz-transport::core gz-msgs::core)
   ament_target_dependencies(test_clock_bridge rclcpp rosgraph_msgs)
+  ament_add_gtest(test_referee_hud test/cpp/test_referee_hud.cpp)
+  target_include_directories(test_referee_hud PRIVATE include)
+  target_link_libraries(test_referee_hud combat suite_support Eigen3::Eigen)
+  ament_add_gtest(test_team_look test/cpp/test_team_look.cpp TIMEOUT 120)
+  add_dependencies(test_team_look armor_face armor_face_texture)
+  target_compile_definitions(test_team_look PRIVATE SIM_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+    SIM_TEXTURE_DIR="${CMAKE_CURRENT_BINARY_DIR}/textures"
+    SIM_ARMOR_FACE_TEXTURE="$<TARGET_FILE:armor_face_texture>")
+  target_link_libraries(test_team_look suite_support tinyxml2::tinyxml2)
   ament_add_gtest(test_match_routes test/cpp/test_match_routes.cpp)
   target_compile_definitions(test_match_routes PRIVATE SIM_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(test_match_routes suite_support combat tinyxml2::tinyxml2)

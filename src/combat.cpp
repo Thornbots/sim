@@ -344,7 +344,7 @@ Referee::Referee(std::vector<std::pair<std::string, std::string>> teams)
 {
   for (const auto & [robot, team] : teams_) {
     (void)team;
-    hp_.emplace_back(robot, 400);
+    hp_.emplace_back(robot, kStartHp);
   }
 }
 

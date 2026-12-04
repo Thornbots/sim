@@ -857,9 +857,10 @@ or 20 times its sim duration. This permits deliberately slow controls;
 it does not shorten their scoring windows.
 
 - `opponent_driver` spawns `opponent_0`, a `sentry_v2` with no sensors,
-  gravity or contacts, drawn from its collision shapes (the CAD visuals
-  cost RTF 1.10 to 0.61 with the depth camera on). Its root hull is drawn at
-  75% in x and y: at full size it stood 3-7 cm proud of every panel.
+  gravity or contacts, drawn with the CAD visuals and its
+  [team look](#team-look). The MCB stages run no depth camera; with one on,
+  the CAD visuals once cost RTF 1.10 to 0.61, which is why opponents used to
+  be drawn from their collision shapes.
 - Its `OpponentMover` gz system (`src/opponent_mover.cpp`) sets its pose
   every physics step from `target_driver`'s path, bridged to
   `/model/opponent_0/path`. VelocityControl moved only the robot
@@ -1110,6 +1111,23 @@ remain the earlier approximations. The two
 
 `sentry_v2.urdf.xacro` wraps the URDF for gz: colours, the lidar and camera
 sensors and the plugins.
+
+### Team look
+
+The [four-robot match](#four-robot-center-fight-mcb_match) dresses the sentry
+model with `team:=red|blue` and `role:=sentry|standard` to approximate the ARCC
+BS27 visuals ([game context](../docs/ARCC_2026_SENTRY_CONTEXT.md#armor-geometry-and-building-limits)).
+
+| BS27 feature | Sim model |
+| --- | --- |
+| Armor face screen (§2.1.4) | A white role sticker on black. The build generates face textures from the [DJI sticker art](urdf/sentry_v2/textures/SOURCE.md), with a number fallback (7 for Sentry, 3 for Standard). |
+| Armor side light strips | An emissive team-colour strip along each side of each armor panel. |
+| Light Indicator (S102, S116) | A 285 mm bar fixed to the top rear of the chassis, clear of the gimbal sweep. Ten segments show referee HP in Gazebo, with an auxiliary light at each end. |
+| Matte team-colour shell (S34–S35) | The shell uses a darker team shade with zero specular reflection. |
+
+At 0 HP, the armor, strips and Light Indicator go dark. The strips and
+indicator add fixed visual-only links. Masses, inertias and collisions are
+unchanged, and the lidar cannot see the new visuals.
 
 ### sentry_v2.urdf.xacro: motion model
 
@@ -2435,8 +2453,12 @@ parked, drive and match runs, the focused CAN/gz check, and accuracy limits.
 ros2 launch sim e2e.launch.py stage:=mcb_match headless:=true
 ```
 
-Two blue and two red sentries leave their respective spawns on separate
-field-safe routes. Both ghost lanes leave together so the all-robots-ready
+Two blue and two red robots leave their respective spawns on separate
+field-safe routes. All four use the [sentry model and team visuals](#team-look).
+`sentry` (blue) and `opponent_0` (red) wear the Sentry turret sticker.
+`ally_0` (blue) and `opponent_1` (red) wear the Standard No. 3 sticker.
+The role stickers are display labels. The firmware referee IDs still use 7/107.
+Both ghost lanes leave together so the all-robots-ready
 firing gate can open during the Sentry's final drive
 leg. Once the Sentry slows near the centre, the fixture holds its chassis
 for 0.5 seconds in centred manual mode while scoring
@@ -2465,6 +2487,16 @@ detections, and stops the robot's motion and firing. Its hull and armor
 still absorb shots. Referee HP, team, stage,
 time and hurt panel feed the firmware's referee UART parser;
 the test checks HP and team return through `REF_SYS` on the Jetson UART.
+
+<a id="referee-hud"></a>
+In Gazebo, a camera-facing referee HUD floats above each robot. A team-colour
+badge carries the role sticker, and a bar and digits show the remaining HP.
+At 0 HP the gauge empties and the badge dims. Pass `referee_hud:=false` to
+hide the overlay while keeping the chassis lights.
+
+The HUD reads `/sim/match/referee`, the robots' Gazebo poses and the GUI
+camera pose. `rviz/e2e-gz.config` loads the marker renderer. The display and
+Light Indicator consume the same referee HP.
 
 `match.json` reports Sentry referee credits and valid enemy panel contacts by
 segment, alongside motion, localization error and HP. The geometric contact
