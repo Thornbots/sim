@@ -17,6 +17,8 @@
 #include <gtest/gtest.h>
 #include <tinyxml2.h>
 
+#include <algorithm>
+#include <cstdio>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -93,6 +95,9 @@ TEST(TeamLook, AddsOnlyVisualOnlyLinksOnFixedJoints)
       EXPECT_EQ(dressed.links, plain.links) << team << " opponent " << opponent;
       // 8 armor light strips; the Light Indicator bar, 10 HP segments, 2 auxiliary lights.
       EXPECT_EQ(dressed.visual_only.size(), plain.visual_only.size() + 21u);
+      for (const auto & name : dressed.visual_only) {
+        EXPECT_NE(name.rfind("armor_", 0), 0u) << name;
+      }
       for (const auto & [name, joint] : dressed.joints) {
         if (plain.joints.count(name)) {
           EXPECT_EQ(joint, plain.joints.at(name)) << name;
@@ -168,4 +173,26 @@ TEST(TeamLook, LightIndicatorIsFixedToTheRearChassis)
     }
   }
   EXPECT_EQ(lights, 13);  // bar, 10 HP segments, 2 auxiliary lights
+}
+
+TEST(TeamLook, ArmorFaceTextureFallsBackToDigitWhenIconIsMissing)
+{
+  const std::string out = "/tmp/test_armor_face_fallback.png";
+  std::remove(out.c_str());
+  const std::string log = sim::capture(
+    {SIM_ARMOR_FACE_TEXTURE, "/nonexistent/armor_icon.png", "7", out}, 30.0);
+  EXPECT_NE(log.find("drawing robot number 7"), std::string::npos);
+  std::ifstream png(out, std::ios::binary);
+  std::string header(24, '\0');
+  ASSERT_TRUE(png.read(header.data(), 24));
+  std::remove(out.c_str());
+  EXPECT_EQ(header.substr(1, 3), "PNG");
+  const auto be32 = [&](size_t at) {
+      return (static_cast<unsigned>(static_cast<unsigned char>(header[at])) << 24) |
+             (static_cast<unsigned>(static_cast<unsigned char>(header[at + 1])) << 16) |
+             (static_cast<unsigned>(static_cast<unsigned char>(header[at + 2])) << 8) |
+             static_cast<unsigned>(static_cast<unsigned char>(header[at + 3]));
+    };
+  EXPECT_EQ(be32(16), 270u);
+  EXPECT_EQ(be32(20), 250u);
 }

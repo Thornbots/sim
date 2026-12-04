@@ -586,9 +586,10 @@ if(BUILD_TESTING)
   target_include_directories(test_referee_hud PRIVATE include)
   target_link_libraries(test_referee_hud combat suite_support Eigen3::Eigen)
   ament_add_gtest(test_team_look test/cpp/test_team_look.cpp TIMEOUT 120)
-  add_dependencies(test_team_look armor_face)
+  add_dependencies(test_team_look armor_face armor_face_texture)
   target_compile_definitions(test_team_look PRIVATE SIM_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
-    SIM_TEXTURE_DIR="${CMAKE_CURRENT_BINARY_DIR}/textures")
+    SIM_TEXTURE_DIR="${CMAKE_CURRENT_BINARY_DIR}/textures"
+    SIM_ARMOR_FACE_TEXTURE="$<TARGET_FILE:armor_face_texture>")
   target_link_libraries(test_team_look suite_support tinyxml2::tinyxml2)
   ament_add_gtest(test_match_routes test/cpp/test_match_routes.cpp)
   target_compile_definitions(test_match_routes PRIVATE SIM_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")

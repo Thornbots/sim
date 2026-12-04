@@ -114,21 +114,33 @@ public:
     show_badges_ = declare_parameter("show_badges", true);
     settings_.height = declare_parameter("height_m", settings_.height);
     settings_.ref_distance = declare_parameter("ref_distance_m", settings_.ref_distance);
+    settings_.fallback_distance = declare_parameter(
+      "fallback_distance_m", settings_.fallback_distance);
     // Until the GUI reports its camera: the follow camera's fixed heading and tilt.
     view_yaw_ = declare_parameter("view_yaw", 2.35);
     view_pitch_ = declare_parameter("view_pitch", 0.72);
     const double rate = declare_parameter("rate_hz", 30.0);
     if (show_badges_) {configure_badges();}
+    const auto & teams = sim::match_scenario::teams();
+    const auto & roles = sim::match_scenario::roles();
+    std::vector<std::string> known_robots;
     for (const auto & name : robots_) {
+      if (!teams.count(name) || !roles.count(name)) {
+        RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000,
+          "unknown robot '%s' in robots; skipping", name.c_str());
+        continue;
+      }
+      known_robots.push_back(name);
       hp_[name] = sim::combat::Referee::kStartHp;
       lit_names_.insert(name);
-      team_[name] = sim::match_scenario::teams().at(name);
+      team_[name] = teams.at(name);
       if (show_badges_) {
-        role_[name] = sim::match_scenario::roles().at(name);
+        role_[name] = roles.at(name);
         gz_.Subscribe<gz::msgs::Pose_V>("/model/" + name + "/pose",
           [this, name](const gz::msgs::Pose_V & message) {on_pose(name, message);});
       }
     }
+    robots_ = std::move(known_robots);
     referee_sub_ = create_subscription<diagnostic_msgs::msg::DiagnosticArray>(
       "/sim/match/referee", rclcpp::QoS(10).reliable().transient_local(),
       [this](diagnostic_msgs::msg::DiagnosticArray::ConstSharedPtr message) {
@@ -136,8 +148,28 @@ public:
         for (const auto & status : message->status) {
           if (!hp_.count(status.name)) {continue;}
           for (const auto & value : status.values) {
-            if (value.key == "hp") {hp_[status.name] = std::stoi(value.value);}
-            if (value.key == "team") {team_[status.name] = value.value;}
+            if (value.key == "hp") {
+              try {
+                size_t end = 0;
+                const int parsed = std::stoi(value.value, &end);
+                if (end != value.value.size()) {
+                  throw std::invalid_argument("trailing characters");
+                }
+                hp_[status.name] = parsed;
+              } catch (const std::exception &) {
+                RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000,
+                  "ignoring non-integer hp '%s' for %s",
+                  value.value.c_str(), status.name.c_str());
+              }
+            } else if (value.key == "team") {
+              if (value.value == "red" || value.value == "blue") {
+                team_[status.name] = value.value;
+              } else {
+                RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000,
+                  "ignoring unknown team '%s' for %s",
+                  value.value.c_str(), status.name.c_str());
+              }
+            }
           }
         }
       });
@@ -208,6 +240,7 @@ private:
           inputs.insert(inputs.end(), found->second.data(), found->second.data() + 3);
         }
         inputs.push_back(hp_.at(name));
+        inputs.push_back(team_.at(name) == "red" ? 1.0 : 0.0);
       }
       if (camera_) {
         inputs.insert(inputs.end(), camera_->matrix().data(), camera_->matrix().data() + 16);
@@ -225,7 +258,8 @@ private:
         if (camera_) {
           view = {camera_->translation(), -camera_->linear().col(1), camera_->linear().col(2)};
         } else {
-          view = sim::referee_hud::fixed_view(view_yaw_, view_pitch_, anchor);
+          view = sim::referee_hud::fallback_view(view_yaw_, view_pitch_, anchor,
+              settings_.fallback_distance);
         }
         const auto shapes = sim::referee_hud::layout(robot, icons_.at(role_.at(name)), view, settings_);
         // Fixed slots per part, so a bar that empties deletes its stale fill.
@@ -274,6 +308,7 @@ private:
   // One writer applies each indicator update in order. The SDF starts fully lit.
   void light_indicators()
   {
+    if (!rclcpp::ok() || std::chrono::steady_clock::now() < next_visual_config_) {return;}
     std::map<std::string, std::pair<int, std::string>> lit;  // segments, team
     {
       std::lock_guard<std::mutex> lock(mutex_);
@@ -282,17 +317,24 @@ private:
             sim::combat::Referee::kStartHp, kSegments), team_.at(name)};
       }
     }
+    const auto & initial_teams = sim::match_scenario::teams();
     for (const auto & [name, state] : lit) {
+      if (!rclcpp::ok()) {return;}
       const int count = state.first;
-      const int previous = shown_.count(name) ? shown_.at(name) : kSegments;
-      if (previous == count) {continue;}
+      const auto it = shown_.find(name);
+      const int previous = it != shown_.end() ? it->second.first : kSegments;
+      const std::string & previous_team = it != shown_.end() ? it->second.second :
+        initial_teams.at(name);
+      const bool team_changed = state.second != previous_team;
+      if (previous == count && !team_changed) {continue;}
       if (!segments_.count(name) && !find_segments(name)) {continue;}
       const auto team = sim::referee_hud::team_colour(state.second);
       bool applied = true;
       for (const auto & [k, id] : segments_.at(name)) {
+        if (!rclcpp::ok()) {return;}
         const bool on = k < kSegments ? k < count : count > 0;
         const bool was_on = k < kSegments ? k < previous : previous > 0;
-        if (on == was_on) {continue;}
+        if (on == was_on && !(team_changed && on)) {continue;}
         gz::msgs::Visual visual;
         visual.set_id(id);
         auto * material = visual.mutable_material();
@@ -308,9 +350,12 @@ private:
           !result || !reply.data())
         {
           applied = false;
+          next_visual_config_ = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+          break;
         }
       }
-      if (applied) {shown_[name] = count;}
+      if (applied) {shown_[name] = state;}
+      else {break;}
     }
   }
 
@@ -353,9 +398,10 @@ private:
   static constexpr int kSegments = 10;  // urdf/sentry_v2.urdf.xacro hp_segments
   inline static const std::string kSegmentName = "light_indicator_hp_";
   std::map<std::string, std::map<int, uint64_t>> segments_;
-  std::map<std::string, int> shown_;
+  std::map<std::string, std::pair<int, std::string>> shown_;
   std::set<std::string> lit_names_;
   std::chrono::steady_clock::time_point next_scene_query_{};
+  std::chrono::steady_clock::time_point next_visual_config_{};
 
   std::vector<std::string> robots_;
   bool show_badges_;

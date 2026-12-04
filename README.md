@@ -1120,7 +1120,7 @@ BS27 visuals ([game context](../docs/ARCC_2026_SENTRY_CONTEXT.md#armor-geometry-
 
 | BS27 feature | Sim model |
 | --- | --- |
-| Armor face screen (§2.1.4) | A white role sticker on black. The build generates face textures from the [DJI sticker art](urdf/sentry_v2/textures/SOURCE.md), with a number fallback (4 for Sentry, 3 for Standard). |
+| Armor face screen (§2.1.4) | A white role sticker on black. The build generates face textures from the [DJI sticker art](urdf/sentry_v2/textures/SOURCE.md), with a number fallback (7 for Sentry, 3 for Standard). |
 | Armor side light strips | An emissive team-colour strip along each side of each armor panel. |
 | Light Indicator (S102, S116) | A 285 mm bar fixed to the top rear of the chassis, clear of the gimbal sweep. Ten segments show referee HP in Gazebo, with an auxiliary light at each end. |
 | Matte team-colour shell (S34–S35) | The shell uses a darker team shade with zero specular reflection. |

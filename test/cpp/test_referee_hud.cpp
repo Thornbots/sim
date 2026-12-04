@@ -210,3 +210,27 @@ TEST(RefereeHud, EachTeamFieldsASentryAndAStandard)
   EXPECT_EQ(sim::referee_hud::fallback_number("sentry"), '7');
   EXPECT_EQ(sim::referee_hud::fallback_number("standard"), '3');
 }
+
+TEST(RefereeHud, FallbackViewSeparatesLayersAndScalesByDistance)
+{
+  const sim::referee_hud::Settings settings;
+  const Vector3 anchor = kRobot + Vector3(0, 0, settings.height);
+  const auto view = sim::referee_hud::fallback_view(2.35, 0.72, anchor,
+      settings.fallback_distance);
+  EXPECT_NEAR((view.eye - anchor).norm(), settings.fallback_distance, 1e-9);
+  const Vector3 toward = (view.eye - anchor).normalized();
+  const auto shapes = hud("red", 400, view);
+  const double expected_scale = settings.fallback_distance / settings.ref_distance;
+  const auto empty = span(*part(shapes, "bar_empty"), view.right);
+  EXPECT_NEAR(empty.second - empty.first, sim::referee_hud::kBarLength * expected_scale, 1e-9);
+  const auto layer_z = [&](const std::string & name) {
+      const auto s = span(*part(shapes, name), toward);
+      EXPECT_NEAR(s.first, s.second, 1e-9) << name;
+      return s.first - anchor.dot(toward);
+    };
+  EXPECT_NEAR(layer_z("plate"), 0.0, 1e-9);
+  EXPECT_NEAR(layer_z("badge"), 0.004 * expected_scale, 1e-9);
+  EXPECT_NEAR(layer_z("bar_empty"), 0.004 * expected_scale, 1e-9);
+  EXPECT_NEAR(layer_z("icon"), 0.008 * expected_scale, 1e-9);
+  EXPECT_NEAR(layer_z("bar_fill"), 0.008 * expected_scale, 1e-9);
+}

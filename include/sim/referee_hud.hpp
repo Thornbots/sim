@@ -120,8 +120,9 @@ struct View
 
 struct Settings
 {
-  double height = 0.85;        // m above the root, clear of the gimbal
-  double ref_distance = 6.0;   // m from the eye at which the HUD is drawn at scale 1
+  double height = 0.85;            // m above the root, clear of the gimbal
+  double ref_distance = 6.0;       // m from the eye at which the HUD is drawn at scale 1
+  double fallback_distance = 8.0;  // m from the anchor before the GUI reports its camera
   double min_scale = 0.5, max_scale = 2.5;
 };
 
@@ -148,6 +149,15 @@ inline View fixed_view(double yaw, double pitch, const Vector3 & eye)
     -std::sin(pitch));
   const Vector3 right = forward.cross(Vector3::UnitZ()).normalized();
   return {eye, right, right.cross(forward)};
+}
+
+// A view looking at `anchor` along a fixed yaw and downward pitch (rad) from
+// `distance` metres back, for use before the GUI reports its camera.
+inline View fallback_view(double yaw, double pitch, const Vector3 & anchor, double distance)
+{
+  const Vector3 forward(std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw),
+    -std::sin(pitch));
+  return fixed_view(yaw, pitch, anchor - distance * forward);
 }
 
 // Bar length in metres at scale 1; the fill spans max(hp, 0) / max_hp of it.

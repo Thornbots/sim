@@ -557,7 +557,9 @@ private:
         for (const auto &visual : link.visual()) {
           // URDF reduction can place the armor and its light strips on root.
           if (link.name().rfind("armor_", 0) != 0 &&
-              visual.name().find("armor_") == std::string::npos) continue;
+              visual.name().find("armor_") == std::string::npos &&
+              link.name().rfind("light_strip_", 0) != 0 &&
+              visual.name().find("light_strip_") == std::string::npos) continue;
           ++lights;
           gz::msgs::Visual command;
           command.set_id(visual.id());
