@@ -112,6 +112,8 @@ def _sim(context):
                           'firmware_binary': config['firmware_binary'],
                           'mcb_backend': config['backend'],
                           'mcb_game_stage': '4',
+                          # Our Sentry starts blue (match_scenario::teams()).
+                          'team': 'blue' if config['stage'] == 'mcb_match' else '',
                           'real_time_factor': config['real_time_factor'],
                           'startup_wait_s': str(startup_wait_s(config)),
                           'lockstep': config['lockstep'], **spawn}.items())]
@@ -487,7 +489,8 @@ def generate_launch_description():
                               _is_true(context, 'uart_relay_fixture')):
             raise RuntimeError('deterministic_epoch_zero requires lockstep and '
                                'uart_deterministic without uart_relay_fixture')
-        opponent_params = {'use_sim_time': True, 'name': OPPONENT}
+        opponent_params = {'use_sim_time': True, 'name': OPPONENT,
+                           'team_look': stage == 'mcb_match'}
         # The mover then waits for the path sample of each tick instead of using whichever
         # arrived (target_driver 60 Hz; match_environment 100 Hz).
         path_hz = ({'path_hz': 100.0 if stage in DRIVING else 60.0}
@@ -506,7 +509,8 @@ def generate_launch_description():
             package='sim', executable='opponent_driver', name='opponent_driver', output='screen',
             parameters=[opponent_params], remappings=[('/target/ground_truth_odom', path_topic)])
         extras = []
-        if not _is_true(context, 'headless') and display_error() is None:
+        windows = not _is_true(context, 'headless') and display_error() is None
+        if windows:
             extras.append(Node(package='sim', executable='target_state_markers',
                                parameters=[{'use_sim_time': True}]))
             extras.append(Node(package='sim', executable='e2e_map_view',
@@ -514,16 +518,21 @@ def generate_launch_description():
                                parameters=[{'use_sim_time': True}]))
         opponents = [OPPONENT]
         if stage == 'mcb_match':
+            extras.append(Node(package='sim', executable='referee_hud', output='screen',
+                               parameters=[{'show_badges': windows and
+                                            _is_true(context, 'referee_hud')}]))
             opponents += ['opponent_1', 'ally_0']
             for name in opponents[1:]:
                 topic = f'/sim/match/{name}/path'
+                params = {'use_sim_time': True, 'name': name, 'team_look': True, **path_hz}
+                if deterministic:
+                    params.update(scene_wait,
+                                  initial_position=parked_paths['initial_positions'][name],
+                                  initial_yaw=parked_paths['initial_yaws'][name])
                 extras += [Node(
                     package='sim', executable='opponent_driver',
                     name=f'opponent_driver_{name}', output='screen',
-                    parameters=[{'use_sim_time': True, 'name': name, **path_hz, **(
-                        {'initial_position': parked_paths['initial_positions'][name],
-                         'initial_yaw': parked_paths['initial_yaws'][name], **scene_wait}
-                        if deterministic else {})}],
+                    parameters=[params],
                     remappings=[('/target/ground_truth_odom', topic)]), Node(
                     package='sim', executable='gz_bridge',
                     name=f'path_bridge_{name}', output='screen',
@@ -700,6 +709,8 @@ def generate_launch_description():
                               description="extra gtest args, e.g. '--gtest_fail_fast'"),
         DeclareLaunchArgument('headless', default_value='false',
                               description='skip the gz GUI and rviz2'),
+        DeclareLaunchArgument('referee_hud', default_value='true',
+                              description='show the Gazebo referee overlay in mcb_match'),
         DeclareLaunchArgument('foxglove', default_value=FOXGLOVE_DEFAULT,
                               description='Foxglove bridge on :8765'),
         DeclareLaunchArgument('real_time_factor', default_value='0',

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Give all four `mcb_match` robots the sentry model, matte team colours,
+  armor light strips and role stickers, and a rear chassis Light Indicator.
+  Gazebo shows a role badge and live referee HP above each robot
+  (`referee_hud:=false` hides the overlay). The chassis lights go dark
+  at zero HP. See [team look](README.md#team-look).
 - Deliver each lockstep scan and the clock sample at a hold to readers that
   discovery matched late or that a CPU stall delayed. Producer-chain stages
   latch `/scan` and read it reliably in rf2o, AMCL and `map_pose_publisher`,

@@ -66,6 +66,14 @@ const std::map<std::string, std::string> &teams() {
       {"opponent_1", "red"}};
   return data;
 }
+const std::map<std::string, std::string> &roles() {
+  static const std::map<std::string, std::string> data = {
+      {"sentry", "sentry"},
+      {"opponent_0", "sentry"},
+      {"ally_0", "standard"},
+      {"opponent_1", "standard"}};
+  return data;
+}
 double leg_duration(double length, double speed, double accel) {
   const double peak = std::min(speed, std::sqrt(length * accel));
   return length != 0.0 ? length / peak + peak / accel : 0.0;

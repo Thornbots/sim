@@ -35,25 +35,152 @@
        grey), and hidden from the lidar: visibility_mask 0x01 below renders
        none of the robot, and lidar_self_filter models the blind sector
        instead, as on hardware. -->
-  <xacro:macro name="body_visual" params="link rgb">
+  <xacro:macro name="body_visual" params="link rgb specular:='0.3 0.3 0.3'">
     <gazebo reference="${link}">
       <visual>
         <material>
           <ambient>${rgb} 1</ambient>
           <diffuse>${rgb} 1</diffuse>
-          <specular>0.3 0.3 0.3 1</specular>
+          <specular>${specular} 1</specular>
         </material>
         <visibility_flags>0xFFFFFFFE</visibility_flags>
       </visual>
     </gazebo>
   </xacro:macro>
-  <xacro:body_visual link="root" rgb="0.18 0.18 0.2"/>
-  <xacro:body_visual link="head" rgb="0.75 0.08 0.08"/>
-  <xacro:body_visual link="head_pitch" rgb="0.9 0.35 0.1"/>
-  <xacro:body_visual link="armor_0" rgb="0.85 0.85 0.85"/>
-  <xacro:body_visual link="armor_1" rgb="0.85 0.85 0.85"/>
-  <xacro:body_visual link="armor_2" rgb="0.85 0.85 0.85"/>
-  <xacro:body_visual link="armor_3" rgb="0.85 0.85 0.85"/>
+  <!-- team:=red|blue dresses the robot as an ARCC BS27 Sentry of that team
+       (README.md#team-look): matte team-colour shell, the Sentry sticker on
+       the armor faces, lit side light strips and a Light Indicator. Visual-only
+       links on fixed joints, so mass and collision are unchanged. -->
+  <xacro:arg name="team" default=""/>
+  <!-- sentry|standard: which armor sticker the faces show. -->
+  <xacro:arg name="role" default="sentry"/>
+  <xacro:property name="team" value="$(arg team)"/>
+  <xacro:if value="${'$(arg role)' not in ['sentry', 'standard']}">
+    ${xacro.fatal('role must be sentry or standard')}
+  </xacro:if>
+  <xacro:if value="${team not in ['', 'red', 'blue']}">
+    ${xacro.fatal('team must be red, blue or empty')}
+  </xacro:if>
+  <xacro:if value="${team == ''}">
+    <xacro:body_visual link="root" rgb="0.18 0.18 0.2"/>
+    <xacro:body_visual link="head" rgb="0.75 0.08 0.08"/>
+    <xacro:body_visual link="head_pitch" rgb="0.9 0.35 0.1"/>
+    <xacro:body_visual link="armor_0" rgb="0.85 0.85 0.85"/>
+    <xacro:body_visual link="armor_1" rgb="0.85 0.85 0.85"/>
+    <xacro:body_visual link="armor_2" rgb="0.85 0.85 0.85"/>
+    <xacro:body_visual link="armor_3" rgb="0.85 0.85 0.85"/>
+  </xacro:if>
+  <xacro:if value="${team != ''}">
+    <!-- Lit team colour (the referee HUD's, sim/referee_hud.hpp) and the matte shell shade. -->
+    <xacro:property name="team_rgb" value="${'0.92 0.16 0.16' if team == 'red' else '0.16 0.47 1.0'}"/>
+    <xacro:property name="shell_rgb" value="${'0.5 0.11 0.11' if team == 'red' else '0.1 0.24 0.55'}"/>
+    <xacro:body_visual link="root" rgb="${shell_rgb}" specular="0 0 0"/>
+    <xacro:body_visual link="head" rgb="${shell_rgb}" specular="0 0 0"/>
+    <xacro:body_visual link="head_pitch" rgb="0.26 0.26 0.28" specular="0 0 0"/>
+    <xacro:macro name="lamp" params="link rgb">
+      <gazebo reference="${link}">
+        <visual>
+          <material>
+            <ambient>${rgb} 1</ambient>
+            <diffuse>${rgb} 1</diffuse>
+            <specular>0 0 0 1</specular>
+            <emissive>${rgb} 1</emissive>
+          </material>
+          <visibility_flags>0xFFFFFFFE</visibility_flags>
+        </visual>
+      </gazebo>
+    </xacro:macro>
+    <xacro:macro name="strip" params="i side y">
+      <link name="armor_${i}_light_${side}">
+        <visual>
+          <origin xyz="0 ${y} 0"/>
+          <geometry><box size="0.008 0.01 0.11"/></geometry>
+        </visual>
+      </link>
+      <joint name="armor_${i}_light_${side}_link" type="fixed">
+        <parent link="armor_${i}"/>
+        <child link="armor_${i}_light_${side}"/>
+      </joint>
+      <xacro:lamp link="armor_${i}_light_${side}" rgb="${team_rgb}"/>
+    </xacro:macro>
+    <!-- Armor i: the role's armor sticker (white mark on black, built from
+         textures/, or the robot number without it) and a team light strip
+         along each side edge, as on the BS27 Armor Module. -->
+    <xacro:macro name="team_armor" params="i">
+      <gazebo reference="armor_${i}">
+        <visual>
+          <material>
+            <ambient>0.9 0.9 0.9 1</ambient>
+            <diffuse>0.9 0.9 0.9 1</diffuse>
+            <specular>0 0 0 1</specular>
+            <emissive>0.55 0.55 0.55 1</emissive>
+            <pbr>
+              <metal>
+                <albedo_map>model://sim/urdf/sentry_v2/textures/armor_face_$(arg role).png</albedo_map>
+                <emissive_map>model://sim/urdf/sentry_v2/textures/armor_face_$(arg role).png</emissive_map>
+                <metalness>0</metalness>
+                <roughness>1</roughness>
+              </metal>
+            </pbr>
+          </material>
+          <visibility_flags>0xFFFFFFFE</visibility_flags>
+        </visual>
+      </gazebo>
+      <xacro:strip i="${i}" side="l" y="0.0735"/>
+      <xacro:strip i="${i}" side="r" y="-0.0735"/>
+    </xacro:macro>
+    <xacro:team_armor i="0"/>
+    <xacro:team_armor i="1"/>
+    <xacro:team_armor i="2"/>
+    <xacro:team_armor i="3"/>
+    <!-- Light Indicator module (S102, S116): one 285 mm bar on the chassis,
+         above the low rear panel armor_2 and facing out along its yaw, the
+         side the gimbal starts facing away from; level, clear of the
+         gimbal's sweep. Ten main segments show HP (referee_hud lights them);
+         an auxiliary light at each end. -->
+    <xacro:property name="li_yaw" value="-2.505724829"/>
+    <link name="light_indicator">
+      <visual>
+        <geometry><box size="0.018 0.285 0.046"/></geometry>
+      </visual>
+      <!-- Bracket and foot reach inward to the chassis deck behind armor_2. -->
+      <visual>
+        <origin xyz="-0.028 0 -0.012"/>
+        <geometry><box size="0.060 0.045 0.020"/></geometry>
+      </visual>
+      <visual>
+        <origin xyz="-0.055 0 -0.044"/>
+        <geometry><box size="0.023 0.045 0.061"/></geometry>
+      </visual>
+    </link>
+    <joint name="light_indicator_link" type="fixed">
+      <parent link="root"/>
+      <child link="light_indicator"/>
+      <origin xyz="${0.275 * cos(li_yaw)} ${0.275 * sin(li_yaw)} 0.235" rpy="0 0 ${li_yaw}"/>
+    </joint>
+    <xacro:body_visual link="light_indicator" rgb="0.12 0.12 0.13" specular="0 0 0"/>
+    <!-- The light wraps onto the top edge so it reads from the elevated GUI view. -->
+    <xacro:macro name="indicator_light" params="part y length">
+      <link name="light_indicator_${part}">
+        <visual>
+          <geometry><box size="0.015 ${length} 0.030"/></geometry>
+        </visual>
+      </link>
+      <joint name="light_indicator_${part}_link" type="fixed">
+        <parent link="light_indicator"/>
+        <child link="light_indicator_${part}"/>
+        <origin xyz="0.011 ${y} 0.011"/>
+      </joint>
+      <xacro:lamp link="light_indicator_${part}" rgb="${team_rgb}"/>
+    </xacro:macro>
+    <xacro:macro name="hp_segments" params="k">
+      <xacro:indicator_light part="hp_${k}" y="${-0.0855 + 0.019 * k}" length="0.016"/>
+      <xacro:if value="${k &lt; 9}"><xacro:hp_segments k="${k + 1}"/></xacro:if>
+    </xacro:macro>
+    <xacro:hp_segments k="0"/>
+    <xacro:indicator_light part="aux_l" y="0.122" length="0.03"/>
+    <xacro:indicator_light part="aux_r" y="-0.122" length="0.03"/>
+  </xacro:if>
 
   <!-- Corner i: a sprung carrier (spring rate and travel are placeholders, see
        README.md#urdfsentry_v2-the-teams-low-resolution-cad) and a sphere wheel with no friction, so wheels ride

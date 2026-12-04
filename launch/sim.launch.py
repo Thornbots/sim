@@ -133,6 +133,9 @@ def generate_launch_description():
         'robot_name', default_value='sentry',
         description='Name the robot is spawned with in the sim'
     )
+    team_arg = DeclareLaunchArgument(
+        'team', default_value='', choices=['', 'red', 'blue'],
+        description='sentry_v2 team look (README.md#team-look); empty keeps the plain colours')
     x_arg = DeclareLaunchArgument('x', default_value=str(BLUE_START[0]))
     y_arg = DeclareLaunchArgument('y', default_value=str(BLUE_START[1]))
     z_arg = DeclareLaunchArgument('z', default_value='0.03')
@@ -364,6 +367,7 @@ def generate_launch_description():
                                   ' uart_baud:=', LaunchConfiguration('uart_baud'),
                                   ' mcb_read_delay_ms:=', LaunchConfiguration('mcb_read_delay_ms'),
                                   ' mcb_auto_fire:=', LaunchConfiguration('mcb_auto_fire'),
+                                  ' team:=', LaunchConfiguration('team'),
                                   ' name:=', robot_name]),
             '-name', robot_name,
             '-x', LaunchConfiguration('x'),
@@ -800,6 +804,7 @@ def generate_launch_description():
         lockstep_arg,
         model_arg,
         robot_name_arg,
+        team_arg,
         x_arg,
         y_arg,
         z_arg,

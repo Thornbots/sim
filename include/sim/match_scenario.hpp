@@ -27,6 +27,9 @@ struct ParkedPath {
 const std::map<std::string, ParkedPath> &parked_paths();
 const std::map<std::string, Route> &routes();
 const std::map<std::string, std::string> &teams();
+// Each team fields a Sentry and a Standard; all use the Sentry model, and the
+// role picks the armor sticker (README.md#team-look).
+const std::map<std::string, std::string> &roles();
 constexpr double kRouteAccel = 2.0, kRouteSpeed = 2.0;
 constexpr double kMatchParkDurationS = 0.5;
 // Blue's end of the firmware route (red mirrors x): just south of the Central

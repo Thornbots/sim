@@ -550,14 +550,15 @@ private:
                       scene, result) || !result) {
       return false;
     }
-    size_t darkened = 0;
+    size_t darkened = 0, lights = 0;
     for (const auto &model : scene.model()) {
       if (model.name() != name) continue;
       for (const auto &link : model.link()) {
         for (const auto &visual : link.visual()) {
-          // URDF reduction can place the armor visuals directly on root.
+          // URDF reduction can place the armor and its light strips on root.
           if (link.name().rfind("armor_", 0) != 0 &&
               visual.name().find("armor_") == std::string::npos) continue;
+          ++lights;
           gz::msgs::Visual command;
           command.set_id(visual.id());
           auto *material = command.mutable_material();
@@ -576,7 +577,7 @@ private:
         }
       }
     }
-    return darkened == armor_offsets_.size();
+    return lights >= armor_offsets_.size() && darkened == lights;
   }
 
   void on_truth(const std::string &name, const gz::msgs::Pose_V &message) {
