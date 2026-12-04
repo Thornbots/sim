@@ -238,7 +238,9 @@ inline Json summarize_case(const std::vector<Json> &records, double start,
       bad = r["t"];
     valid += r["valid"].get<bool>();
     age += r["age_on_arrival_s"].get<double>();
-    if (r["valid"].get<bool>() && r["t"].get<double>() >= start + settle)
+    if (r["valid"].get<bool>() &&
+        std::llround(r["t"].get<double>() * 10000) >=
+            std::llround((start + settle) * 10000))
       steady.push_back(r);
   }
   Json out = {{"states", records.size()},
