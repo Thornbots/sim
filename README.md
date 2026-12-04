@@ -106,6 +106,11 @@ raw odometry orange `#E69F00`, EKF sky blue `#56B4E9` and map pose magenta
 The EKF suite displays the saved field map for reference with its map
 backend disabled. Use `headless:=true` to skip the two viewers.
 
+For the image bench CPU inference node, run `bash src/sim/scripts/image_bench_deps.sh`
+from the container workspace root and source `install/setup.bash`. This installs
+ONNX Runtime for the current user and builds the shared YOLO26 decoder without
+Isaac components. Set the node’s `model_onnx` parameter to the model path.
+
 The CV aiming bench runs ten shot-hit cases, all with lead on: a stationary
 target, then 0.5, 1, 2 and 4 m/s, first with flat panels and then with
 neighbouring panels staggered 10.39 cm apart vertically (about 83% of a
@@ -214,6 +219,21 @@ GTest summary as well as the measured hit rates: diagnostic-tier completion
 is not an accuracy guarantee. `tools/check_bench_log.cpp` also rejects failed
 GTest summaries and clock or lockstep stalls.
 
+The images estimation test reports accuracy metrics without applying emulator limits; it
+requires at least 50% of frames to contain detections and compares two loaded runs.
+Its arrival age uses the later of the input-frame and state stamps as the
+lockstep arrival time, including the age of a held state.
+
+`bench_world` also has an experimental `cv_source:=images` mode. It renders
+640×480 RGB and aligned millimetre depth from panel truth and publishes camera
+info and identity depth-to-colour extrinsics. `face_variant:=sticker` (default)
+or `dotmatrix` chooses the face; `class_id` selects both glyph and colour.
+Configure the rectifier with `color_ns:=/color`, `depth_ns:=/depth`,
+`input_mode:=armor_keypoints` and the extrinsics relay. Images mode requires
+lockstep and at most one frame per clock step. It waits for each matching
+panel array and, when non-empty, the tracker acknowledgement. The rectifier
+uses matching capture stamps for depth and keypoints.
+
 The CV estimation bench scores tracking, not hits. `bench_world` (C++)
 is the whole world in one lockstep loop: `/clock`, the phantom target through
 the aiming bench's ten cells plus a still one at 45 deg (`stationary45`, two
@@ -276,6 +296,9 @@ as on the aiming bench, and `process_noise_accel:=` sets the tracker's.
 the tracker's radius noise, initial radius and radius prior standard deviation;
 empty values use the node defaults declared in `target_tracker.cpp`.
 `log_innovations:=true` opts into the tracker's innovation diagnostics.
+`emit_normal:=true` sends plate normals
+([emulator model](#target-driver--cv-target-emulator)), `normal_flip_probability:=` mirrors some,
+and `use_measured_normal:=false` makes the tracker ignore them.
 The [G.1 investigation](docs/cv-estimation-g1-2026-10-15.md#matched-radius-and-prior-trials)
 records the radius/prior screens and their full-matrix failures; no tuning
 default or estimation limit is changed by that checkpoint.
@@ -441,6 +464,39 @@ completed and is reported separately. Run it in your container after building:
 src/sim/tools/lifecycle_check.sh --repeat 3 --out /tmp/lifecycle      # BACKEND=renode for the board
 src/sim/tools/lifecycle_check.sh mcb_parked:kill tracking:int         # selected cases
 ```
+
+### Images mode
+
+The estimation bench can render camera frames and run an ONNX armor model through
+CPU inference and the depth rectifier. Build the image bench dependencies as
+above, then supply an accessible YOLO26 ONNX model with input `images`
+`[1,3,640,640]` and output `output0` `[1,300,18]`:
+
+```bash
+ros2 launch sim estimation.launch.py cv_source:=images model_onnx:=/path/to/model.onnx
+```
+
+`face_variant:=dotmatrix` selects the alternate rendered face. Images mode uses
+lockstep (`real_time_factor:=0`) and the bench AM02 light-bar geometry. The
+images camera defaults to a 69° horizontal field of view; override it with
+`image_horizontal_fov` in radians.
+The bench defaults `image_confidence_threshold` to 0.1; set it for another
+model or to evaluate a different confidence cutoff.
+
+For an offline detector sweep from a container workspace, compile the renderer
+and provide the shared decoder built by `image_bench_deps.sh`:
+
+```bash
+c++ -O2 -std=c++17 -I src/sim/include -I /usr/include/eigen3 \
+  src/sim/scripts/panel_sweep.cpp src/sim/src/panel_renderer.cpp -o /tmp/panel_sweep
+python3 src/sim/scripts/panel_sweep.py /tmp/panel_sweep /path/to/model.onnx \
+  "$(ros2 pkg prefix realsense_yolov8_nitros_bridge)/lib/librealsense_yolov8_nitros_bridge_yolo26_c.so"
+```
+
+The table uses class 0 and covers both faces, 1–6 m and yaw from −60° to 60°.
+A `1` means
+at least one output passed the confidence threshold; it does not validate the
+class, keypoints or range.
 
 ## Build
 
@@ -1543,6 +1599,19 @@ range^2` (0.0036, 3 cm at 3 m, from the stereo baseline and a 0.08 px subpixel)
 and bearing std `noise_lateral_rad * range` (0.003, about a pixel). Both are
 datasheet estimates; measure them on the robot. Set both to 0 for the old
 5 mm-only noise.
+
+`emit_normal` (off) adds each plate's outward normal in the camera body
+frame with `has_normal`, as keypoint PnP would: rotated about world up by
+Gaussian noise whose std, also reported as `normal_yaw_std`, is
+`roi_depth_node`'s [pixel-noise model](../Realsense_ROI_Depth_Rectifier/README.md#keypoint-plate-pose)
+(`include/sim/normal_noise_model.hpp`) for `normal_keypoint_px_std` (1 px) on
+the placeholder plate at the D435's 615 px focal length, floored at
+`normal_yaw_std_floor_rad` (0.03). Yaw is weak head-on, where the std reaches
+pi, and about 0.05 rad at 45 degrees and 3 m. A noisy normal facing away from
+the camera is withheld, as the node drops that solve. With
+`normal_flip_probability` (0) the normal is replaced by IPPE's mirrored
+solution, reflected about the line of sight. `bench_world` takes the same
+parameters, drawn after its position noise so those draws are unchanged.
 
 ### target_state_truth: the aiming bench's perfect knowledge
 
