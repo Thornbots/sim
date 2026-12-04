@@ -40,6 +40,8 @@ from launch.actions import (
     IncludeLaunchDescription,
     OpaqueFunction,
     RegisterEventHandler,
+    SetEnvironmentVariable,
+    SetLaunchConfiguration,
     TimerAction,
 )
 from launch.conditions import IfCondition
@@ -61,6 +63,11 @@ DRIVING = ('mcb_drive', 'mcb_match')
 ROBOT_DELAY_S = 8.0  # as localization_tests.launch.py: the sim is up first
 OPPONENT = 'opponent_0'
 OPPONENT_CLASS = 6  # red; we are blue
+# gz_bridge latches /clock (sim/src/gz_bridge.cpp): a reader matched after a hold's only clock
+# sample must still get it, or its clock stays behind the hold forever.
+RELIABLE_CLOCK = {'qos_overrides./clock.subscription.reliability': 'reliable',
+                  'qos_overrides./clock.subscription.durability': 'transient_local'}
+POSE_BOOT_READY = '/sim/e2e/pose_boot_ready'
 
 
 def startup_wait_s(config):
@@ -121,14 +128,21 @@ def _is_true(context, name):
 ODOM = 'nav_msgs/msg/Odometry'
 EKF_PERIOD_S = 0.034  # simulation only: 29.4 Hz for the stock 30 Hz, a whole number of ms
 MANAGER_FRAME_ACK = '/target_manager/frame_ack'
+MANAGER_TICK_ACK = '/target_manager/tick_ack'
+# Simulation only: AMCL's modelled latency. It needs nav_odom TF past the scan, which comes
+# with the next EKF output (34 ms apart), so every tick this late can wait for it.
+AMCL_DELAY_S = 0.05
 MANAGER_FRAME_ACK_PARAMETER = 'state_ack_topic'
 PRODUCER_CHAINS = {
     # rf2o's verdict on a lidar scan: its quality diagnostic, one per scan even when the
     # match fails (no odometry then). gz runs the 11.2 Hz lidar on whole milliseconds, 89 ms
     # apart from 1 ms past a whole step, and rf2o grades from the second scan. It needs /odom
     # and TF past the scan stamp, and POSE skips every 100th slot, so wait 30 ms.
+    # map_pose_publisher has seen the scan too, so EKF ticks from AMCL_DELAY_S after it wait
+    # for AMCL's answer; otherwise AMCL's compute time picked the tick that used it.
     'scan': {'period_s': 0.089, 'phase_s': 0.001, 'start_s': 0.17, 'lag_s': 0.03, 'acks': [
-        '/scan_odom/quality#diagnostic_msgs/msg/DiagnosticArray']},
+        '/scan_odom/quality#diagnostic_msgs/msg/DiagnosticArray',
+        '/map_pose_publisher/scan_seen']},
     # Releases rf2o's results to the EKF one step before the tick that may use them
     # (scan_odom_gate): the first such hold at least 30 ms after the scan, which is when
     # the scan chain has held for the match. Without it a result reached either tick.
@@ -151,6 +165,10 @@ PRODUCER_CHAINS = {
     'detector': {'period_s': 1.0 / 60.0, 'phase_s': 0.0, 'lag_s': 0.025, 'align_s': 0.004,
                  'acks': [f'{MANAGER_FRAME_ACK}@tick|'
                           '/sim/e2e/target_state_none@tick']},
+    # target_manager's 5 ms decision grid: a confidence-decay clear decided between frames
+    # reaches the firmware at its tick, not whenever the timer callback ran.
+    'manager': {'period_s': 0.005, 'phase_s': 0.0, 'start_s': 0.005, 'lag_s': 0.0,
+                'acks': [f'{MANAGER_TICK_ACK}@tick']},
     # waypoint_nav's 10 Hz NAV_GOAL, held 1 ms after its tick so the EKF chain (same
     # instant every third tick) has been released first.
     'nav': {'period_s': 0.1, 'phase_s': 0.0, 'lag_s': 0.0, 'acks': [
@@ -165,6 +183,16 @@ PRODUCER_MARKS = {
     'tf_lookahead_s': 0.001,
     'cv_target_none_topic': '/sim/e2e/cv_target_none',
     'target_state_none_topic': '/sim/e2e/target_state_none',
+    # AMCL answers every scan; map_pose_publisher uses an answer AMCL_DELAY_S after its scan.
+    # AMCL starts from the spawn prior at the first scan from 5 s (bring-up ends at 10 s),
+    # whenever its wall-timed activation and /initialpose came; amcl_seed seeds it.
+    'scan_result_topic': '/amcl/scan_result',
+    'refresh_after_s': 0.5,
+    'start_at_s': 5.0,
+    # A YAML list: seeded_ekf hands its parameters to AMCL as -p arguments.
+    'start_pose': f'[{BLUE_START[0]}, {BLUE_START[1]}, 0.0]',
+    'backend_result_topic': '/amcl/scan_result',
+    'backend_delay_s': AMCL_DELAY_S,
 }
 
 
@@ -236,8 +264,12 @@ def _tests(context):
         cmd.append('--no-firmware-fixes')
     if not _is_true(context, 'lockstep'):
         cmd.append('--no-lockstep')
+    # The suite starts its own stack; these vary the encounter between runs.
+    for arg in ('amcl_seed', 'red_delay_s', 'detector_seed', 'detector_noise'):
+        cmd += ['--stack-arg', f'{arg}:={config[arg]}']
     cmd += config['pytest_args'].split()
-    tests = ExecuteProcess(cmd=cmd, name='e2e_tests', output='screen')
+    tests = ExecuteProcess(cmd=cmd, name='e2e_tests', output='screen',
+                           sigterm_timeout='90', additional_env=udp_env())
     done = RegisterEventHandler(OnProcessExit(
         target_action=tests,
         on_exit=lambda event, context: finish_suite(event, context, 'e2e')))
@@ -254,6 +286,8 @@ def generate_launch_description():
     xacro_file = os.path.join(share, 'urdf', 'sentry_v2.urdf.xacro')
 
     def detector(opponents, match_referee):
+        detector_noise = PythonExpression(
+            ["1.0 if '", LaunchConfiguration('detector_noise'), "' == 'true' else 0.0"])
         return Node(
             package='sim', executable='detector_standin_node', name='detector_standin',
             output='screen',
@@ -264,6 +298,12 @@ def generate_launch_description():
                 'robot_description': ParameterValue(
                     Command(['xacro ', xacro_file]), value_type=str),
                 'opponents': opponents,
+                'seed': ParameterValue(LaunchConfiguration('detector_seed'), value_type=int),
+                # The estimation bench's D435-shaped ray noise; see README.md's target driver.
+                'noise_depth_range_coeff': ParameterValue(
+                    PythonExpression([detector_noise, ' * 0.0036']), value_type=float),
+                'noise_lateral_rad': ParameterValue(
+                    PythonExpression([detector_noise, ' * 0.003']), value_type=float),
                 'match_referee': match_referee,
                 'class_ids': [2 if name.startswith('ally') else OPPONENT_CLASS
                               for name in opponents],
@@ -315,13 +355,15 @@ def generate_launch_description():
     # auto.launch.py starts waypoint_nav only with real_hardware:=true, like the relay.
     waypoint_nav = Node(
         package='thornbots_nav', executable='waypoint_nav', name='waypoint_nav', output='screen',
+        additional_env=udp_env(),
         parameters=[os.path.join(get_package_share_directory('thornbots_nav'), 'config',
-                                 'route.yaml'), {'use_sim_time': True,
-                                                 'epoch_zero_ready': ParameterValue(
-                                                     marks, value_type=bool),
-                                                 'nav_goal_none_topic': PythonExpression([
-                                                     "'/sim/e2e/nav_goal_none' if '", marks,
-                                                     "' == 'true' else ''"])}])
+                                 'route.yaml'), {
+                                     'use_sim_time': True,
+                                     **RELIABLE_CLOCK,
+                                     'epoch_zero_ready': ParameterValue(marks, value_type=bool),
+                                     'nav_goal_none_topic': PythonExpression([
+                                         "'/sim/e2e/nav_goal_none' if '", marks,
+                                         "' == 'true' else ''"])}])
 
     robot = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
@@ -362,11 +404,15 @@ def generate_launch_description():
                           'deterministic_epoch_zero': LaunchConfiguration(
                               'deterministic_epoch_zero'),
                           'pose_latency_s': LaunchConfiguration('pose_latency_s'),
+                          'dds_transport': PythonExpression([
+                              "'udp_only' if '", coordinated, "' == 'true' else 'default'"]),
                           'use_rf2o': 'true', 'load_map': 'true'}.items())
 
     match_environment = Node(
         package='sim', executable='match_environment', name='match_environment', output='screen',
         parameters=[{'use_sim_time': True, 'stage': LaunchConfiguration('stage'),
+                     'red_delay_s': ParameterValue(
+                         LaunchConfiguration('red_delay_s'), value_type=float),
                      'deterministic_epoch_zero': ParameterValue(
                          LaunchConfiguration('deterministic_epoch_zero'), value_type=bool)}])
     # The bridge opens the pty once, so it starts after the emulator makes it.
@@ -403,6 +449,7 @@ def generate_launch_description():
                            'harness.acks': ['/sim/e2e/harness_ack']})
         if producers:
             params['boot_hold_s'] = 0.001
+            params['boot_ready_topic'] = POSE_BOOT_READY
             params['flush_topic'] = '/dji_serial_bridge/sim_tx_flush'
             params['flushed_topic'] = '/dji_serial_bridge/sim_tx_flushed'
         if producers:
@@ -490,7 +537,12 @@ def generate_launch_description():
             robot_params['target_manager'] = {'ros__parameters': {
                 MANAGER_FRAME_ACK_PARAMETER: MANAGER_FRAME_ACK,
                 'consumer_ack_topic': '/dji_serial_bridge/tx_ack/target_state',
+                'tick_ack_topic': MANAGER_TICK_ACK,
                 'target_state_none_topic': ''}}
+            # The scan chain holds for every scan, so each must reach its readers even when
+            # one matched after the first scan or was stalled: latch, read reliably.
+            robot_params['lidar_self_filter'] = {'ros__parameters': {'latched': True}}
+            robot_params['rf2o_laser_odometry'] = {'ros__parameters': {'reliable_scans': True}}
         if stage == 'mcb_parked':
             robot_params['point_to_cv_target'] = {'ros__parameters': {
                 'idle_zone': parked_paths['idle_zone']}}
@@ -555,7 +607,9 @@ def generate_launch_description():
         if producers:
             extras.append(Node(package='sim', executable='pose_consumed', output='screen',
                                parameters=[{'relay_topic': '/sim/e2e/relay_odom',
-                                            'queued_topic': '/ekf_filter_node/queued_stamps'}]))
+                                            'queued_topic': '/ekf_filter_node/queued_stamps',
+                                            'boot_ready_topic': POSE_BOOT_READY,
+                                            **RELIABLE_CLOCK}]))
             extras.append(Node(package='sim', executable='scan_odom_gate', output='screen',
                                parameters=[{'period_s': EKF_PERIOD_S,
                                             'queued_topic': '/ekf_filter_node/queued_stamps'}]))
@@ -565,8 +619,13 @@ def generate_launch_description():
                 + ([barrier, pose_setter] if barrier else []) + common
                 + ([match_environment] if stage in DRIVING else [target_driver])
                 + ([GroupAction([SetParameter(name='tick_topic', value='/sim/e2e/aim_tick'),
+                                 *[SetParameter(name=k, value=v)
+                                   for k, v in RELIABLE_CLOCK.items()],
                                  *[SetParameter(name=k, value=v) for k, v in
                                    (PRODUCER_MARKS.items() if producers else [])],
+                                 *([SetParameter(name='pf_seed', value=ParameterValue(
+                                     LaunchConfiguration('amcl_seed'), value_type=int))]
+                                   if producers else []),
                                  robot_bringup])] if deterministic else
                    [TimerAction(period=ROBOT_DELAY_S, actions=[robot_bringup])]))
 
@@ -574,7 +633,12 @@ def generate_launch_description():
         if _is_true(context, 'run_tests'):
             return _tests(context)
         _resolve_modes(context)
-        return _sim(context) + stack(context)
+        # Leave shutdown escalation to the process supervisors. DDS reader/writer cleanup
+        # may take longer than launch's interactive defaults on a loaded host.
+        guards = [SetLaunchConfiguration('sigterm_timeout', '60')]
+        transport = ([SetEnvironmentVariable(name, value) for name, value in udp_env().items()]
+                     if _uart_coordinated(context) else [])
+        return guards + _sim(context) + transport + stack(context)
 
     return LaunchDescription([
         DeclareLaunchArgument('deterministic_epoch_zero', default_value='auto',
@@ -584,6 +648,15 @@ def generate_launch_description():
                               description='Lockstep chains for the Jetson-side producers, so '
                                           'every Jetson-to-MCB frame lands on a fixed step; '
                                           'auto follows epoch-zero startup'),
+        DeclareLaunchArgument('amcl_seed', default_value='1',
+                              description="AMCL's particle-filter seed with producer chains"),
+        DeclareLaunchArgument('detector_seed', default_value='0',
+                              description="detector_standin's detection-noise seed"),
+        DeclareLaunchArgument('detector_noise', default_value='false',
+                              description='Add the D435-shaped ray noise to detections'),
+        DeclareLaunchArgument('red_delay_s', default_value='0.0',
+                              description='mcb_drive/mcb_match: start the red robots '
+                              'this much later, to vary the encounter'),
         DeclareLaunchArgument('harness_chain', default_value='false',
                               description='The E2E harness acks a 50 ms tick that holds physics'),
         DeclareLaunchArgument('epoch_coordinator_delay_s', default_value='0',
