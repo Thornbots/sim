@@ -82,7 +82,8 @@ def _stack(context):
                                 if cfg['cv_source'] == 'images' else 1.5184),
              'face_variant': cfg['face_variant'],
              'emit_normal': _is_true(context, 'emit_normal'),
-             'normal_yaw_noise_rad': float(cfg['normal_yaw_noise_rad']),
+             'normal_keypoint_px_std': float(cfg['normal_keypoint_px_std']),
+             'normal_yaw_std_floor_rad': float(cfg['normal_yaw_std_floor_rad']),
              'normal_flip_probability': float(cfg['normal_flip_probability'])}
 
     # TF chain only. The enable_*:=false args skip auto.launch.py's copies
@@ -254,8 +255,11 @@ def generate_launch_description():
                               description='log target_tracker innovation diagnostics'),
         DeclareLaunchArgument('emit_normal', default_value='false',
                               description='bench_world sends each plate normal (has_normal)'),
-        DeclareLaunchArgument('normal_yaw_noise_rad', default_value='0.0',
-                              description="normals' yaw noise std (rad), with emit_normal"),
+        DeclareLaunchArgument('normal_keypoint_px_std', default_value='1.0',
+                              description="keypoint pixel noise behind normals' yaw std "
+                                          "(roi_depth_node's model), with emit_normal"),
+        DeclareLaunchArgument('normal_yaw_std_floor_rad', default_value='0.03',
+                              description="floor on normals' yaw std (rad), with emit_normal"),
         DeclareLaunchArgument('normal_flip_probability', default_value='0.0',
                               description="chance a normal is IPPE's mirrored solution"),
         DeclareLaunchArgument('use_measured_normal', default_value='',

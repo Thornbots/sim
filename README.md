@@ -292,7 +292,7 @@ as on the aiming bench, and `process_noise_accel:=` sets the tracker's.
 the tracker's radius noise, initial radius and radius prior standard deviation;
 empty values use the node defaults declared in `target_tracker.cpp`.
 `log_innovations:=true` opts into the tracker's innovation diagnostics.
-`emit_normal:=true normal_yaw_noise_rad:=0.1` sends plate normals
+`emit_normal:=true` sends plate normals
 ([emulator model](#target-driver--cv-target-emulator)), `normal_flip_probability:=` mirrors some,
 and `use_measured_normal:=false` makes the tracker ignore them.
 The [G.1 investigation](docs/cv-estimation-g1-2026-10-15.md#matched-radius-and-prior-trials)
@@ -1568,9 +1568,15 @@ datasheet estimates; measure them on the robot. Set both to 0 for the old
 
 `emit_normal` (off) adds each plate's outward normal in the camera body
 frame with `has_normal`, as keypoint PnP would: rotated about world up by
-`normal_yaw_noise_rad` (0) noise, reported as `normal_yaw_std`, and with
-`normal_flip_probability` (0) replaced by IPPE's mirrored solution, the
-normal reflected about the line of sight. `bench_world` takes the same three
+Gaussian noise whose std, also reported as `normal_yaw_std`, is
+`roi_depth_node`'s [pixel-noise model](../Realsense_ROI_Depth_Rectifier/README.md#keypoint-plate-pose)
+(`include/sim/normal_noise_model.hpp`) for `normal_keypoint_px_std` (1 px) on
+the placeholder plate at the D435's 615 px focal length, floored at
+`normal_yaw_std_floor_rad` (0.03). Yaw is weak head-on, where the std reaches
+pi, and about 0.05 rad at 45 degrees and 3 m. A noisy normal facing away from
+the camera is withheld, as the node drops that solve. With
+`normal_flip_probability` (0) the normal is replaced by IPPE's mirrored
+solution, reflected about the line of sight. `bench_world` takes the same
 parameters, drawn after its position noise so those draws are unchanged.
 
 ### target_state_truth: the aiming bench's perfect knowledge

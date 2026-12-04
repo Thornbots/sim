@@ -60,6 +60,7 @@
 #include "std_msgs/msg/header.hpp"
 #include "std_srvs/srv/set_bool.hpp"
 #include "visualization_msgs/msg/marker_array.hpp"
+#include "sim/normal_noise_model.hpp"
 
 namespace
 {
@@ -196,7 +197,8 @@ public:
         {"blackout_period_s", 0.0}, {"blackout_s", 0.0},
         {"panel_radius_x", 0.253729}, {"panel_radius_y", 0.249716}, {"panel_stagger_m", 0.0},
         // Plate normals, when emit_normal: as cv_target_emulator's.
-        {"normal_yaw_noise_rad", 0.0}, {"normal_flip_probability", 0.0},
+        {"normal_keypoint_px_std", 1.0}, {"normal_yaw_std_floor_rad", 0.03},
+        {"normal_flip_probability", 0.0},
         // Each case: detections off this long while the head aims at the
         // truth, and our chassis bouncing along y within shooter_half_width.
         {"case_hold_s", 0.0}, {"shooter_speed", 0.0}, {"shooter_half_width", 1.0},
@@ -986,17 +988,22 @@ private:
       d.class_id = class_id_;
       if (emit_normal_) {
         // Drawn after the position noise, so those draws match runs without normals.
+        const double yaw_std = sim::plate_normal_yaw_std(p.normal, to_cam, range,
+          live_["normal_keypoint_px_std"], live_["normal_yaw_std_floor_rad"]);
         Vector3d n = p.normal;
         if (uniform(rng) < live_["normal_flip_probability"]) {
           n = 2.0 * n.dot(to_cam) * to_cam - n;  // IPPE's mirror about the line of sight
         }
-        n = Eigen::AngleAxisd(unit(rng) * live_["normal_yaw_noise_rad"], Vector3d::UnitZ()) * n;
-        const Vector3d n_cam = rot.transpose() * n;
-        d.normal.x = n_cam.x();
-        d.normal.y = n_cam.y();
-        d.normal.z = n_cam.z();
-        d.has_normal = true;
-        d.normal_yaw_std = live_["normal_yaw_noise_rad"];
+        n = Eigen::AngleAxisd(unit(rng) * yaw_std, Vector3d::UnitZ()) * n;
+        // roi_depth_node drops a solve whose normal faces away from the camera.
+        if (n.dot(to_cam) > 0.0) {
+          const Vector3d n_cam = rot.transpose() * n;
+          d.normal.x = n_cam.x();
+          d.normal.y = n_cam.y();
+          d.normal.z = n_cam.z();
+          d.has_normal = true;
+          d.normal_yaw_std = yaw_std;
+        }
       }
       arr.detections.push_back(d);
       if (view < best_view) {
