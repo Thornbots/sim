@@ -2521,8 +2521,8 @@ follows the stage's shot geometry up to contact or the flight limit. The
 Pass `projectile_balls:=false` to hide balls.
 
 The match display advances the ball with the latest checked ballistic segment.
-After the first marker acknowledgment, a short flight stays on screen for
-at least 40 ms of sim time and 100 ms of wall time.
+The display holds a short flight's marker for at least 40 ms of sim time
+and 100 ms of wall time after Gazebo accepts it into the render queue.
 The scorer starts a 150 ms blink when it credits a hit. Drive and parked use
 the diagnostic's selected panel and crossing time for the ball endpoint.
 Pass `armor_hit_blinks:=false` to disable hit blinks. The match environment
