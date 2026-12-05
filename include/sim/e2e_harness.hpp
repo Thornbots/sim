@@ -15,6 +15,7 @@
 #ifndef SIM__E2E_HARNESS_HPP_
 #define SIM__E2E_HARNESS_HPP_
 #include "sim/combat.hpp"
+#include "sim/combat_visuals.hpp"
 #include "sim/cv_bench.hpp"
 #include "sim/match_scenario.hpp"
 #include "sim/pose_history.hpp"
@@ -48,7 +49,8 @@ struct Offsets {
 Offsets urdf_offsets();
 class Scorer : public SimTimeNode {
 public:
-  explicit Scorer(const std::string &stage, const std::string &logpath);
+  explicit Scorer(const std::string &stage, const std::string &logpath,
+                  bool show_balls = false, bool blink_armor = false);
   void reset();
   void spin_for(double seconds) override;
   bool wait_until(const std::function<bool()> &predicate, double timeout,
@@ -131,18 +133,35 @@ private:
   Vec muzzle_velocity(const std::string &name, double t);
   // map_frame adds the AMCL/navigation errors, which are not run-to-run deterministic.
   Json pose_errors(double t, bool map_frame = false);
+  struct DiagnosticShot {
+    double off, miss, incidence, range, flight;
+    int panel;
+    std::optional<Eigen::Vector2d> face;
+  };
+  std::optional<DiagnosticShot> judge_panels(
+      double t, const Vec &origin, const Vec &barrel, const Vec &inherited) const;
   std::optional<Json> judge(double t);
   std::optional<Json> judge_match(const std::string &kind, double t);
   void judge_state(const dji_serial_bridge::msg::TargetState &m);
   Json miss_breakdown(double launch, const Vec &origin, const Vec &velocity, double until);
   void fire_tick();
   void visualize_scene();
-  void visualize_shot(const std::string &kind, const Json &shot);
+  std::pair<double, combat::Histories> shot_histories() const;
+  void update_display_flights();
+  struct DisplayShot {
+    std::string shooter;
+    double launch;
+    int next_step = 0;
+  };
+  std::vector<DisplayShot> display_flights_;
+  combat_visuals::DisplayClock flight_clock_;
+  rclcpp::TimerBase::SharedPtr flight_timer_;
+  std::unique_ptr<combat_visuals::Display> combat_display_;
+  const bool blink_armor_;
   rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr visual_pub_, scene_pub_;
   std::vector<geometry_msgs::msg::Point> visual_route_;
-  int visual_id_ = 0;
   bool hold_match_park();
-  void sync_referee();
+  void sync_referee(const std::vector<std::pair<std::string, int>> &armor_hits = {});
 };
 double hit_rate(const std::vector<Json> &shots);
 Json match_shot_counts(const std::vector<Json> &shots);

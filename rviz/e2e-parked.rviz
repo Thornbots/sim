@@ -135,7 +135,7 @@ Visualization Manager:
   - Class: rviz_default_plugins/MarkerArray
     Enabled: true
     Value: true
-    Name: Aim and scored shots
+    Name: Aim
     Namespaces: {}
     Topic:
       Value: /sim/e2e/markers

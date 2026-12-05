@@ -157,6 +157,12 @@ target_link_libraries(combat Eigen3::Eigen tinyxml2::tinyxml2)
 install(TARGETS combat
   ARCHIVE DESTINATION lib LIBRARY DESTINATION lib RUNTIME DESTINATION bin)
 
+add_library(combat_visuals src/combat_visuals.cpp)
+target_compile_features(combat_visuals PUBLIC cxx_std_17)
+target_link_libraries(combat_visuals PUBLIC combat gz-msgs::core PRIVATE gz-transport::core)
+install(TARGETS combat_visuals
+  ARCHIVE DESTINATION lib LIBRARY DESTINATION lib RUNTIME DESTINATION bin)
+
 add_library(pose_history src/pose_history.cpp)
 target_compile_features(pose_history PUBLIC cxx_std_17)
 target_include_directories(pose_history PUBLIC include)
@@ -214,7 +220,7 @@ foreach(suite shot_hit estimation e2e)
     GTest::gtest Eigen3::Eigen nlohmann_json::nlohmann_json tinyxml2::tinyxml2
     gz-transport::core gz-msgs::core)
   if("${suite}" STREQUAL "e2e")
-    target_link_libraries(${suite}_suite pose_history)
+    target_link_libraries(${suite}_suite pose_history combat_visuals)
   endif()
   if("${suite}" STREQUAL "shot_hit")
     target_link_libraries(${suite}_suite mcb_aim)
@@ -332,7 +338,7 @@ install(TARGETS initial_pose_setter DESTINATION lib/${PROJECT_NAME})
 add_executable(match_environment src/match_environment.cpp)
 target_compile_features(match_environment PUBLIC cxx_std_17)
 target_link_libraries(match_environment
-  Eigen3::Eigen combat cv_head_aim_core suite_support gz-transport::core gz-msgs::core)
+  Eigen3::Eigen combat combat_visuals cv_head_aim_core suite_support gz-transport::core gz-msgs::core)
 ament_target_dependencies(match_environment
   ament_index_cpp diagnostic_msgs geometry_msgs nav_msgs rcl_interfaces rclcpp std_msgs urdf)
 install(TARGETS match_environment DESTINATION lib/${PROJECT_NAME})
@@ -571,9 +577,13 @@ if(BUILD_TESTING)
   target_include_directories(test_suite_node PRIVATE include)
   ament_target_dependencies(test_suite_node rclcpp rcl_interfaces)
   ament_add_gtest(test_e2e_referee test/cpp/test_e2e_referee.cpp test/e2e/e2e_harness.cpp)
+  add_dependencies(test_e2e_referee e2e_suite display_probe)
+  target_compile_definitions(test_e2e_referee PRIVATE
+    SIM_E2E_EXECUTABLE="$<TARGET_FILE:e2e_suite>"
+    SIM_DISPLAY_PROBE="$<TARGET_FILE:display_probe>")
   target_compile_features(test_e2e_referee PUBLIC cxx_std_17)
   target_include_directories(test_e2e_referee PRIVATE include)
-  target_link_libraries(test_e2e_referee suite_support combat cv_head_aim_core pose_history
+  target_link_libraries(test_e2e_referee suite_support combat cv_head_aim_core pose_history combat_visuals
     Eigen3::Eigen nlohmann_json::nlohmann_json tinyxml2::tinyxml2
     gz-transport::core gz-msgs::core)
   ament_target_dependencies(test_e2e_referee
@@ -582,6 +592,8 @@ if(BUILD_TESTING)
   ament_add_gtest(test_clock_bridge test/cpp/test_clock_bridge.cpp TIMEOUT 90)
   target_link_libraries(test_clock_bridge suite_support gz-transport::core gz-msgs::core)
   ament_target_dependencies(test_clock_bridge rclcpp rosgraph_msgs)
+  ament_add_gtest(test_combat_visuals test/cpp/test_combat_visuals.cpp)
+  target_link_libraries(test_combat_visuals combat_visuals gz-transport::core)
   ament_add_gtest(test_referee_hud test/cpp/test_referee_hud.cpp)
   target_include_directories(test_referee_hud PRIVATE include)
   target_link_libraries(test_referee_hud combat suite_support Eigen3::Eigen)

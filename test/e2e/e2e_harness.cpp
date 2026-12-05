@@ -138,10 +138,21 @@ Offsets urdf_offsets() {
     throw std::runtime_error("expected four armor offsets");
   return out;
 }
-Scorer::Scorer(const std::string &stage_, const std::string &logpath)
+Scorer::Scorer(const std::string &stage_, const std::string &logpath,
+               bool show_balls, bool blink_armor)
     : SimTimeNode("e2e_scorer", cv_bench::options.lockstep && !cv_bench::options.external),
       stage(stage_), log_path(logpath),
-      tf(get_clock()), offsets_(urdf_offsets()), listener_(tf, this, false) {
+      tf(get_clock()), offsets_(urdf_offsets()), listener_(tf, this, false),
+      blink_armor_(blink_armor) {
+  if (show_balls || (blink_armor && stage != "mcb_match")) {
+    combat_display_ = std::make_unique<combat_visuals::Display>(
+        show_balls, blink_armor && stage != "mcb_match",
+        [clock = get_clock()] { return clock->now().seconds(); });
+    if (show_balls) {
+      flight_timer_ = create_wall_timer(std::chrono::milliseconds(8),
+                                       [this] { update_display_flights(); });
+    }
+  }
   visual_pub_ = create_publisher<visualization_msgs::msg::MarkerArray>("/sim/e2e/markers", 10);
   scene_pub_ = create_publisher<visualization_msgs::msg::MarkerArray>("/sim/e2e/scene", 1);
   subscribe<diagnostic_msgs::msg::DiagnosticStatus>(
@@ -242,7 +253,12 @@ Scorer::Scorer(const std::string &stage_, const std::string &logpath)
   subscribe<std_msgs::msg::Header>("/mcb_emulator/shot", rclcpp::QoS(100),
                                    [this](const auto &m) {
                                      double t = stamp_s(m.stamp);
-                                     if (scoring && t >= score_from_ && t < score_until) {
+                                     const bool score = scoring && t >= score_from_ &&
+                                         t < score_until;
+                                     if (flight_timer_) {
+                                       display_flights_.push_back({"sentry", t});
+                                     }
+                                     if (score) {
                                        physical_shot_times.push_back(t);
                                        pending_.push_back({"mcb", t});
                                      }
@@ -275,23 +291,29 @@ Scorer::Scorer(const std::string &stage_, const std::string &logpath)
           std::string("/sim/match/") + name + "/shot", rclcpp::QoS(100),
           [this, name](const auto &m) {
             double t = stamp_s(m.stamp);
-            if (scoring && t >= score_from_ && t < score_until)
+            if (scoring && t >= score_from_ && t < score_until) {
               pending_.push_back({name, t + .05});
+            }
+            if (flight_timer_) {
+              display_flights_.push_back({name, t + .05});
+            }
           });
     }
     std::vector<std::pair<std::string, std::string>> teams;
     for (const auto &e : match_scenario::teams())
       teams.push_back(e);
     referee = std::make_unique<combat::Referee>(teams);
+    subscribe<dji_serial_bridge::msg::RefSysStatus>(
+        "/dji_serial_bridge/ref_sys", rclcpp::SensorDataQoS(),
+        [this](const auto &m) { referee_messages.push_back(m); });
+  }
+  if (stage == "mcb_match") {
     std::string share = ament_index_cpp::get_package_share_directory("sim");
     auto field = combat::load_field(share);
     resolver_ = std::make_unique<combat::ShotResolver>(
         field,
         combat::load_stl(share + "/urdf/sentry_v2/meshes/collision/root.stl"),
         offsets_.armors);
-    subscribe<dji_serial_bridge::msg::RefSysStatus>(
-        "/dji_serial_bridge/ref_sys", rclcpp::SensorDataQoS(),
-        [this](const auto &m) { referee_messages.push_back(m); });
   }
   if (driving()) {
     referee_client_ = create_client<rcl_interfaces::srv::SetParameters>(
@@ -301,6 +323,8 @@ Scorer::Scorer(const std::string &stage_, const std::string &logpath)
   }
 }
 void Scorer::stop_truth_subscriptions() {
+  flight_timer_.reset();
+  combat_display_.reset();
   for (const auto &topic : gz_.SubscribedTopics()) {
     gz_.Unsubscribe(topic);
   }
@@ -570,20 +594,9 @@ Vec sentry_launch_direction(const Matrix &muzzle) {
          std::sin(combat::kShotPitchDownBias) * muzzle.block<3, 1>(0, 2);
 }
 }  // namespace
-std::optional<Json> Scorer::judge(double t) {
-  auto ours = histories.at("sentry")->at(t);
-  if (!ours || !ours->head)
-    return {};
-  Matrix muzzle = *ours->head * offsets_.muzzle;
-  const Vec inherited = muzzle_velocity("sentry", t);
-  Vec origin = muzzle.block<3, 1>(0, 3), barrel = sentry_launch_direction(muzzle);
-  struct Candidate {
-    double off, miss, incidence, range;
-    int k;
-    Vec dir;
-    std::optional<Eigen::Vector2d> face;  // panel_right_m, panel_up_m
-  };
-  std::optional<Candidate> best;
+std::optional<Scorer::DiagnosticShot> Scorer::judge_panels(
+    double t, const Vec &origin, const Vec &barrel, const Vec &inherited) const {
+  std::optional<DiagnosticShot> best;
   for (int k = 0; k < 4; ++k) {
     auto theirs = histories.at("opponent_0")->at(t);
     if (!theirs)
@@ -607,24 +620,36 @@ std::optional<Json> Scorer::judge(double t) {
     double off = cb::off_face(
         origin, dir, {pos, normal, p.block<3, 1>(0, 1), p.block<3, 1>(0, 2)});
     std::optional<Eigen::Vector2d> face;
+    double crossing_time = flight;
     if (dir.dot(normal) < -1e-9) {
-      const Vec rel = origin + (pos - origin).dot(normal) / dir.dot(normal) * dir - pos;
+      const double crossing_distance = (pos - origin).dot(normal) / dir.dot(normal);
+      const Vec rel = origin + crossing_distance * dir - pos;
       face = Eigen::Vector2d(rel.dot(p.block<3, 1>(0, 1)), rel.dot(p.block<3, 1>(0, 2)));
+      if (chord.squaredNorm() > 0.0) {
+        crossing_time = crossing_distance * flight / chord.norm();
+      }
     }
-    Candidate c{incidence <= cb::kExposure ? off : INFINITY,
-                (pos - origin - along * dir).norm(),
-                incidence,
-                along,
-                k,
-                dir,
-                face};
+    DiagnosticShot c{incidence <= cb::kExposure ? off : INFINITY,
+                     (pos - origin - along * dir).norm(),
+                     incidence, along, crossing_time, k, face};
     if (!best || std::tie(c.off, c.miss) < std::tie(best->off, best->miss))
       best = c;
   }
-  auto b = *best;
+  return best;
+}
+std::optional<Json> Scorer::judge(double t) {
+  auto ours = histories.at("sentry")->at(t);
+  if (!ours || !ours->head)
+    return {};
+  Matrix muzzle = *ours->head * offsets_.muzzle;
+  const Vec inherited = muzzle_velocity("sentry", t);
+  Vec origin = muzzle.block<3, 1>(0, 3), barrel = sentry_launch_direction(muzzle);
+  const auto result = judge_panels(t, origin, barrel, inherited);
+  if (!result) return {};
+  const auto &b = *result;
   Json out = {{"t", cb::rounded(t, 4)},
               {"hit", b.off == 0},
-              {"panel", b.k},
+              {"panel", b.panel},
               {"miss_m", cb::rounded(b.miss, 4)},
               {"off_face_m", std::isfinite(b.off) ? Json(cb::rounded(b.off, 4))
                                                   : Json(nullptr)},
@@ -815,9 +840,7 @@ Json Scorer::miss_breakdown(double launch, const Vec &origin, const Vec &velocit
           {"spin_rad_s", cb::rounded(w_s, 3)},
           {"spin_error_rad_s", cb::rounded(held->yaw_rate - w_s, 3)}};
 }
-std::optional<Json> Scorer::judge_match(const std::string &kind,
-                                        double launch) {
-  std::string shooter = kind == "mcb" ? "sentry" : kind;
+std::pair<double, combat::Histories> Scorer::shot_histories() const {
   double available = INFINITY;
   combat::Histories functions;
   for (const auto &e : histories) {
@@ -828,6 +851,12 @@ std::optional<Json> Scorer::judge_match(const std::string &kind,
            return p ? std::optional<Matrix>(p->root) : std::nullopt;
          }});
   }
+  return {available, std::move(functions)};
+}
+std::optional<Json> Scorer::judge_match(const std::string &kind,
+                                        double launch) {
+  std::string shooter = kind == "mcb" ? "sentry" : kind;
+  const auto [available, functions] = shot_histories();
   if (launch + .01 > available)
     return {};
   auto pose = histories.at(shooter)->at(launch);
@@ -913,8 +942,10 @@ void Scorer::fire_tick() {
       if (out) {
         (*out)["kind"] = e.first;
         (*out)["scored_at"] = now;
-        visualize_shot(e.first, *out);
         shots[e.first].push_back(*out);
+        if (blink_armor_ && combat_display_ && out->at("hit").get<bool>()) {
+          combat_display_->hit("opponent_0", out->at("panel").get<int>());
+        }
         // Parked cells write after draining so each row carries final lifecycle counts.
         if (driving()) cb::append_json(log_path, *out);
       }
@@ -926,6 +957,7 @@ void Scorer::fire_tick() {
                      return a.second["impact_t"].template get<double>() <
                             b.second["impact_t"].template get<double>();
                    });
+  std::vector<std::pair<std::string, int>> armor_hits;
   for (auto &e : completed) {
     auto &shot = e.second;
     combat::Impact impact;
@@ -938,6 +970,9 @@ void Scorer::fire_tick() {
     impact.eligible = shot["eligible"];
     impact.normal_speed = shot["normal_speed"];
     const auto ruling = referee->apply(shot.at("shooter"), shot.at("t"), impact);
+    if (blink_armor_ && ruling.credited && impact.victim && impact.panel) {
+      armor_hits.emplace_back(*impact.victim, *impact.panel);
+    }
     shot["hit"] = ruling.credited;
     shot["enemy_hit"] = ruling.credited;
     shot["friendly_intersection"] = ruling.friendly_contact;
@@ -953,12 +988,11 @@ void Scorer::fire_tick() {
     shot["hp"] = hp;
     shot["kind"] = e.first;
     shot["scored_at"] = now;
-    visualize_shot(e.first, shot);
     shots[e.first].push_back(shot);
     cb::append_json(log_path, shot);
   }
   if (driving())
-    sync_referee();
+    sync_referee(armor_hits);
 }
 void Scorer::visualize_scene() {
   if (!scene_pub_->get_subscription_count()) return;
@@ -1017,42 +1051,68 @@ void Scorer::visualize_scene() {
   }
   scene_pub_->publish(scene);
 }
-void Scorer::visualize_shot(const std::string &kind, const Json &shot) {
-  if (kind != "mcb" || !visual_pub_->get_subscription_count()) return;
-  const double launch = shot.at("t").get<double>();
-  auto pose = histories.at("sentry")->at(launch);
-  auto world = world_T_odom(launch);
-  if (!pose || !pose->head || !world) return;
-  const Matrix muzzle = *pose->head * offsets_.muzzle;
-  const Vec origin = muzzle.block<3, 1>(0, 3);
-  const Vec velocity = combat::kMuzzleSpeed * muzzle.block<3, 1>(0, 0) +
-      muzzle_velocity("sentry", launch);
-  const double flight = std::max(.01, shot.contains("impact_t") ?
-      shot.at("impact_t").get<double>() - launch :
-      shot.value("range_m", 4.) / combat::kMuzzleSpeed);
-  using Marker = visualization_msgs::msg::Marker;
-  Marker line;
-  line.header.frame_id = "odom"; line.header.stamp = rclcpp::Time(static_cast<int64_t>(launch * 1e9), RCL_ROS_TIME);
-  line.ns = "scored_shot"; line.id = visual_id_++ % 64;
-  line.type = Marker::LINE_STRIP; line.pose.orientation.w = 1.;
-  line.scale.x = .035; line.color.a = 1.;
-  const bool hit = shot.value("enemy_hit", shot.value("hit", false));
-  line.color.g = hit ? 1.F : .2F; line.color.r = hit ? .15F : 1.F;
-  line.lifetime.nanosec = 750000000;
-  for (int i = 0; i <= 24; ++i) {
-    const double t = flight * i / 24.;
-    const Vec p = transform(world->inverse(), origin + t * velocity - Vec{0, 0, 4.903325*t*t});
-    geometry_msgs::msg::Point point;
-    point.x = p.x(); point.y = p.y(); point.z = p.z();
-    line.points.push_back(point);
+void Scorer::update_display_flights() {
+  const double now = now_s();
+  if (flight_clock_.update(now)) display_flights_.clear();
+  if (display_flights_.empty()) return;
+  const auto [available, functions] = shot_histories();
+  auto it = display_flights_.begin();
+  while (it != display_flights_.end()) {
+    auto &shot = *it;
+    if (shot.launch + .01 > available && now < shot.launch + combat::kFlightS) {
+      ++it;
+      continue;
+    }
+    try {
+      const auto pose = histories.at(shot.shooter)->at(shot.launch);
+      if (!pose || !pose->head) {
+        it = display_flights_.erase(it);
+        continue;
+      }
+      const Matrix muzzle = *pose->head * offsets_.muzzle;
+      const Vec barrel = shot.shooter == "sentry" ?
+          sentry_launch_direction(muzzle) : Vec(muzzle.block<3, 1>(0, 0));
+      const Vec inherited = muzzle_velocity(shot.shooter, shot.launch);
+      const Vec origin = muzzle.block<3, 1>(0, 3);
+      const auto trajectory = combat::launch_trajectory(origin, barrel, inherited);
+      bool pending;
+      double end = shot.launch + combat::kFlightS;
+      double checked_through;
+      if (resolver_) {
+        // The resolver rounds the step count up by 1 ns. Leave room for
+        // timestamp rounding when the newest truth lands on a step boundary.
+        constexpr double kTruthMarginS = 1e-6;
+        const auto impact = resolver_->resolve(shot.shooter, origin, barrel, shot.launch, functions,
+                                                std::min(now, available - kTruthMarginS),
+                                                shot.next_step, inherited);
+        pending = impact.pending;
+        if (pending) {
+          shot.next_step = impact.next_step;
+          checked_through = shot.launch + shot.next_step * combat::kStepS;
+        } else {
+          checked_through = end = impact.impact_t;
+        }
+      } else {
+        const auto result = judge_panels(shot.launch, origin, barrel, inherited);
+        pending = !result;
+        if (result && result->off == 0) {
+          end = shot.launch + std::clamp(result->flight, 0.0, combat::kFlightS);
+        }
+        // Four panel estimates probe slightly different times. Hold one panel
+        // span behind truth only until their shared diagnostic has a winner.
+        checked_through = pending ? available - .03 : end;
+      }
+      combat_display_->flight(shot.shooter, {trajectory, shot.launch, end, checked_through});
+      if (pending && now < shot.launch + combat::kFlightS) {
+        ++it;
+        continue;
+      }
+    } catch (const std::runtime_error &error) {
+      RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1000,
+                           "Skipping projectile display: %s", error.what());
+    }
+    it = display_flights_.erase(it);
   }
-  auto impact = line;
-  impact.ns = "scored_endpoint"; impact.type = Marker::SPHERE;
-  impact.pose.position = line.points.back(); impact.points.clear();
-  impact.scale.x = impact.scale.y = impact.scale.z = hit ? .13 : .07;
-  visualization_msgs::msg::MarkerArray markers;
-  markers.markers = {line, impact};
-  visual_pub_->publish(markers);
 }
 bool Scorer::hold_match_park() {
   if (stage != "mcb_match" || !center_time)
@@ -1073,7 +1133,7 @@ bool Scorer::hold_match_park() {
   }
   return match_park_start_ && tick_s() - *match_park_start_ < match_scenario::kMatchParkDurationS;
 }
-void Scorer::sync_referee() {
+void Scorer::sync_referee(const std::vector<std::pair<std::string, int>> &armor_hits) {
   double elapsed = tick_s() - match_start.value_or(tick_s());
   if (match_start && !center_time) {
     bool ready = true;
@@ -1096,6 +1156,13 @@ void Scorer::sync_referee() {
     team.key = "team";
     team.value = match_scenario::teams().at(p.first);
     s.values = {hp, team};
+    for (const auto &[victim, panel] : armor_hits) {
+      if (victim != p.first) continue;
+      diagnostic_msgs::msg::KeyValue hit;
+      hit.key = combat_visuals::kRefereePanelHit;
+      hit.value = std::to_string(panel);
+      s.values.push_back(std::move(hit));
+    }
     msg.status.push_back(s);
   }
   diagnostic_msgs::msg::DiagnosticStatus gate;

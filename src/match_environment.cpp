@@ -27,7 +27,6 @@
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -39,19 +38,16 @@
 #include "ament_index_cpp/get_package_share_directory.hpp"
 #include "builtin_interfaces/msg/time.hpp"
 #include "diagnostic_msgs/msg/diagnostic_array.hpp"
-#include "gz/msgs/boolean.pb.h"
 #include "gz/msgs/double.pb.h"
-#include "gz/msgs/empty.pb.h"
 #include "gz/msgs/pose.pb.h"
 #include "gz/msgs/pose_v.pb.h"
-#include "gz/msgs/scene.pb.h"
-#include "gz/msgs/visual.pb.h"
 #include "gz/transport/Node.hh"
 #include "nav_msgs/msg/odometry.hpp"
 #include "rcl_interfaces/msg/set_parameters_result.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rosgraph_msgs/msg/clock.hpp"
 #include "sim/combat.hpp"
+#include "sim/combat_visuals.hpp"
 #include "sim/cv_head_aim_core.hpp"
 #include "sim/field.hpp"
 #include "sim/keyed_noise.hpp"
@@ -502,6 +498,11 @@ private:
   }
 
   void setup_combat() {
+    blink_armor_ = declare_parameter("armor_hit_blinks", true);
+    if (declare_parameter("armor_visuals", false)) {
+      armor_display_ = std::make_unique<sim::combat_visuals::Display>(
+          false, true, [clock = get_clock()] { return clock->now().seconds(); });
+    }
     gz_ = std::make_unique<gz::transport::Node>();
     armor_offsets_ = armor_offsets();
     for (const auto &name : path_names_) {
@@ -529,57 +530,25 @@ private:
 
   void on_referee(const diagnostic_msgs::msg::DiagnosticArray &message) {
     for (const auto &status : message.status) {
+      auto hp = hp_.find(status.name);
       for (const auto &value : status.values) {
-        if (value.key == "hp" && hp_.count(status.name)) {
-          hp_.at(status.name) = std::stoi(value.value);
-          if (hp_.at(status.name) == 0 && !dark_armor_.count(status.name) &&
-              darken_armor(status.name)) {
-            dark_armor_.insert(status.name);
-            RCLCPP_INFO(get_logger(), "Darkened armor on defeated robot %s", status.name.c_str());
-          }
-        }
+        if (value.key == "hp" && hp != hp_.end())
+          hp->second = std::stoi(value.value);
         if (value.key == "center_ready") center_ready_ = value.value == "true";
       }
-    }
-  }
-
-  bool darken_armor(const std::string &name) {
-    gz::msgs::Scene scene;
-    bool result = false;
-    if (!gz_->Request(sim::field::world_path("scene/info"), gz::msgs::Empty{}, 250u,
-                      scene, result) || !result) {
-      return false;
-    }
-    size_t darkened = 0, lights = 0;
-    for (const auto &model : scene.model()) {
-      if (model.name() != name) continue;
-      for (const auto &link : model.link()) {
-        for (const auto &visual : link.visual()) {
-          // URDF reduction can place the armor and its light strips on root.
-          if (link.name().rfind("armor_", 0) != 0 &&
-              visual.name().find("armor_") == std::string::npos &&
-              link.name().rfind("light_strip_", 0) != 0 &&
-              visual.name().find("light_strip_") == std::string::npos) continue;
-          ++lights;
-          gz::msgs::Visual command;
-          command.set_id(visual.id());
-          auto *material = command.mutable_material();
-          for (auto *color : {material->mutable_ambient(), material->mutable_diffuse()}) {
-            color->set_r(.07);
-            color->set_g(.07);
-            color->set_b(.07);
-            color->set_a(1.);
-          }
-          material->mutable_emissive()->set_a(1.);
-          gz::msgs::Boolean reply;
-          if (gz_->Request(sim::field::world_path("visual_config"), command, 250u,
-                           reply, result) && result && reply.data()) {
-            ++darkened;
+      if (!armor_display_ || hp == hp_.end()) continue;
+      if (hp->second == 0) {
+        armor_display_->defeat(status.name);
+      } else if (blink_armor_) {
+        for (const auto &value : status.values) {
+          if (value.key == sim::combat_visuals::kRefereePanelHit &&
+              value.value.size() == 1 && value.value.front() >= '0' &&
+              value.value.front() <= '3') {
+            armor_display_->hit(status.name, value.value.front() - '0');
           }
         }
       }
     }
-    return lights >= armor_offsets_.size() && darkened == lights;
   }
 
   void on_truth(const std::string &name, const gz::msgs::Pose_V &message) {
@@ -701,7 +670,8 @@ private:
   uint64_t seed_;
   std::map<std::string, int> hp_;
   std::map<std::string, Matrix4> stopped_roots_;
-  std::set<std::string> dark_armor_;
+  bool blink_armor_ = true;
+  std::unique_ptr<sim::combat_visuals::Display> armor_display_;
   Vector2 world_velocity_ = Vector2::Zero();
   std::map<std::string, Truth> truth_;
   std::vector<std::string> truth_order_;

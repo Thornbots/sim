@@ -923,17 +923,15 @@ The [drive and match view](rviz/e2e.rviz) frames the arena and draws the
 sentry's driven route in blue. The [parked view](rviz/e2e-parked.rviz) frames
 the scoring area near the central wall. The sentry model uses ROS TF. Blue
 and red cylindrical markers show the other robots' Gazebo poses. Both views
-show lidar, the saved map, tracked armor, the cyan aim point and ray, and
-scored MCB shot traces. The camera targets `map` while RViz draws the sentry
-in `odom` so pose updates can use the direct raw transform.
+show lidar, the saved map, tracked armor, and the cyan aim point and ray.
+Gazebo draws the [combat visuals](#combat-visuals). The camera targets
+`map` while RViz draws the sentry in `odom` so pose updates can use the
+direct raw transform.
 
 The GUI-only `e2e_map_view` publishes each changed map on `/sim/e2e/map`.
 Its transient-local publisher retains the current map for new viewers.
 The read-only map service provides a fallback during startup. The mirror
 and RViz use the existing Thornbots UDP profile for map delivery.
-Green denotes an enemy hit and red a miss. Traces show the historical
-ballistic path after the scorer resolves the shot. Parked/drive endpoints use
-scored flight range; match endpoints use the resolved first-impact time.
 The aim ray connects the current muzzle TF to the held aim point. The
 [chassis-yaw wire limitation](../ros2_dji_serial_bridge/UART_PROTOCOL.md#proposed-pose-chassis-yaw)
 applies to RViz body orientation; gz shows physical chassis spin.
@@ -2512,6 +2510,30 @@ as a scenario error. The existing 10% diagnostic threshold uses the
 geometric contact rate. Accuracy floors, repeated-run
 spread and standalone-versus-sequence equivalence are tracked in
 [ROADMAP A](../docs/ROADMAP.md#a-acceptance-details).
+
+#### Combat visuals
+
+With a Gazebo window open, each launcher exit in `mcb_match`, `mcb_drive` and
+`mcb_parked` draws one fluorescent green-yellow ball
+([ARCC BS27 S48](../docs/ARCC_2026_SENTRY_CONTEXT.md#armor-geometry-and-building-limits)). It
+follows the stage's shot geometry up to contact or the flight limit. The
+17 mm ball scales up with camera distance to stay visible.
+Pass `projectile_balls:=false` to hide balls.
+
+The match display advances the ball with the latest checked ballistic segment.
+The display holds a short flight's marker for at least 40 ms of sim time
+and 100 ms of wall time after Gazebo accepts it into the render queue.
+The scorer starts a 150 ms blink when it credits a hit. Drive and parked use
+the diagnostic's selected panel and crossing time for the ball endpoint.
+Pass `armor_hit_blinks:=false` to disable hit blinks. The match environment
+owns all match armor lighting and darkens defeated robots with either setting.
+
+Projectile markers and armor material requests run on separate workers.
+Markers expire if delivery stops. The workers clear their effects on a
+clock rewind and release temporary blinks when the scorer exits. Both launch
+and direct suite runs skip these workers if no display is available or
+headless mode is requested.
+
 #### Encounters and shot miss breakdown
 
 `run_suite.sh mcb_match` forwards `amcl_seed`, `red_delay_s` (the red robots' scripted

@@ -13,6 +13,7 @@
 // limitations under the License.
 
 #include "sim/e2e_harness.hpp"
+#include "sim/process.hpp"
 
 #include <ament_index_cpp/get_package_share_directory.hpp>
 #include <gtest/gtest.h>
@@ -23,6 +24,22 @@
 #include <thread>
 
 namespace sim::e2e {
+#ifdef __linux__
+TEST(E2EDisplay, DirectInvocationUsesTheLaunchDisplayProbe)
+{
+  const std::vector<std::string> no_display{"env", "-u", "DISPLAY", "-u", "WAYLAND_DISPLAY"};
+  auto probe = no_display;
+  probe.push_back(SIM_DISPLAY_PROBE);
+  ASSERT_EQ(sim::capture(probe), "DISPLAY is unset\n");
+
+  auto direct = no_display;
+  direct.insert(direct.end(), {SIM_E2E_EXECUTABLE, "--gtest_list_tests"});
+  const auto output = sim::capture(direct);
+  EXPECT_EQ(output.find("DISPLAY is unset: no gz or rviz2 windows."), 0u);
+  EXPECT_NE(output.find("Cells/E2ESuite"), std::string::npos);
+}
+#endif
+
 // sync_referee blocks on the tick for the MCB's reply: a lost reply costs
 // referee_wait_s_, three in a row fail the run, any reply resets the count.
 class ScorerRefereeTest : public ::testing::Test {
