@@ -561,6 +561,7 @@ int main(int argc, char **argv) {
 
   cb::options.speeds = {0, 1, 2, 4};
   cb::parse_options(argc, argv);
+  // Resolve the GUI state before SetUp builds the scorer or starts its stack.
   if (!cb::options.headless) {
     const auto error = sim::display_error();
     if (!error.empty()) {

@@ -577,6 +577,10 @@ if(BUILD_TESTING)
   target_include_directories(test_suite_node PRIVATE include)
   ament_target_dependencies(test_suite_node rclcpp rcl_interfaces)
   ament_add_gtest(test_e2e_referee test/cpp/test_e2e_referee.cpp test/e2e/e2e_harness.cpp)
+  add_dependencies(test_e2e_referee e2e_suite display_probe)
+  target_compile_definitions(test_e2e_referee PRIVATE
+    SIM_E2E_EXECUTABLE="$<TARGET_FILE:e2e_suite>"
+    SIM_DISPLAY_PROBE="$<TARGET_FILE:display_probe>")
   target_compile_features(test_e2e_referee PUBLIC cxx_std_17)
   target_include_directories(test_e2e_referee PRIVATE include)
   target_link_libraries(test_e2e_referee suite_support combat cv_head_aim_core pose_history combat_visuals

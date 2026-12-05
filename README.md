@@ -932,9 +932,6 @@ The GUI-only `e2e_map_view` publishes each changed map on `/sim/e2e/map`.
 Its transient-local publisher retains the current map for new viewers.
 The read-only map service provides a fallback during startup. The mirror
 and RViz use the existing Thornbots UDP profile for map delivery.
-Green denotes an enemy hit and red a miss. Traces show the historical
-ballistic path after the scorer resolves the shot. Parked/drive endpoints use
-scored flight range; match endpoints use the resolved first-impact time.
 The aim ray connects the current muzzle TF to the held aim point. The
 [chassis-yaw wire limitation](../ros2_dji_serial_bridge/UART_PROTOCOL.md#proposed-pose-chassis-yaw)
 applies to RViz body orientation; gz shows physical chassis spin.
@@ -2524,7 +2521,8 @@ follows the stage's shot geometry up to contact or the flight limit. The
 Pass `projectile_balls:=false` to hide balls.
 
 The match display advances the ball with the latest checked ballistic segment.
-A short flight stays visible for at least 40 ms after its first marker update.
+After the first marker acknowledgment, a short flight stays on screen for
+at least 40 ms of sim time and 100 ms of wall time.
 The scorer starts a 150 ms blink when it credits a hit. Drive and parked use
 the diagnostic's selected panel and crossing time for the ball endpoint.
 Pass `armor_hit_blinks:=false` to disable hit blinks. The match environment
@@ -2532,8 +2530,9 @@ owns all match armor lighting and darkens defeated robots with either setting.
 
 Projectile markers and armor material requests run on separate workers.
 Markers expire if delivery stops. The workers clear their effects on a
-clock rewind and release temporary blinks when the scorer exits. Headless
-suites skip both workers.
+clock rewind and release temporary blinks when the scorer exits. Both launch
+and direct suite runs skip these workers if no display is available or
+headless mode is requested.
 
 #### Encounters and shot miss breakdown
 

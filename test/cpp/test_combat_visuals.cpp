@@ -213,13 +213,39 @@ TEST_F(CombatVisualTransport, ShortFlightStillDrawsAfterItsImpact)
 {
   markers();
   const sim::combat::Trajectory trajectory{Eigen::Vector3d::Zero(), Eigen::Vector3d::UnitX()};
-  visuals::Display display(true, false, [this] {return sampled_clock();});
+  using namespace std::chrono_literals;
+  std::atomic<int> wall_ms{0};
+  visuals::Display display(true, false, [this] {return sampled_clock();}, [&] {
+    return std::chrono::steady_clock::time_point{} + std::chrono::milliseconds(wall_ms.load());
+  });
   display.flight("source", {trajectory, 1.99, 1.995, 1.995});
-  ASSERT_TRUE(wait([this] {return !commands_.empty();}));
+  ASSERT_TRUE(wait([this] {return !commands_.empty() && clock_reads_ >= 4;}));
   EXPECT_EQ(commands_.front().action(), gz::msgs::Marker::ADD_MODIFY);
   EXPECT_DOUBLE_EQ(commands_.front().pose().position().x(), 0.);
-  EXPECT_FALSE(wait([this] {return commands_.size() > 1;}, std::chrono::milliseconds(80)));
-  time_ = 2.06;
+  wall_ms = 99;
+  time_ = 2.07;
+  ASSERT_TRUE(wait([this] {return commands_.size() == 2;}));
+  EXPECT_EQ(commands_.back().action(), gz::msgs::Marker::ADD_MODIFY);
+  EXPECT_FALSE(wait([this] {return commands_.size() > 2;}, 40ms));
+  wall_ms = 100;
+  ASSERT_TRUE(wait([this] {return commands_.size() == 3;}));
+  EXPECT_EQ(commands_.back().action(), gz::msgs::Marker::DELETE_MARKER);
+}
+
+TEST_F(CombatVisualTransport, WallHoldStillWaitsForTheSimClock)
+{
+  markers();
+  const sim::combat::Trajectory trajectory{Eigen::Vector3d::Zero(), Eigen::Vector3d::UnitX()};
+  using namespace std::chrono_literals;
+  std::atomic<int> wall_ms{0};
+  visuals::Display display(true, false, [this] {return sampled_clock();}, [&] {
+    return std::chrono::steady_clock::time_point{} + std::chrono::milliseconds(wall_ms.load());
+  });
+  display.flight("source", {trajectory, 1.99, 1.995, 1.995});
+  ASSERT_TRUE(wait([this] {return !commands_.empty() && clock_reads_ >= 4;}));
+  wall_ms = 110;
+  EXPECT_FALSE(wait([this] {return commands_.size() > 1;}, 40ms));
+  time_ = 2.05;
   ASSERT_TRUE(wait([this] {return commands_.size() == 2;}));
   EXPECT_EQ(commands_.back().action(), gz::msgs::Marker::DELETE_MARKER);
 }

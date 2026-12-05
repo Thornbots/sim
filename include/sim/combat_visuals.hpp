@@ -16,6 +16,7 @@
 #define SIM__COMBAT_VISUALS_HPP_
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -76,7 +77,10 @@ gz::msgs::Marker ball_marker(
 class Display
 {
 public:
-  Display(bool balls, bool armor, std::function<double()> clock);
+  Display(
+    bool balls, bool armor, std::function<double()> clock,
+    std::function<std::chrono::steady_clock::time_point()> wall_clock =
+    std::chrono::steady_clock::now);
   ~Display();
 
   void flight(const std::string & shooter, const Flight & flight);

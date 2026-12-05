@@ -45,6 +45,8 @@ using namespace std::chrono_literals;
 using ShotKey = std::pair<std::string, double>;
 constexpr int kPanelCount = 4;
 constexpr double kMinimumVisibleS = 0.04;
+constexpr auto kMinimumVisibleWall = 100ms;
+constexpr auto kMarkerLifetime = 60ms;
 constexpr double kLateAddGraceS = 0.06;
 
 std::string marker_namespace()
@@ -108,15 +110,21 @@ struct MarkerDelivery
     return last != std::optional{std::pair{sample, diameter}};
   }
 
-  void sent(double sample, double diameter, double time)
+  void sent(double sample, double diameter, double time, WallClock::time_point wall_time)
   {
-    if (!first_shown) {first_shown = time;}
+    if (!first_shown) {
+      first_shown = time;
+      earliest_delete = wall_time + kMinimumVisibleWall;
+    }
+    refresh_at = time + std::chrono::duration<double>(kMarkerLifetime / 2).count();
     last = std::pair{sample, diameter};
   }
 
   void disconnected() {last.reset();}
   bool attempted = false;
   std::optional<double> first_shown;
+  WallClock::time_point earliest_delete{};
+  double refresh_at = 0.;
   std::optional<std::pair<double, double>> last;
 };
 
@@ -180,7 +188,8 @@ gz::msgs::Marker ball_marker(
   marker.set_action(gz::msgs::Marker::ADD_MODIFY);
   marker.set_type(gz::msgs::Marker::SPHERE);
   marker.set_visibility(gz::msgs::Marker::GUI);
-  marker.mutable_lifetime()->set_nsec(60000000);
+  marker.mutable_lifetime()->set_nsec(
+    std::chrono::duration_cast<std::chrono::nanoseconds>(kMarkerLifetime).count());
   auto * pose = marker.mutable_pose();
   pose->mutable_orientation()->set_w(1.0);
   pose->mutable_position()->set_x(position.x());
@@ -200,8 +209,10 @@ gz::msgs::Marker ball_marker(
 class Display::Worker
 {
 public:
-  Worker(bool balls, bool armor, std::function<double()> clock)
-  : armor(armor), clock_(std::move(clock))
+  Worker(
+    bool balls, bool armor, std::function<double()> clock,
+    std::function<WallClock::time_point()> wall_clock)
+  : armor(armor), clock_(std::move(clock)), wall_clock_(std::move(wall_clock))
   {
     if (balls) {
       gz_.Subscribe<gz::msgs::Pose>(
@@ -322,6 +333,7 @@ private:
   {
     if (balls_.empty() && expired_.empty() && !clear) {return;}
     const bool ready = service_ready(gz_, "/marker_array");
+    const auto wall_time = wall_clock_();
     std::optional<Eigen::Vector3d> eye;
     {
       std::lock_guard<std::mutex> lock(camera_->mutex);
@@ -337,10 +349,11 @@ private:
       auto & ball = it->second;
       const auto & flight = ball.flight;
       const auto first = ball.delivery.first_shown;
+      const bool awaiting_render = first && wall_time < ball.delivery.earliest_delete;
       const double display_end = first ?
         std::max(flight.end, *first + kMinimumVisibleS) :
         std::max(flight.end, ball.received_at) + kLateAddGraceS;
-      if (time >= display_end) {
+      if (time >= display_end && !awaiting_render) {
         if (ball.delivery.attempted && !clear) {
           expired_.push_back(ball.id);
         }
@@ -364,7 +377,10 @@ private:
       auto marker = ball_marker(ball.id, position, camera);
       marker.set_ns(namespace_);
       const double diameter = marker.scale().x();
-      if (clear || ball.delivery.needs_update(sample, diameter)) {
+      // Gazebo acks the queue. Keep its sim-time lifetime alive while the
+      // wall-clock hold gives the GUI time to render, even at high sim rates.
+      const bool refresh = awaiting_render && time >= ball.delivery.refresh_at;
+      if (clear || refresh || ball.delivery.needs_update(sample, diameter)) {
         *commands.add_marker() = std::move(marker);
         updates.push_back({&ball, sample, diameter});
         ball.delivery.attempted = true;
@@ -376,8 +392,9 @@ private:
     }
     if (send_markers(commands)) {
       const double acknowledged_at = clock_();
+      const auto wall_ack = wall_clock_();
       for (const auto & update : updates) {
-        update.ball->delivery.sent(update.sample, update.diameter, acknowledged_at);
+        update.ball->delivery.sent(update.sample, update.diameter, acknowledged_at, wall_ack);
       }
       clear = false;
       expired_.clear();
@@ -538,6 +555,7 @@ private:
   }
 
   std::function<double()> clock_;
+  std::function<WallClock::time_point()> wall_clock_;
   std::mutex mutex_;
   std::condition_variable cv_;
   DisplayClock clock_state_;
@@ -556,8 +574,10 @@ private:
   std::thread ball_thread_, armor_thread_;
 };
 
-Display::Display(bool balls, bool armor, std::function<double()> clock)
-: worker_(std::make_unique<Worker>(balls, armor, std::move(clock))) {}
+Display::Display(
+  bool balls, bool armor, std::function<double()> clock,
+  std::function<WallClock::time_point()> wall_clock)
+: worker_(std::make_unique<Worker>(balls, armor, std::move(clock), std::move(wall_clock))) {}
 
 Display::~Display() = default;
 
