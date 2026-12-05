@@ -1073,8 +1073,12 @@ void Scorer::update_display_flights() {
       double end = shot.launch + combat::kFlightS;
       double checked_through;
       if (resolver_) {
+        // The resolver rounds the step count up by 1 ns. Leave room for
+        // timestamp rounding when the newest truth lands on a step boundary.
+        constexpr double kTruthMarginS = 1e-6;
         const auto impact = resolver_->resolve(shot.shooter, origin, barrel, shot.launch, functions,
-                                                std::min(now, available), shot.next_step, inherited);
+                                                std::min(now, available - kTruthMarginS),
+                                                shot.next_step, inherited);
         pending = impact.pending;
         if (pending) {
           shot.next_step = impact.next_step;
