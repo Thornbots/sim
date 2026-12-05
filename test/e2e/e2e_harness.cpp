@@ -142,11 +142,13 @@ Scorer::Scorer(const std::string &stage_, const std::string &logpath,
                bool show_balls, bool blink_armor)
     : SimTimeNode("e2e_scorer", cv_bench::options.lockstep && !cv_bench::options.external),
       stage(stage_), log_path(logpath),
-      tf(get_clock()), offsets_(urdf_offsets()), listener_(tf, this, false) {
-  if (show_balls || blink_armor) {
+      tf(get_clock()), offsets_(urdf_offsets()), listener_(tf, this, false),
+      blink_armor_(blink_armor) {
+  if (show_balls || (blink_armor && stage != "mcb_match")) {
     combat_display_ = std::make_unique<combat_visuals::Display>(
-        show_balls, blink_armor, [clock = get_clock()] { return clock->now().seconds(); });
-    if (show_balls || stage != "mcb_match") {
+        show_balls, blink_armor && stage != "mcb_match",
+        [clock = get_clock()] { return clock->now().seconds(); });
+    if (show_balls) {
       flight_timer_ = create_wall_timer(std::chrono::milliseconds(8),
                                        [this] { update_display_flights(); });
     }
@@ -941,6 +943,9 @@ void Scorer::fire_tick() {
         (*out)["kind"] = e.first;
         (*out)["scored_at"] = now;
         shots[e.first].push_back(*out);
+        if (blink_armor_ && combat_display_ && out->at("hit").get<bool>()) {
+          combat_display_->hit("opponent_0", out->at("panel").get<int>());
+        }
         // Parked cells write after draining so each row carries final lifecycle counts.
         if (driving()) cb::append_json(log_path, *out);
       }
@@ -952,6 +957,7 @@ void Scorer::fire_tick() {
                      return a.second["impact_t"].template get<double>() <
                             b.second["impact_t"].template get<double>();
                    });
+  std::vector<std::pair<std::string, int>> armor_hits;
   for (auto &e : completed) {
     auto &shot = e.second;
     combat::Impact impact;
@@ -964,8 +970,8 @@ void Scorer::fire_tick() {
     impact.eligible = shot["eligible"];
     impact.normal_speed = shot["normal_speed"];
     const auto ruling = referee->apply(shot.at("shooter"), shot.at("t"), impact);
-    if (combat_display_ && ruling.credited && impact.victim && impact.panel) {
-      combat_display_->hit(*impact.victim, *impact.panel, referee->hp(*impact.victim) == 0);
+    if (blink_armor_ && ruling.credited && impact.victim && impact.panel) {
+      armor_hits.emplace_back(*impact.victim, *impact.panel);
     }
     shot["hit"] = ruling.credited;
     shot["enemy_hit"] = ruling.credited;
@@ -986,7 +992,7 @@ void Scorer::fire_tick() {
     cb::append_json(log_path, shot);
   }
   if (driving())
-    sync_referee();
+    sync_referee(armor_hits);
 }
 void Scorer::visualize_scene() {
   if (!scene_pub_->get_subscription_count()) return;
@@ -1091,15 +1097,12 @@ void Scorer::update_display_flights() {
         pending = !result;
         if (result && result->off == 0) {
           end = shot.launch + std::clamp(result->flight, 0.0, combat::kFlightS);
-          combat_display_->hit("opponent_0", result->panel, false);
         }
         // Four panel estimates probe slightly different times. Hold one panel
         // span behind truth only until their shared diagnostic has a winner.
         checked_through = pending ? available - .03 : end;
       }
-      if (combat_display_->balls()) {
-        combat_display_->flight(shot.shooter, {trajectory, shot.launch, end, checked_through});
-      }
+      combat_display_->flight(shot.shooter, {trajectory, shot.launch, end, checked_through});
       if (pending && now < shot.launch + combat::kFlightS) {
         ++it;
         continue;
@@ -1130,7 +1133,7 @@ bool Scorer::hold_match_park() {
   }
   return match_park_start_ && tick_s() - *match_park_start_ < match_scenario::kMatchParkDurationS;
 }
-void Scorer::sync_referee() {
+void Scorer::sync_referee(const std::vector<std::pair<std::string, int>> &armor_hits) {
   double elapsed = tick_s() - match_start.value_or(tick_s());
   if (match_start && !center_time) {
     bool ready = true;
@@ -1153,6 +1156,13 @@ void Scorer::sync_referee() {
     team.key = "team";
     team.value = match_scenario::teams().at(p.first);
     s.values = {hp, team};
+    for (const auto &[victim, panel] : armor_hits) {
+      if (victim != p.first) continue;
+      diagnostic_msgs::msg::KeyValue hit;
+      hit.key = combat_visuals::kRefereePanelHit;
+      hit.value = std::to_string(panel);
+      s.values.push_back(std::move(hit));
+    }
     msg.status.push_back(s);
   }
   diagnostic_msgs::msg::DiagnosticStatus gate;

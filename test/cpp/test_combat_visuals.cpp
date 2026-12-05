@@ -20,6 +20,7 @@
 #include <cstdlib>
 #include <map>
 #include <mutex>
+#include <utility>
 #include <vector>
 
 #include "gz/msgs/boolean.pb.h"
@@ -134,6 +135,8 @@ protected:
 
   int clock_reads_ = 0;
   bool scene_waiting_ = false;
+  bool reject_first_add_ = false;
+  bool reject_first_clear_ = false;
   std::atomic<bool> reject_second_dim_{false};
   std::vector<gz::msgs::Marker> commands_;
   std::vector<std::pair<uint32_t, bool>> lamp_writes_;
@@ -144,7 +147,11 @@ private:
   {
     std::lock_guard<std::mutex> lock(mutex_);
     commands_.insert(commands_.end(), request.marker().begin(), request.marker().end());
-    reply.set_data(true);
+    const auto action = request.marker(0).action();
+    const bool reject =
+      (action == gz::msgs::Marker::ADD_MODIFY && std::exchange(reject_first_add_, false)) ||
+      (action == gz::msgs::Marker::DELETE_ALL && std::exchange(reject_first_clear_, false));
+    reply.set_data(!reject);
     cv_.notify_all();
     return true;
   }
@@ -202,6 +209,52 @@ TEST_F(CombatVisualTransport, LateGuiSkipsExpiredFlightsAndPausedUpdates)
   EXPECT_EQ(commands_.front().action(), gz::msgs::Marker::ADD_MODIFY);
 }
 
+TEST_F(CombatVisualTransport, ShortFlightStillDrawsAfterItsImpact)
+{
+  markers();
+  const sim::combat::Trajectory trajectory{Eigen::Vector3d::Zero(), Eigen::Vector3d::UnitX()};
+  visuals::Display display(true, false, [this] {return sampled_clock();});
+  display.flight("source", {trajectory, 1.99, 1.995, 1.995});
+  ASSERT_TRUE(wait([this] {return !commands_.empty();}));
+  EXPECT_EQ(commands_.front().action(), gz::msgs::Marker::ADD_MODIFY);
+  EXPECT_DOUBLE_EQ(commands_.front().pose().position().x(), 0.);
+  EXPECT_FALSE(wait([this] {return commands_.size() > 1;}, std::chrono::milliseconds(80)));
+  time_ = 2.06;
+  ASSERT_TRUE(wait([this] {return commands_.size() == 2;}));
+  EXPECT_EQ(commands_.back().action(), gz::msgs::Marker::DELETE_MARKER);
+}
+
+TEST_F(CombatVisualTransport, RejectedAddRetriesAtTheSameClockSample)
+{
+  reject_first_add_ = true;
+  markers();
+  const sim::combat::Trajectory trajectory{Eigen::Vector3d::Zero(), Eigen::Vector3d::UnitX()};
+  visuals::Display display(true, false, [this] {return time_.load();});
+  display.flight("source", {trajectory, 2.0, 2.2, 2.0});
+  ASSERT_TRUE(wait([this] {return commands_.size() >= 2;}));
+  EXPECT_FALSE(wait([this] {return commands_.size() > 2;}, std::chrono::milliseconds(80)));
+  EXPECT_EQ(commands_[0].SerializeAsString(), commands_[1].SerializeAsString());
+}
+
+TEST_F(CombatVisualTransport, PausedTeardownRetriesOnlyItsOwnNamespace)
+{
+  reject_first_clear_ = true;
+  markers();
+  const sim::combat::Trajectory trajectory{Eigen::Vector3d::Zero(), Eigen::Vector3d::UnitX()};
+  auto first = std::make_unique<visuals::Display>(true, false, [this] {return time_.load();});
+  first->flight("source", {trajectory, 2.0, 2.2, 2.0});
+  ASSERT_TRUE(wait([this] {return !commands_.empty();}));
+  visuals::Display second(true, false, [this] {return time_.load();});
+  second.flight("source", {trajectory, 2.0, 2.2, 2.0});
+  ASSERT_TRUE(wait([this] {return commands_.size() >= 2;}));
+  first.reset();
+  ASSERT_TRUE(wait([this] {return commands_.size() >= 4;}));
+  EXPECT_NE(commands_[0].ns(), commands_[1].ns());
+  EXPECT_EQ(commands_[2].action(), gz::msgs::Marker::DELETE_ALL);
+  EXPECT_EQ(commands_[2].ns(), commands_[0].ns());
+  EXPECT_EQ(commands_[2].SerializeAsString(), commands_[3].SerializeAsString());
+}
+
 TEST_F(CombatVisualTransport, ClockResetClearsBallsAndRestoresArmor)
 {
   markers();
@@ -209,7 +262,7 @@ TEST_F(CombatVisualTransport, ClockResetClearsBallsAndRestoresArmor)
   const sim::combat::Trajectory trajectory{Eigen::Vector3d::Zero(), Eigen::Vector3d::UnitX()};
   visuals::Display display(true, true, [this] {return time_.load();});
   display.flight("source", {trajectory, 2.0, 2.2, 2.1});
-  display.hit("target", 0, false);
+  display.hit("target", 0);
   ASSERT_TRUE(wait([this] {return !commands_.empty() && dark_[1] && dark_[2];}));
   time_ = 1.0;
   display.flight("source", {trajectory, 1.0, 1.2, 1.1});
@@ -228,7 +281,7 @@ TEST_F(CombatVisualTransport, SlowArmorDiscoveryDoesNotHoldProjectileUpdates)
   armor();
   block_scene(true);
   visuals::Display display(true, true, [this] {return time_.load();});
-  display.hit("target", 0, false);
+  display.hit("target", 0);
   ASSERT_TRUE(wait([this] {return scene_waiting_;}));
   const sim::combat::Trajectory trajectory{Eigen::Vector3d::Zero(), Eigen::Vector3d::UnitX()};
   display.flight("source", {trajectory, 2.0, 2.2, 2.1});
@@ -242,12 +295,23 @@ TEST_F(CombatVisualTransport, FailedDimRestoresTheWholePanelAndTeardownRelights)
   armor();
   auto display = std::make_unique<visuals::Display>(false, true, [this] {return time_.load();});
   reject_second_dim_ = true;
-  display->hit("target", 0, false);
+  display->hit("target", 0);
   ASSERT_TRUE(wait([this] {return lamp_writes_.size() >= 4 && !dark_[1] && !dark_[2];}));
   reject_second_dim_ = false;
-  display->hit("target", 0, false);
+  display->hit("target", 0);
   ASSERT_TRUE(wait([this] {return dark_[1] && dark_[2];}));
   display.reset();
   EXPECT_TRUE(wait([this] {return !dark_[1] && !dark_[2];}));
+}
+
+TEST_F(CombatVisualTransport, ShutdownFlushesDefeatAndKeepsAllPanelsDark)
+{
+  armor();
+  {
+    visuals::Display display(false, true, [this] {return time_.load();});
+    display.defeat("target");
+  }
+  ASSERT_EQ(dark_.size(), 8u);
+  for (const auto & lamp : dark_) {EXPECT_TRUE(lamp.second);}
 }
 }  // namespace

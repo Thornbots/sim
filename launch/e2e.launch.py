@@ -76,6 +76,10 @@ def startup_wait_s(config):
         1200 if config['backend'] == 'renode' else 90)) + 60
 
 
+def _windows(context):
+    return not _is_true(context, 'headless') and display_error() is None
+
+
 def _sim(context):
     config = context.launch_configurations
     if int(config['uart_baud']) not in (9600, 19200, 38400, 57600, 115200, 230400,
@@ -83,8 +87,7 @@ def _sim(context):
         raise ValueError('uart_baud must be supported by dji_serial_bridge')
     if _uart_coordinated(context) and not _is_true(context, 'lockstep'):
         raise ValueError('uart_deterministic requires lockstep')
-    windows = not _is_true(context, 'headless') and display_error() is None
-    gui = 'true' if windows else 'false'
+    gui = 'true' if _windows(context) else 'false'
     spawn = {'x': str(BLUE_START[0]), 'y': str(BLUE_START[1]), 'yaw': str(SPAWN_YAW)}
     view = 'e2e-parked' if config['stage'] == 'mcb_parked' else 'e2e'
     share = get_package_share_directory('sim')
@@ -260,7 +263,7 @@ def _tests(context):
                      ('duration', '--e2e-duration'), ('log_dir', '--log-dir')):
         if config[arg]:
             cmd += [opt, ','.join(config[arg].replace(',', ' ').split())]
-    if _is_true(context, 'headless'):
+    if not _windows(context):
         cmd.append('--headless')
     for arg in ('projectile_balls', 'armor_hit_blinks'):
         if not _is_true(context, arg):
@@ -505,13 +508,13 @@ def generate_launch_description():
             package='sim', executable='opponent_driver', name='opponent_driver', output='screen',
             parameters=[opponent_params], remappings=[('/target/ground_truth_odom', path_topic)])
         extras = []
-        windows = not _is_true(context, 'headless') and display_error() is None
+        windows = _windows(context)
         match_environment = Node(
             package='sim', executable='match_environment',
             name='match_environment', output='screen',
             parameters=[{'use_sim_time': True, 'stage': LaunchConfiguration('stage'),
-                         'darken_defeated_armor': not (
-                             windows and _is_true(context, 'armor_hit_blinks')),
+                         'armor_visuals': windows and stage == 'mcb_match',
+                         'armor_hit_blinks': _is_true(context, 'armor_hit_blinks'),
                          'red_delay_s': ParameterValue(
                              LaunchConfiguration('red_delay_s'), value_type=float),
                          'deterministic_epoch_zero': ParameterValue(

@@ -29,6 +29,7 @@ namespace sim::combat_visuals
 {
 
 inline constexpr double kBlinkSeconds = 0.15;
+inline constexpr char kRefereePanelHit[] = "armor_panel_hit";
 
 struct Flight
 {
@@ -75,12 +76,12 @@ gz::msgs::Marker ball_marker(
 class Display
 {
 public:
-  Display(bool balls, bool blinks, std::function<double()> clock);
+  Display(bool balls, bool armor, std::function<double()> clock);
   ~Display();
 
-  bool balls() const;
   void flight(const std::string & shooter, const Flight & flight);
-  void hit(const std::string & robot, int panel, bool defeated);
+  void hit(const std::string & robot, int panel);
+  void defeat(const std::string & robot);
 
 private:
   class Worker;

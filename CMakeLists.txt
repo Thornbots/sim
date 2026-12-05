@@ -338,7 +338,7 @@ install(TARGETS initial_pose_setter DESTINATION lib/${PROJECT_NAME})
 add_executable(match_environment src/match_environment.cpp)
 target_compile_features(match_environment PUBLIC cxx_std_17)
 target_link_libraries(match_environment
-  Eigen3::Eigen combat cv_head_aim_core suite_support gz-transport::core gz-msgs::core)
+  Eigen3::Eigen combat combat_visuals cv_head_aim_core suite_support gz-transport::core gz-msgs::core)
 ament_target_dependencies(match_environment
   ament_index_cpp diagnostic_msgs geometry_msgs nav_msgs rcl_interfaces rclcpp std_msgs urdf)
 install(TARGETS match_environment DESTINATION lib/${PROJECT_NAME})

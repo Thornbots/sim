@@ -15,6 +15,7 @@
 #include "sim/combat_visuals.hpp"
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <iostream>
@@ -24,6 +25,7 @@
 #include <thread>
 #include <utility>
 #include <vector>
+#include <unistd.h>
 
 #include "gz/msgs/boolean.pb.h"
 #include "gz/msgs/empty.pb.h"
@@ -41,8 +43,15 @@ namespace
 using WallClock = std::chrono::steady_clock;
 using namespace std::chrono_literals;
 using ShotKey = std::pair<std::string, double>;
-constexpr char kBallNamespace[] = "combat_projectiles";
 constexpr int kPanelCount = 4;
+constexpr double kMinimumVisibleS = 0.04;
+constexpr double kLateAddGraceS = 0.06;
+
+std::string marker_namespace()
+{
+  static std::atomic<uint64_t> next{0};
+  return "combat_projectiles_" + std::to_string(getpid()) + "_" + std::to_string(next++);
+}
 
 void colour(gz::msgs::Color * value, float r, float g, float b)
 {
@@ -52,10 +61,11 @@ void colour(gz::msgs::Color * value, float r, float g, float b)
   value->set_a(1.0);
 }
 
-gz::msgs::Marker marker_command(uint64_t id, gz::msgs::Marker::Action action)
+gz::msgs::Marker marker_command(
+  const std::string & name, uint64_t id, gz::msgs::Marker::Action action)
 {
   gz::msgs::Marker marker;
-  marker.set_ns(kBallNamespace);
+  marker.set_ns(name);
   marker.set_id(id);
   marker.set_action(action);
   return marker;
@@ -87,9 +97,8 @@ std::optional<int> panel_index(const gz::msgs::Link & link, const gz::msgs::Visu
 struct Hit
 {
   std::string robot;
-  int panel;
+  std::optional<int> panel;
   double time;
-  bool defeated;
 };
 
 struct MarkerDelivery
@@ -99,14 +108,15 @@ struct MarkerDelivery
     return last != std::optional{std::pair{sample, diameter}};
   }
 
-  void sent(double sample, double diameter)
+  void sent(double sample, double diameter, double time)
   {
-    shown = true;
+    if (!first_shown) {first_shown = time;}
     last = std::pair{sample, diameter};
   }
 
   void disconnected() {last.reset();}
-  bool shown = false;
+  bool attempted = false;
+  std::optional<double> first_shown;
   std::optional<std::pair<double, double>> last;
 };
 
@@ -165,7 +175,9 @@ gz::msgs::Marker ball_marker(
   constexpr double kBallDiameter = 0.017;
   constexpr double kMinAngularDiameter = 0.012;
   const double diameter = std::max(kBallDiameter, kMinAngularDiameter * (position - eye).norm());
-  auto marker = marker_command(id, gz::msgs::Marker::ADD_MODIFY);
+  gz::msgs::Marker marker;
+  marker.set_id(id);
+  marker.set_action(gz::msgs::Marker::ADD_MODIFY);
   marker.set_type(gz::msgs::Marker::SPHERE);
   marker.set_visibility(gz::msgs::Marker::GUI);
   marker.mutable_lifetime()->set_nsec(60000000);
@@ -188,8 +200,8 @@ gz::msgs::Marker ball_marker(
 class Display::Worker
 {
 public:
-  Worker(bool balls, bool blinks, std::function<double()> clock)
-  : balls(balls), blinks(blinks), clock_(std::move(clock))
+  Worker(bool balls, bool armor, std::function<double()> clock)
+  : armor(armor), clock_(std::move(clock))
   {
     if (balls) {
       gz_.Subscribe<gz::msgs::Pose>(
@@ -202,22 +214,17 @@ public:
           std::lock_guard<std::mutex> lock(state->mutex);
           state->position = position;
         });
-      ball_thread_ = std::thread([this] {run_balls();});
     }
-    if (blinks) {armor_thread_ = std::thread([this] {run_armor();});}
+    try {
+      if (balls) {ball_thread_ = std::thread([this] {run_balls();});}
+      if (armor) {armor_thread_ = std::thread([this] {run_armor();});}
+    } catch (...) {
+      stop();
+      throw;
+    }
   }
 
-  ~Worker()
-  {
-    {
-      std::lock_guard<std::mutex> lock(mutex_);
-      stop_ = true;
-    }
-    cv_.notify_all();
-    if (ball_thread_.joinable()) {ball_thread_.join();}
-    if (armor_thread_.joinable()) {armor_thread_.join();}
-    if (balls) {gz_.Unsubscribe("/gui/camera/pose");}
-  }
+  ~Worker() {stop();}
 
   void flight(const std::string & shooter, const Flight & flight)
   {
@@ -226,21 +233,36 @@ public:
     flights_in_.insert_or_assign({shooter, flight.launch}, flight);
   }
 
-  void hit(const std::string & robot, int panel, bool defeated)
+  void hit(const std::string & robot, std::optional<int> panel)
   {
     std::lock_guard<std::mutex> lock(mutex_);
-    hits_in_.push_back({robot, panel, sample_clock(), defeated});
+    hits_in_.push_back({robot, panel, sample_clock()});
   }
 
-  const bool balls, blinks;
+  const bool armor;
 
 private:
   struct Ball
   {
     Flight flight;
     uint64_t id;
+    double received_at;
     MarkerDelivery delivery;
   };
+
+  void stop()
+  {
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      stop_ = true;
+    }
+    cv_.notify_all();
+    if (ball_thread_.joinable()) {
+      ball_thread_.join();
+      gz_.Unsubscribe("/gui/camera/pose");
+    }
+    if (armor_thread_.joinable()) {armor_thread_.join();}
+  }
 
   double sample_clock()
   {
@@ -283,16 +305,16 @@ private:
         flights.swap(flights_in_);
       }
       for (const auto & [key, flight] : flights) {
-        auto [it, inserted] = balls_.try_emplace(key, Ball{flight, next_id_, {}});
+        auto [it, inserted] = balls_.try_emplace(key, Ball{flight, next_id_, time, {}});
         if (inserted) {++next_id_;}
         it->second.flight = flight;
       }
       draw(time, clear);
     }
-    if (service_ready(gz_, "/marker_array")) {
+    if ((!balls_.empty() || !expired_.empty() || clear) && service_ready(gz_, "/marker_array")) {
       gz::msgs::Marker_V commands;
-      *commands.add_marker() = marker_command(0, gz::msgs::Marker::DELETE_ALL);
-      send_markers(commands);
+      *commands.add_marker() = marker_command(namespace_, 0, gz::msgs::Marker::DELETE_ALL);
+      if (!send_markers(commands)) {send_markers(commands);}
     }
   }
 
@@ -306,13 +328,20 @@ private:
       eye = camera_->position;
     }
     gz::msgs::Marker_V commands;
+    struct Update {Ball * ball; double sample, diameter;};
+    std::vector<Update> updates;
     if (ready && clear) {
-      *commands.add_marker() = marker_command(0, gz::msgs::Marker::DELETE_ALL);
+      *commands.add_marker() = marker_command(namespace_, 0, gz::msgs::Marker::DELETE_ALL);
     }
     for (auto it = balls_.begin(); it != balls_.end();) {
       auto & ball = it->second;
-      if (time >= ball.flight.end) {
-        if (ball.delivery.shown && !clear) {
+      const auto & flight = ball.flight;
+      const auto first = ball.delivery.first_shown;
+      const double display_end = first ?
+        std::max(flight.end, *first + kMinimumVisibleS) :
+        std::max(flight.end, ball.received_at) + kLateAddGraceS;
+      if (time >= display_end) {
+        if (ball.delivery.attempted && !clear) {
           expired_.push_back(ball.id);
         }
         it = balls_.erase(it);
@@ -323,22 +352,33 @@ private:
         ball.delivery.disconnected();
         continue;
       }
-      const auto position = ball.flight.position(time);
-      if (!position) {continue;}
-      const auto camera = eye.value_or(*position + Eigen::Vector3d(0., 0., 8.));
-      auto marker = ball_marker(ball.id, *position, camera);
-      const double sample = std::min(time, ball.flight.checked_through);
+      if (time < flight.launch || flight.checked_through < flight.launch) {continue;}
+      // A flight that finished before its first draw gets a brief muzzle sample.
+      // An already visible ball never advances past the computed contact.
+      double sample = std::min(time, flight.checked_through);
+      if (time >= flight.end) {
+        sample = ball.delivery.last ? ball.delivery.last->first : flight.launch;
+      }
+      const auto position = flight.trajectory.position(sample - flight.launch);
+      const auto camera = eye.value_or(position + Eigen::Vector3d(0., 0., 8.));
+      auto marker = ball_marker(ball.id, position, camera);
+      marker.set_ns(namespace_);
       const double diameter = marker.scale().x();
       if (clear || ball.delivery.needs_update(sample, diameter)) {
         *commands.add_marker() = std::move(marker);
-        ball.delivery.sent(sample, diameter);
+        updates.push_back({&ball, sample, diameter});
+        ball.delivery.attempted = true;
       }
     }
     if (!ready) {return;}
     for (const auto id : expired_) {
-      *commands.add_marker() = marker_command(id, gz::msgs::Marker::DELETE_MARKER);
+      *commands.add_marker() = marker_command(namespace_, id, gz::msgs::Marker::DELETE_MARKER);
     }
     if (send_markers(commands)) {
+      const double acknowledged_at = clock_();
+      for (const auto & update : updates) {
+        update.ball->delivery.sent(update.sample, update.diameter, acknowledged_at);
+      }
       clear = false;
       expired_.clear();
     }
@@ -350,10 +390,10 @@ private:
     for (;;) {
       std::vector<Hit> hits;
       double time;
-      bool reset;
+      bool reset, stopping;
       {
         std::unique_lock<std::mutex> lock(mutex_);
-        if (cv_.wait_for(lock, 8ms, [this] {return stop_;})) {break;}
+        stopping = cv_.wait_for(lock, 8ms, [this] {return stop_;});
         time = sample_clock();
         reset = epoch != epoch_;
         epoch = epoch_;
@@ -361,13 +401,20 @@ private:
       }
       if (reset) {restore_armor(true);}
       for (const auto & hit : hits) {
-        auto & armor = armors_[hit.robot];
-        armor.defeated |= hit.defeated;
-        armor.lights.at(hit.panel).hit(hit.time);
+        if (!hit.panel) {
+          armors_[hit.robot].defeated = true;
+        } else if (!stopping) {
+          armors_[hit.robot].lights.at(*hit.panel).hit(hit.time);
+        }
+      }
+      if (stopping) {
+        restore_armor(false);
+        next_scene_query_ = {};
+        update_armor(time);
+        break;
       }
       update_armor(time);
     }
-    restore_armor(false);
   }
 
   void find_armor()
@@ -497,6 +544,7 @@ private:
   uint64_t epoch_ = 0;
   std::map<ShotKey, Flight> flights_in_;
   std::vector<Hit> hits_in_;
+  const std::string namespace_ = marker_namespace();
   std::shared_ptr<CameraEye> camera_ = std::make_shared<CameraEye>();
   bool stop_ = false;
   std::map<ShotKey, Ball> balls_;
@@ -508,26 +556,26 @@ private:
   std::thread ball_thread_, armor_thread_;
 };
 
-Display::Display(bool balls, bool blinks, std::function<double()> clock)
-: worker_(std::make_unique<Worker>(balls, blinks, std::move(clock))) {}
+Display::Display(bool balls, bool armor, std::function<double()> clock)
+: worker_(std::make_unique<Worker>(balls, armor, std::move(clock))) {}
 
 Display::~Display() = default;
-
-bool Display::balls() const
-{
-  return worker_->balls;
-}
 
 void Display::flight(const std::string & shooter, const Flight & flight)
 {
   worker_->flight(shooter, flight);
 }
 
-void Display::hit(const std::string & robot, int panel, bool defeated)
+void Display::hit(const std::string & robot, int panel)
 {
-  if (worker_->blinks && panel >= 0 && panel < kPanelCount) {
-    worker_->hit(robot, panel, defeated);
+  if (worker_->armor && panel >= 0 && panel < kPanelCount) {
+    worker_->hit(robot, panel);
   }
+}
+
+void Display::defeat(const std::string & robot)
+{
+  if (worker_->armor) {worker_->hit(robot, std::nullopt);}
 }
 
 }  // namespace sim::combat_visuals

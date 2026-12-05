@@ -157,10 +157,11 @@ private:
   combat_visuals::DisplayClock flight_clock_;
   rclcpp::TimerBase::SharedPtr flight_timer_;
   std::unique_ptr<combat_visuals::Display> combat_display_;
+  const bool blink_armor_;
   rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr visual_pub_, scene_pub_;
   std::vector<geometry_msgs::msg::Point> visual_route_;
   bool hold_match_park();
-  void sync_referee();
+  void sync_referee(const std::vector<std::pair<std::string, int>> &armor_hits = {});
 };
 double hit_rate(const std::vector<Json> &shots);
 Json match_shot_counts(const std::vector<Json> &shots);
