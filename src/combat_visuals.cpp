@@ -17,6 +17,7 @@
 #include <array>
 #include <chrono>
 #include <condition_variable>
+#include <iostream>
 #include <map>
 #include <mutex>
 #include <string_view>
@@ -87,26 +88,76 @@ struct Hit
 {
   std::string robot;
   int panel;
-  double impact;
+  double time;
   bool defeated;
+};
+
+struct MarkerDelivery
+{
+  bool needs_update(double sample, double diameter) const
+  {
+    return last != std::optional{std::pair{sample, diameter}};
+  }
+
+  void sent(double sample, double diameter)
+  {
+    shown = true;
+    last = std::pair{sample, diameter};
+  }
+
+  void disconnected() {last.reset();}
+  bool shown = false;
+  std::optional<std::pair<double, double>> last;
+};
+
+struct LampState
+{
+  bool needs_write(bool dark) const {return dark ? !dark_confirmed : needs_restore;}
+
+  void complete(bool dark, bool acknowledged)
+  {
+    dark_confirmed = dark && acknowledged;
+    needs_restore = dark || !acknowledged;
+  }
+
+  bool needs_restore = false;
+  bool dark_confirmed = false;
 };
 
 struct Lamp
 {
   uint32_t id;
   gz::msgs::Material material;
-  bool emissive;
-  std::optional<bool> dark = false;
+  LampState state;
 };
 
 struct Armor
 {
   std::array<PanelLight, kPanelCount> lights;
   std::array<std::vector<Lamp>, kPanelCount> lamps;
-  std::optional<double> defeat;
+  bool defeated = false;
   bool found = false;
 };
+
+struct CameraEye
+{
+  std::mutex mutex;
+  std::optional<Eigen::Vector3d> position;
+};
+
+bool service_ready(gz::transport::Node & node, const std::string & service)
+{
+  std::vector<gz::transport::ServicePublisher> publishers;
+  return node.ServiceInfo(service, publishers) && !publishers.empty();
+}
 }  // namespace
+
+bool DisplayClock::update(double time)
+{
+  const bool reset = previous && time < *previous;
+  previous = time;
+  return reset;
+}
 
 gz::msgs::Marker ball_marker(
   uint64_t id, const Eigen::Vector3d & position, const Eigen::Vector3d & eye)
@@ -117,6 +168,7 @@ gz::msgs::Marker ball_marker(
   auto marker = marker_command(id, gz::msgs::Marker::ADD_MODIFY);
   marker.set_type(gz::msgs::Marker::SPHERE);
   marker.set_visibility(gz::msgs::Marker::GUI);
+  marker.mutable_lifetime()->set_nsec(60000000);
   auto * pose = marker.mutable_pose();
   pose->mutable_orientation()->set_w(1.0);
   pose->mutable_position()->set_x(position.x());
@@ -140,15 +192,19 @@ public:
   : balls(balls), blinks(blinks), clock_(std::move(clock))
   {
     if (balls) {
-      gz_.Subscribe<gz::msgs::Pose>("/gui/camera/pose", [this](const gz::msgs::Pose & pose) {
-        const auto & p = pose.position();
-        const Eigen::Vector3d eye(p.x(), p.y(), p.z());
-        if (!eye.allFinite()) {return;}
-        std::lock_guard<std::mutex> lock(mutex_);
-        eye_ = eye;
-      });
+      gz_.Subscribe<gz::msgs::Pose>(
+        "/gui/camera/pose", [eye = std::weak_ptr(camera_)](const gz::msgs::Pose & pose) {
+          const auto state = eye.lock();
+          if (!state) {return;}
+          const auto & p = pose.position();
+          const Eigen::Vector3d position(p.x(), p.y(), p.z());
+          if (!position.allFinite()) {return;}
+          std::lock_guard<std::mutex> lock(state->mutex);
+          state->position = position;
+        });
+      ball_thread_ = std::thread([this] {run_balls();});
     }
-    thread_ = std::thread([this] {run();});
+    if (blinks) {armor_thread_ = std::thread([this] {run_armor();});}
   }
 
   ~Worker()
@@ -157,91 +213,170 @@ public:
       std::lock_guard<std::mutex> lock(mutex_);
       stop_ = true;
     }
-    cv_.notify_one();
-    thread_.join();
-    if (balls) {
-      gz_.Request("/marker", marker_command(0, gz::msgs::Marker::DELETE_ALL));
-      gz_.Unsubscribe("/gui/camera/pose");
-    }
+    cv_.notify_all();
+    if (ball_thread_.joinable()) {ball_thread_.join();}
+    if (armor_thread_.joinable()) {armor_thread_.join();}
+    if (balls) {gz_.Unsubscribe("/gui/camera/pose");}
   }
 
   void flight(const std::string & shooter, const Flight & flight)
   {
     std::lock_guard<std::mutex> lock(mutex_);
+    sample_clock();
     flights_in_.insert_or_assign({shooter, flight.launch}, flight);
   }
 
-  void hit(Hit hit)
+  void hit(const std::string & robot, int panel, bool defeated)
   {
     std::lock_guard<std::mutex> lock(mutex_);
-    hits_in_.push_back(std::move(hit));
+    hits_in_.push_back({robot, panel, sample_clock(), defeated});
   }
 
   const bool balls, blinks;
 
 private:
-  void run()
+  struct Ball
   {
+    Flight flight;
+    uint64_t id;
+    MarkerDelivery delivery;
+  };
+
+  double sample_clock()
+  {
+    const auto time = clock_();
+    if (clock_state_.update(time)) {
+      ++epoch_;
+      flights_in_.clear();
+      hits_in_.clear();
+    }
+    return time;
+  }
+
+  bool send_markers(const gz::msgs::Marker_V & commands)
+  {
+    if (!commands.marker_size()) {return true;}
+    // A bounded two-way request keeps batches in order. Discovery is checked
+    // before sending and short sim-time lifetimes cover lost deletes.
+    gz::msgs::Boolean reply;
+    bool result = false;
+    return gz_.Request("/marker_array", commands, 20u, reply, result) && result && reply.data();
+  }
+
+  void run_balls()
+  {
+    uint64_t epoch = 0;
+    bool clear = false;
     for (;;) {
       std::map<ShotKey, Flight> flights;
-      std::vector<Hit> hits;
-      std::optional<Eigen::Vector3d> eye;
+      double time;
       {
         std::unique_lock<std::mutex> lock(mutex_);
-        if (cv_.wait_for(lock, 16ms, [this] {return stop_;})) {return;}
+        if (cv_.wait_for(lock, 8ms, [this] {return stop_;})) {break;}
+        time = sample_clock();
+        if (epoch != epoch_) {
+          balls_.clear();
+          expired_.clear();
+          clear = true;
+          epoch = epoch_;
+        }
         flights.swap(flights_in_);
-        hits.swap(hits_in_);
-        eye = eye_;
       }
       for (const auto & [key, flight] : flights) {
-        auto [it, inserted] = balls_.try_emplace(key, Ball{flight, next_id_, false});
+        auto [it, inserted] = balls_.try_emplace(key, Ball{flight, next_id_, {}});
         if (inserted) {++next_id_;}
         it->second.flight = flight;
       }
-      for (const auto & hit : hits) {
-        auto & armor = armors_[hit.robot];
-        if (hit.defeated) {armor.defeat = hit.impact;}
-        pending_hits_.push_back(hit);
-      }
-      const double time = clock_() - kDisplayDelaySeconds;
-      draw(time, eye);
-      update_armor(time);
+      draw(time, clear);
+    }
+    if (service_ready(gz_, "/marker_array")) {
+      gz::msgs::Marker_V commands;
+      *commands.add_marker() = marker_command(0, gz::msgs::Marker::DELETE_ALL);
+      send_markers(commands);
     }
   }
 
-  void draw(double time, const std::optional<Eigen::Vector3d> & eye)
+  void draw(double time, bool & clear)
   {
+    if (balls_.empty() && expired_.empty() && !clear) {return;}
+    const bool ready = service_ready(gz_, "/marker_array");
+    std::optional<Eigen::Vector3d> eye;
+    {
+      std::lock_guard<std::mutex> lock(camera_->mutex);
+      eye = camera_->position;
+    }
     gz::msgs::Marker_V commands;
+    if (ready && clear) {
+      *commands.add_marker() = marker_command(0, gz::msgs::Marker::DELETE_ALL);
+    }
     for (auto it = balls_.begin(); it != balls_.end();) {
       auto & ball = it->second;
       if (time >= ball.flight.end) {
-        if (ball.shown) {
-          *commands.add_marker() = marker_command(ball.id, gz::msgs::Marker::DELETE_MARKER);
+        if (ball.delivery.shown && !clear) {
+          expired_.push_back(ball.id);
         }
         it = balls_.erase(it);
         continue;
       }
-      if (const auto position = ball.flight.position(time)) {
-        const Eigen::Vector3d camera = eye.value_or(*position + Eigen::Vector3d(0., 0., 8.));
-        *commands.add_marker() = ball_marker(ball.id, *position, camera);
-        ball.shown = true;
-      }
       ++it;
+      if (!ready) {
+        ball.delivery.disconnected();
+        continue;
+      }
+      const auto position = ball.flight.position(time);
+      if (!position) {continue;}
+      const auto camera = eye.value_or(*position + Eigen::Vector3d(0., 0., 8.));
+      auto marker = ball_marker(ball.id, *position, camera);
+      const double sample = std::min(time, ball.flight.checked_through);
+      const double diameter = marker.scale().x();
+      if (clear || ball.delivery.needs_update(sample, diameter)) {
+        *commands.add_marker() = std::move(marker);
+        ball.delivery.sent(sample, diameter);
+      }
     }
-    if (commands.marker_size()) {
-      // MarkerManager exposes a two-way service.
-      std::function<void(const gz::msgs::Boolean &, bool)> ignore =
-        [](const gz::msgs::Boolean &, bool) {};
-      gz_.Request("/marker_array", commands, ignore);
+    if (!ready) {return;}
+    for (const auto id : expired_) {
+      *commands.add_marker() = marker_command(id, gz::msgs::Marker::DELETE_MARKER);
     }
+    if (send_markers(commands)) {
+      clear = false;
+      expired_.clear();
+    }
+  }
+
+  void run_armor()
+  {
+    uint64_t epoch = 0;
+    for (;;) {
+      std::vector<Hit> hits;
+      double time;
+      bool reset;
+      {
+        std::unique_lock<std::mutex> lock(mutex_);
+        if (cv_.wait_for(lock, 8ms, [this] {return stop_;})) {break;}
+        time = sample_clock();
+        reset = epoch != epoch_;
+        epoch = epoch_;
+        hits.swap(hits_in_);
+      }
+      if (reset) {restore_armor(true);}
+      for (const auto & hit : hits) {
+        auto & armor = armors_[hit.robot];
+        armor.defeated |= hit.defeated;
+        armor.lights.at(hit.panel).hit(hit.time);
+      }
+      update_armor(time);
+    }
+    restore_armor(false);
   }
 
   void find_armor()
   {
+    const auto service = sim::field::world_path("scene/info");
+    if (!service_ready(gz_, service)) {return;}
     gz::msgs::Scene scene;
     bool result = false;
-    if (!gz_.Request(sim::field::world_path("scene/info"), gz::msgs::Empty{}, 250u, scene, result) ||
-      !result)
+    if (!gz_.Request(service, gz::msgs::Empty{}, 150u, scene, result) || !result)
     {
       return;
     }
@@ -254,8 +389,7 @@ private:
         for (const auto & visual : link.visual()) {
           const auto panel = panel_index(link, visual);
           if (!panel || !visual.has_material()) {continue;}
-          const auto & e = visual.material().emissive();
-          lamps.at(*panel).push_back({visual.id(), visual.material(), e.r() || e.g() || e.b()});
+          lamps.at(*panel).push_back({visual.id(), visual.material(), {}});
         }
       }
       armor.found = std::all_of(lamps.begin(), lamps.end(), [](const auto & panel) {
@@ -282,69 +416,96 @@ private:
       constexpr float off = 0.00001F;
       colour(material->mutable_emissive(), off, off, off);
     }
+    const auto service = sim::field::world_path("visual_config");
+    if (!service_ready(gz_, service)) {return false;}
     gz::msgs::Boolean reply;
     bool result = false;
-    if (!gz_.Request(sim::field::world_path("visual_config"), command, 250u, reply, result) ||
-      !result || !reply.data())
-    {
-      lamp.dark.reset();
-      return false;
+    const bool accepted = gz_.Request(service, command, 30u, reply, result) &&
+      result && reply.data();
+    lamp.state.complete(dark, accepted);
+    return accepted;
+  }
+
+  bool apply_panel(std::vector<Lamp> & lamps, bool dark)
+  {
+    bool complete = true;
+    for (auto & lamp : lamps) {
+      if (lamp.state.needs_write(dark) && !set_dark(lamp, dark)) {
+        complete = false;
+        if (dark) {break;}
+      }
     }
-    lamp.dark = dark;
-    return true;
+    return complete;
+  }
+
+  void restore_armor(bool reset)
+  {
+    bool restored = true;
+    for (auto & [name, armor] : armors_) {
+      if (armor.defeated && !reset) {continue;}
+      armor.defeated = false;
+      for (auto & light : armor.lights) {light.cancel();}
+      for (auto & panel : armor.lamps) {
+        if (!apply_panel(panel, false) && !reset) {
+          restored &= apply_panel(panel, false);
+        }
+      }
+    }
+    if (!restored && !reset) {
+      std::cerr << "Combat display could not restore every armor light at shutdown" << std::endl;
+    }
   }
 
   void update_armor(double time)
   {
-    if (armors_.empty() || WallClock::now() < next_visual_config_) {return;}
-    if (std::any_of(armors_.begin(), armors_.end(), [](const auto & entry) {
-      return !entry.second.found;
-    })) {
-      find_armor();
-    }
-    for (auto it = pending_hits_.begin(); it != pending_hits_.end();) {
-      if (it->impact > time) {++it; continue;}
-      armors_.at(it->robot).lights.at(it->panel).hit(it->impact);
-      it = pending_hits_.erase(it);
-    }
+    // Restore every expired or failed blink before trying discovery or dimming.
+    bool searching = false;
     for (auto & [name, armor] : armors_) {
       if (!armor.found) {
-        next_visual_config_ = WallClock::now() + 1s;
+        searching |= armor.defeated || std::any_of(
+          armor.lights.begin(), armor.lights.end(),
+          [time](const PanelLight & light) {return light.dark(time, false);});
         continue;
       }
-      const bool defeated = armor.defeat && time >= *armor.defeat;
       for (int panel = 0; panel < kPanelCount; ++panel) {
-        for (auto & lamp : armor.lamps.at(panel)) {
-          const bool dark = lamp.emissive ? armor.lights.at(panel).dark(time, defeated) : defeated;
-          if (dark != lamp.dark && !set_dark(lamp, dark)) {
-            next_visual_config_ = WallClock::now() + 1s;
-            return;
-          }
+        if (!armor.lights.at(panel).dark(time, armor.defeated)) {
+          apply_panel(armor.lamps.at(panel), false);
+        }
+      }
+    }
+    if (searching && WallClock::now() >= next_scene_query_) {
+      find_armor();
+      next_scene_query_ = WallClock::now() + 200ms;
+    }
+    for (auto & [name, armor] : armors_) {
+      if (!armor.found) {continue;}
+      for (int panel = 0; panel < kPanelCount; ++panel) {
+        auto & light = armor.lights.at(panel);
+        auto & lamps = armor.lamps.at(panel);
+        if (light.dark(clock_(), armor.defeated) && !apply_panel(lamps, true) && !armor.defeated) {
+          light.cancel();
+          apply_panel(lamps, false);
         }
       }
     }
   }
 
-  struct Ball
-  {
-    Flight flight;
-    uint64_t id;
-    bool shown;
-  };
   std::function<double()> clock_;
   std::mutex mutex_;
   std::condition_variable cv_;
+  DisplayClock clock_state_;
+  uint64_t epoch_ = 0;
   std::map<ShotKey, Flight> flights_in_;
   std::vector<Hit> hits_in_;
-  std::optional<Eigen::Vector3d> eye_;
+  std::shared_ptr<CameraEye> camera_ = std::make_shared<CameraEye>();
   bool stop_ = false;
   std::map<ShotKey, Ball> balls_;
+  std::vector<uint64_t> expired_;
   std::map<std::string, Armor> armors_;
-  std::vector<Hit> pending_hits_;
   uint64_t next_id_ = 1;
-  WallClock::time_point next_visual_config_{};
+  WallClock::time_point next_scene_query_{};
   gz::transport::Node gz_;
-  std::thread thread_;
+  std::thread ball_thread_, armor_thread_;
 };
 
 Display::Display(bool balls, bool blinks, std::function<double()> clock)
@@ -362,10 +523,10 @@ void Display::flight(const std::string & shooter, const Flight & flight)
   worker_->flight(shooter, flight);
 }
 
-void Display::hit(const std::string & robot, int panel, double impact, bool defeated)
+void Display::hit(const std::string & robot, int panel, bool defeated)
 {
   if (worker_->blinks && panel >= 0 && panel < kPanelCount) {
-    worker_->hit({robot, panel, impact, defeated});
+    worker_->hit(robot, panel, defeated);
   }
 }
 

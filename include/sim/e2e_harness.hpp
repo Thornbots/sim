@@ -133,6 +133,13 @@ private:
   Vec muzzle_velocity(const std::string &name, double t);
   // map_frame adds the AMCL/navigation errors, which are not run-to-run deterministic.
   Json pose_errors(double t, bool map_frame = false);
+  struct DiagnosticShot {
+    double off, miss, incidence, range, flight;
+    int panel;
+    std::optional<Eigen::Vector2d> face;
+  };
+  std::optional<DiagnosticShot> judge_panels(
+      double t, const Vec &origin, const Vec &barrel, const Vec &inherited) const;
   std::optional<Json> judge(double t);
   std::optional<Json> judge_match(const std::string &kind, double t);
   void judge_state(const dji_serial_bridge::msg::TargetState &m);
@@ -140,14 +147,15 @@ private:
   void fire_tick();
   void visualize_scene();
   std::pair<double, combat::Histories> shot_histories() const;
-  void draw_display_only_flights();
+  void update_display_flights();
   struct DisplayShot {
     std::string shooter;
     double launch;
     int next_step = 0;
-    bool launched = false;
   };
-  std::vector<DisplayShot> display_only_flights_;
+  std::vector<DisplayShot> display_flights_;
+  combat_visuals::DisplayClock flight_clock_;
+  rclcpp::TimerBase::SharedPtr flight_timer_;
   std::unique_ptr<combat_visuals::Display> combat_display_;
   rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr visual_pub_, scene_pub_;
   std::vector<geometry_msgs::msg::Point> visual_route_;

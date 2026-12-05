@@ -29,18 +29,18 @@ namespace sim::combat_visuals
 {
 
 inline constexpr double kBlinkSeconds = 0.15;
-inline constexpr double kDisplayDelaySeconds = 0.15;
 
 struct Flight
 {
   combat::Trajectory trajectory;
   double launch;
   double end;
+  double checked_through;
 
   std::optional<Eigen::Vector3d> position(double time) const
   {
-    if (time < launch || time >= end) {return std::nullopt;}
-    return trajectory.position(time - launch);
+    if (time < launch || time >= end || checked_through < launch) {return std::nullopt;}
+    return trajectory.position(std::min(time, checked_through) - launch);
   }
 };
 
@@ -55,10 +55,18 @@ struct PanelLight
     off_until = std::max(off_until, impact + kBlinkSeconds);
   }
 
+  void cancel() {*this = {};}
+
   bool dark(double time, bool defeated) const
   {
     return defeated || (time >= off_from && time < off_until);
   }
+};
+
+struct DisplayClock
+{
+  bool update(double time);
+  std::optional<double> previous;
 };
 
 gz::msgs::Marker ball_marker(
@@ -72,7 +80,7 @@ public:
 
   bool balls() const;
   void flight(const std::string & shooter, const Flight & flight);
-  void hit(const std::string & robot, int panel, double impact, bool defeated);
+  void hit(const std::string & robot, int panel, bool defeated);
 
 private:
   class Worker;
