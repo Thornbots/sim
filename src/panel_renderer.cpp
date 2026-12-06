@@ -67,21 +67,23 @@ Eigen::Vector2d project(const PanelCamera & camera, const Eigen::Vector3d & p)
 PanelImage render_panels(const PanelCamera & camera, const std::vector<RenderPanel> & panels,
   std::uint32_t seed)
 {
-  if (!(camera.fx > 0 && camera.fy > 0) || !std::isfinite(camera.fx) ||
+  if (camera.width <= 0 || camera.height <= 0 || !(camera.fx > 0 && camera.fy > 0) || !std::isfinite(camera.fx) ||
     !std::isfinite(camera.fy) || !std::isfinite(camera.cx) || !std::isfinite(camera.cy))
   {
     throw std::invalid_argument("invalid camera intrinsics");
   }
-  constexpr int width = PanelImage::width;
-  constexpr int height = PanelImage::height;
-  PanelImage image;
+  const int width = camera.width;
+  const int height = camera.height;
+  PanelImage image{width, height, {}, {}, {}};
   image.rgb8.resize(width * height * 3);
   image.depth_mm.assign(width * height, 0);
   image.panels.resize(panels.size());
   std::vector<double> zbuffer(width * height, std::numeric_limits<double>::infinity());
   std::vector<std::size_t> owner(width * height, panels.size());
   std::mt19937 rng(seed);
-  std::array<int, 17 * 13> noise{};
+  const int noise_width = (width - 1) / 40 + 2;
+  const int noise_height = (height - 1) / 40 + 2;
+  std::vector<int> noise(noise_width * noise_height);
   for (auto & n : noise) {n = static_cast<int>(rng() % 21) - 10;}
   for (int v = 0; v < height; ++v) {
     for (int u = 0; u < width; ++u) {
@@ -89,9 +91,9 @@ PanelImage render_panels(const PanelCamera & camera, const std::vector<RenderPan
       const int y = v / 40;
       const double tx = (u % 40) / 40.0;
       const double ty = (v % 40) / 40.0;
-      const double n = (1 - ty) * ((1 - tx) * noise[y * 17 + x] +
-        tx * noise[y * 17 + x + 1]) + ty * ((1 - tx) * noise[(y + 1) * 17 + x] +
-        tx * noise[(y + 1) * 17 + x + 1]);
+      const double n = (1 - ty) * ((1 - tx) * noise[y * noise_width + x] +
+        tx * noise[y * noise_width + x + 1]) + ty * ((1 - tx) * noise[(y + 1) * noise_width + x] +
+        tx * noise[(y + 1) * noise_width + x + 1]);
       const double base = 30.0 + 18.0 * v / height + n;
       const auto i = static_cast<std::size_t>((v * width + u) * 3);
       image.rgb8[i] = channel(base * 0.9);

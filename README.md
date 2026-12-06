@@ -219,13 +219,13 @@ GTest summary as well as the measured hit rates: diagnostic-tier completion
 is not an accuracy guarantee. `tools/check_bench_log.cpp` also rejects failed
 GTest summaries and clock or lockstep stalls.
 
-The images estimation test reports accuracy metrics without applying emulator limits; it
+The images estimation test applies the same accuracy limits as the emulator; it
 requires at least 50% of frames to contain detections and compares two loaded runs.
-Its arrival age uses the later of the input-frame and state stamps as the
-lockstep arrival time, including the age of a held state.
+Both modes take a state's arrival age from the later of its input-frame and
+state stamps (the lockstep arrival time), including the age of a held state.
 
 `bench_world` also has an experimental `cv_source:=images` mode. It renders
-640×480 RGB and aligned millimetre depth from panel truth and publishes camera
+960×540 RGB and aligned millimetre depth from panel truth and publishes camera
 info and identity depth-to-colour extrinsics. `face_variant:=sticker` (default)
 or `dotmatrix` chooses the face; `class_id` selects both glyph and colour.
 Configure the rectifier with `color_ns:=/color`, `depth_ns:=/depth`,
@@ -257,7 +257,17 @@ timer starts at 0 and each case starts on a 0.1 s boundary (`case_align_s`).
 A step's detections go out only once the tracker's `/cv/tracker/clock_ack`
 shows it reads the last `/clock`, since it stamps `TargetState` with `now()`;
 `/clock` then waits for the tracker to echo each one on
-`/cv/tracker/measurement`, and for the stand-in's aim on each aim tick. The scorer
+`/cv/tracker/measurement`. Each step then goes first to the stand-in on its own
+remapped clock, `/bench/standin_clock`, and the loop waits for its tick (it ticks
+every sim ms). Only then does `/clock` move, and the loop waits for
+`target_manager`'s `/target_manager/tick_ack`, sent once the stand-in has consumed
+whatever that 5 ms decision tick sent. So a timer refresh or clear reaches the
+stand-in at the same sim ms on every run. After each pose the loop also waits for
+`/tf` to show it on `tf_ack_frames` (`root`, `head_pitch`): under load
+`robot_state_publisher` otherwise queues and drops joint states, and the tracker
+interpolates its camera pose across the gap. With emulator detections the tracker
+runs with `tf_lookahead_s:=0.001`, as in E2E; images mode holds the world at the
+frame, so the newest sample is the frame's own. The scorer
 only paces, up to `pace_slack_s` behind. The loop also waits for
 the manager's input acknowledgment, which waits for the stand-in's consumption
 acknowledgments on `/cv/target/managed_ack`, and for a publish tick's indicated
@@ -267,12 +277,14 @@ prove that the next consumer has processed its input. A loaded host only slows
 these waits ([why](#lockstep-waits-and-load)); a topic whose publisher is gone stops
 gating, and one that stays silent past `max_wait_s` (60 s wall, a deadlock guard)
 is logged as a lockstep timeout, and that run may not repeat.
-The estimation scorer uses `/bench/pacing` (`std_srvs/SetBool`) to hand off
-its progress gate between cells. It waits for the inactive acknowledgement
-while still servicing truth, then writes results without holding the clock.
-Before resetting the next cell it clears its old `/bench/case` acknowledgement,
-enables pacing, and sends the parameter request; that request can itself
-dispatch the new case callback. Active samples keep their carried truth stamp
+The estimation scorer uses `/bench/pacing` (`std_srvs/SetBool`) to hold the
+world between cells. The suite launches `bench_world` with `start_paused:=true`,
+so `/clock` holds at 0 until the first cell. Each cell's progress stops at the
+last truth before its end, and pacing off holds the world at the last step that
+progress allows; latched `/bench/paused` carries that progress, so the scorer
+knows the hold has taken it. The hold, and so the next case's start, is a
+function of sim stamps alone, not of when the request arrived. With the world
+held, the scorer sends the next cell's parameters, then enables pacing. Active samples keep their carried truth stamp
 on `/bench/progress`. The handoff does not disable tracker/aim gates or change
 the scored watchdog. Missing or rejected handoffs fail the run.
 See the [harness investigation](docs/de-harness-2026-11-02.md) for validation status.
@@ -473,9 +485,13 @@ above, then supply an accessible YOLO26 ONNX model with input `images`
 `[1,3,640,640]` and output `output0` `[1,300,18]`:
 
 ```bash
-ros2 launch sim estimation.launch.py cv_source:=images model_onnx:=/path/to/model.onnx
+ros2 launch sim estimation.launch.py cv_source:=images
 ```
 
+Images mode defaults to `isaac_ros_assets/models/yolo26/yolo26s_26_midseason_v4.onnx`
+under the workspace root; `model_onnx:=/path/to/model.onnx` overrides it.
+It renders 960×540 by default; `image_width` and `image_height` change the frame size.
+The model must have a fixed square input and `[1,300,18]` output.
 `face_variant:=dotmatrix` selects the alternate rendered face. Images mode uses
 lockstep (`real_time_factor:=0`) and the bench AM02 light-bar geometry. The
 images camera defaults to a 69° horizontal field of view; override it with

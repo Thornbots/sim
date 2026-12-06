@@ -20,6 +20,7 @@
 #include <dji_serial_bridge/msg/target_state.hpp>
 #include <gtest/gtest.h>
 #include <future>
+#include <limits>
 #include <nav_msgs/msg/odometry.hpp>
 #include <std_msgs/msg/header.hpp>
 #include <std_srvs/srv/set_bool.hpp>
@@ -30,13 +31,15 @@ public:
   std::deque<cb::Truth> truth;
   std::vector<cb::Json> records;
   std::vector<std::pair<double, dji_serial_bridge::msg::TargetState>> pending;
-  Eigen::Vector2d viewer = Eigen::Vector2d::Zero();
+  std::deque<std::pair<double, Eigen::Vector2d>> viewer;  // (stamp, odom xy)
   double stagger = 0;
   std::optional<std::pair<int64_t, double>> current_case;
   EstimationSampler() : SimTimeNode("estimation_sampler") {
-    progress_ = create_publisher<std_msgs::msg::Header>("/bench/progress", 10);
+    progress_ = create_publisher<std_msgs::msg::Header>("/bench/progress",
+                                                        rclcpp::QoS(100).reliable());
     paused_sub_ = create_subscription<std_msgs::msg::Header>(
-        "/bench/paused", 10, [this](const std_msgs::msg::Header &) { paused_ = true; });
+        "/bench/paused", rclcpp::QoS(1).reliable().transient_local(),
+        [this](const std_msgs::msg::Header &m) { paused_at_ = stamp_s(m.stamp); });
     truth_sub_ = create_subscription<nav_msgs::msg::Odometry>(
         "/target/ground_truth_odom", 50,
         [this](const nav_msgs::msg::Odometry &m) {
@@ -57,7 +60,10 @@ public:
           while (!truth.empty() && t - truth.front().t > 2)
             truth.pop_front();
           resolve(t);
-          if (pacing_) {
+          // No progress from pace_limit on, so the world's hold after a pause
+          // depends only on truth stamps.
+          if (pacing_ && t < pace_limit) {
+            last_progress_ = std::max(last_progress_, t);
             std_msgs::msg::Header h;
             h.stamp = m.header.stamp;
             progress_->publish(h);
@@ -66,14 +72,15 @@ public:
     state_sub_ = create_subscription<dji_serial_bridge::msg::TargetState>(
         "/cv/tracker/target_state", 50,
         [this](const dji_serial_bridge::msg::TargetState &m) {
-          // Images finish in the input frame step; held states retain their older stamp.
-          pending.emplace_back(cb::options.images
-                                   ? std::max(stamp_s(m.input_stamp), stamp_s(m.header.stamp))
-                                   : now_s(), m);
+          // The lockstep input tick determines arrival; callback scheduling does not.
+          pending.emplace_back(std::max(stamp_s(m.input_stamp), stamp_s(m.header.stamp)), m);
         });
     root_sub_ = create_subscription<nav_msgs::msg::Odometry>(
         "/sim/raw_odom", 10, [this](const nav_msgs::msg::Odometry &m) {
-          viewer = {m.pose.pose.position.x, m.pose.pose.position.y};
+          viewer.emplace_back(stamp_s(m.header.stamp),
+                              Eigen::Vector2d(m.pose.pose.position.x, m.pose.pose.position.y));
+          while (viewer.size() > 1 && viewer.back().first - viewer.front().first > 2)
+            viewer.pop_front();
         });
     case_sub_ = create_subscription<std_msgs::msg::Header>(
         "/bench/case", rclcpp::QoS(1).reliable().transient_local(),
@@ -81,24 +88,38 @@ public:
           current_case = {{std::stoll(m.frame_id), stamp_s(m.stamp)}};
         });
   }
-  void start_case(double s) {
-    pacing_ = true;
+  // The world is held (start_paused, or the last pause_progress), so the case
+  // parameters land at a fixed sim time; pacing then releases it.
+  void start_case(double s, const std::vector<rclcpp::Parameter> &params) {
     stagger = s;
     truth.clear();
     pending.clear();
     records.clear();
     current_case.reset();
+    set_params("bench_world", params);
+    pace_limit = std::numeric_limits<double>::infinity();
+    pacing_ = true;
     set_pacing(true);
   }
   void pause_progress() {
     if (!pacing_) return;
-    paused_ = false;
-    const bool has_pause = count_publishers("/bench/paused") > 0;
+    pace_limit = -std::numeric_limits<double>::infinity();
     set_pacing(false);
-    if (has_pause && !wait_until([&] { return paused_; }, 60, "image pipeline drain"))
-      throw std::runtime_error("image pipeline failed to drain");
+    // The world holds once it has taken our last progress.
+    if (!wait_until([&] { return paused_at_ && *paused_at_ >= last_progress_ - 1e-9; }, 60,
+                    "bench_world hold"))
+      throw std::runtime_error("bench_world failed to hold");
     pacing_ = false;
   }
+  // The viewer at t: the newest odom sample at or before it.
+  Eigen::Vector2d viewer_at(double t) const {
+    Eigen::Vector2d out = viewer.empty() ? Eigen::Vector2d::Zero() : viewer.front().second;
+    for (const auto &[stamp, xy] : viewer)
+      if (stamp <= t + 1e-9) out = xy;
+    return out;
+  }
+  bool paused() const { return paused_at_.has_value(); }
+  double pace_limit = std::numeric_limits<double>::infinity();
   void resolve(double newest) {
     std::vector<std::pair<double, dji_serial_bridge::msg::TargetState>> keep;
     for (const auto &item : pending) {
@@ -112,7 +133,7 @@ public:
         continue;
       auto record =
           cb::state_errors(m, cb::interpolate(truth, t), stagger,
-                           {cb::kPanelRadiusX, cb::kPanelRadiusY}, viewer);
+                           {cb::kPanelRadiusX, cb::kPanelRadiusY}, viewer_at(t));
       record.update({{"t", cb::rounded(t, 4)},
                      {"valid", m.valid},
                      {"age_on_arrival_s", cb::rounded(item.first - t, 4)},
@@ -156,7 +177,9 @@ private:
     if (!future.get()->success)
       throw std::runtime_error("stack NOT ready: /bench/pacing rejected handoff");
   }
-  bool pacing_ = false, paused_ = false;
+  bool pacing_ = false;
+  std::optional<double> paused_at_;
+  double last_progress_ = 0;
   rclcpp::Publisher<std_msgs::msg::Header>::SharedPtr progress_;
   rclcpp::Subscription<std_msgs::msg::Header>::SharedPtr case_sub_, paused_sub_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr truth_sub_,
@@ -189,7 +212,7 @@ public:
         launch = std::make_unique<sim::LaunchTree>(
             std::vector<std::string>{
                 "ros2", "launch", "sim", "estimation.launch.py",
-                "run_tests:=false",
+                "run_tests:=false", "start_paused:=true",
                 "real_time_factor:=" + cb::options.rtf,
                 "headless:=" +
                     std::string(cb::options.headless ? "true" : "false")},
@@ -200,8 +223,8 @@ public:
         nodes.push_back("rviz2");
       }
       sampler = std::make_shared<EstimationSampler>();
-      sampler->wait_until([&]() { return !sampler->truth.empty(); }, 120,
-                          "/target/ground_truth_odom publishing");
+      sampler->wait_until([&]() { return !sampler->truth.empty() || sampler->paused(); },
+                          120, "/target/ground_truth_odom or /bench/paused");
       sampler->wait_until([&]() { return sampler->nodes_up(nodes); }, 60,
                           "stack nodes up");
       sampler->check_nodes(nodes);
@@ -261,8 +284,7 @@ TEST_P(EstimationSuite, Estimation) {
     params.push_back(rclcpp::Parameter("blackout_s", .3));
   {
     timing::Phase phase("reset");
-    s->start_case(c.stagger);
-    s->set_params("bench_world", params);
+    s->start_case(c.stagger, params);
   }
   timing::set_sim_clock([s]() { return s->now_s(); });
   // The clock holds the sampler node. Every exit from this body (a failed ASSERT after
@@ -285,6 +307,7 @@ TEST_P(EstimationSuite, Estimation) {
     ASSERT_TRUE(s->spin_until_truth(start + 3));
   }
   double end = start + 3 + duration;
+  s->pace_limit = end + .2;
   {
     timing::Phase phase("scored");
     ASSERT_TRUE(s->spin_until_truth(end + .2));
@@ -294,7 +317,8 @@ TEST_P(EstimationSuite, Estimation) {
   timing::set_sim_clock({});
   std::vector<cb::Json> records;
   for (const auto &r : s->records)
-    if (r["t"].get<double>() >= start && r["t"].get<double>() <= end) {
+    if (std::llround(r["t"].get<double>() * 10000) >= std::llround(start * 10000) &&
+        std::llround(r["t"].get<double>() * 10000) <= std::llround(end * 10000)) {
       records.push_back(r);
       auto out = r;
       out["cell"] = c.name;
@@ -319,10 +343,6 @@ TEST_P(EstimationSuite, Estimation) {
                 << summary[k]["p95"].get<double>() << '\n';
   ASSERT_GT(summary["states"].get<int>(), 0)
       << "no TargetState scored in " << c.name;
-  if (cb::options.images) {
-    std::cout << c.name << ": image accuracy metrics are report-only\n";
-    return;
-  }
   EXPECT_GE(summary["valid_fraction"].get<double>(), .5);
   auto limits = cb::LIMITS.find(c.name);
   if (limits == cb::LIMITS.end()) {

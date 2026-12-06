@@ -53,10 +53,10 @@ void chunk(std::vector<std::uint8_t> & png, const char * type,
 void write_png(const std::string & path, const sim::PanelImage & image)
 {
   std::vector<std::uint8_t> raw;
-  for (int y = 0; y < sim::PanelImage::height; ++y) {
+  for (int y = 0; y < image.height; ++y) {
     raw.push_back(0);
-    auto begin = image.rgb8.begin() + y * sim::PanelImage::width * 3;
-    raw.insert(raw.end(), begin, begin + sim::PanelImage::width * 3);
+    auto begin = image.rgb8.begin() + y * image.width * 3;
+    raw.insert(raw.end(), begin, begin + image.width * 3);
   }
   uLongf size = compressBound(raw.size());
   std::vector<std::uint8_t> compressed(size);
@@ -64,8 +64,8 @@ void write_png(const std::string & path, const sim::PanelImage & image)
   compressed.resize(size);
   std::vector<std::uint8_t> png{137, 80, 78, 71, 13, 10, 26, 10};
   std::vector<std::uint8_t> header;
-  append32(header, sim::PanelImage::width);
-  append32(header, sim::PanelImage::height);
+  append32(header, image.width);
+  append32(header, image.height);
   header.insert(header.end(), {8, 2, 0, 0, 0});
   chunk(png, "IHDR", header);
   chunk(png, "IDAT", compressed);
@@ -93,17 +93,32 @@ TEST(PanelRenderer, ProjectionColourAndDepth)
     const Eigen::Vector3d bar = p.T_cam_panel * Eigen::Vector3d(0.0629, 0, 0.008);
     const int u = static_cast<int>(camera.fx * bar.x() / bar.z() + camera.cx);
     const int v = static_cast<int>(camera.fy * bar.y() / bar.z() + camera.cy);
-    const auto pixel = (v * sim::PanelImage::width + u) * 3;
+    const auto pixel = (v * image.width + u) * 3;
     const int dominant = id == 0 ? 2 : 0;
     EXPECT_GT(image.rgb8[pixel + dominant], 200);
     EXPECT_GT(image.rgb8[pixel + dominant], image.rgb8[pixel + (dominant == 0 ? 2 : 0)]);
-    const int x = 320, y = 240;
+    const int x = static_cast<int>(camera.cx), y = static_cast<int>(camera.cy);
     const Eigen::Vector3d ray((x + 0.5 - camera.cx) / camera.fx,
       (y + 0.5 - camera.cy) / camera.fy, 1);
     const auto normal = p.T_cam_panel.linear().col(2).eval();
     const double depth = (normal.dot(p.T_cam_panel.translation()) + 0.002) / normal.dot(ray);
-    EXPECT_NEAR(image.depth_mm[y * sim::PanelImage::width + x], depth * 1000, 1.0);
+    EXPECT_NEAR(image.depth_mm[y * image.width + x], depth * 1000, 1.0);
   }
+}
+
+TEST(PanelRenderer, RuntimeDimensions)
+{
+  sim::PanelCamera camera;
+  camera.width = 713;
+  camera.height = 397;
+  camera.cx = camera.width / 2.0;
+  camera.cy = camera.height / 2.0;
+  const auto image = sim::render_panels(camera, {panel(0, 1.0)}, 7);
+  EXPECT_EQ(image.width, camera.width);
+  EXPECT_EQ(image.height, camera.height);
+  EXPECT_EQ(image.rgb8.size(), static_cast<std::size_t>(camera.width * camera.height * 3));
+  EXPECT_EQ(image.depth_mm.size(), static_cast<std::size_t>(camera.width * camera.height));
+  EXPECT_TRUE(image.panels[0].visible);
 }
 
 TEST(PanelRenderer, SeedAndExamples)

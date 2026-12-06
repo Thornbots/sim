@@ -23,10 +23,12 @@
 namespace sim {
 
 struct PanelCamera {
-  double fx = 600.0;
-  double fy = 600.0;
-  double cx = 320.0;
-  double cy = 240.0;
+  int width = 960;
+  int height = 540;
+  double fx = 698.404471;
+  double fy = 698.404471;
+  double cx = 480.0;
+  double cy = 270.0;
 };
 
 enum class PanelFace { Sticker, DotMatrix };
@@ -43,8 +45,8 @@ struct PanelProjection {
 };
 
 struct PanelImage {
-  static constexpr int width = 640;
-  static constexpr int height = 480;
+  int width;
+  int height;
   std::vector<std::uint8_t> rgb8;
   std::vector<std::uint16_t> depth_mm;
   std::vector<PanelProjection> panels;

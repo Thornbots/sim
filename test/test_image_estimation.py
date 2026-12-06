@@ -24,24 +24,44 @@ import pytest
 
 def test_image_estimation(tmp_path):
     """Each rendered frame has a result and the scored run repeats under load."""
-    model = os.environ.get('IMAGE_BENCH_MODEL', '')
+    model = os.environ.get(
+        'IMAGE_BENCH_MODEL', '/workspaces/isaac_ros-dev/isaac_ros_assets/models/yolo26/'
+        'yolo26s_26_midseason_v4.onnx')
     if not model or not Path(model).is_file():
         pytest.skip('set IMAGE_BENCH_MODEL to an existing ONNX model')
     import rclpy
     from dji_serial_bridge.msg import ArmorKeypointsArray, PanelDetectionArray
     from sensor_msgs.msg import Image
+    from std_msgs.msg import Header
 
     rclpy.init()
     node = rclpy.create_node('image_estimation_observer')
-    frames, results, depths, keypoints = [], [], [], []
+    frames, results, depths, keypoints, dimensions = [], [], [], [], []
+    ack = node.create_publisher(Header, '/bench/image_observed', 10)
+    frame_stamps, result_stamps, acknowledged = set(), set(), set()
 
     def stamp(msg):
         return (msg.header.stamp.sec, msg.header.stamp.nanosec)
 
-    node.create_subscription(Image, '/color/image_raw',
-                             lambda msg: frames.append(stamp(msg)), 1000)
-    node.create_subscription(PanelDetectionArray, '/cv/panel_detections',
-                             lambda msg: results.append((stamp(msg), bool(msg.detections))), 1000)
+    def acknowledge(msg):
+        key = stamp(msg)
+        if key in frame_stamps and key in result_stamps and key not in acknowledged:
+            ack.publish(msg.header)
+            acknowledged.add(key)
+
+    def observe_frame(msg):
+        frames.append(stamp(msg))
+        frame_stamps.add(stamp(msg))
+        dimensions.append((msg.width, msg.height))
+        acknowledge(msg)
+
+    def observe_result(msg):
+        results.append((stamp(msg), bool(msg.detections)))
+        result_stamps.add(stamp(msg))
+        acknowledge(msg)
+
+    node.create_subscription(Image, '/color/image_raw', observe_frame, 1000)
+    node.create_subscription(PanelDetectionArray, '/cv/panel_detections', observe_result, 1000)
     node.create_subscription(Image, '/depth/image_rect_raw',
                              lambda msg: depths.append(stamp(msg)), 1000)
     node.create_subscription(ArmorKeypointsArray, '/cv/armor_keypoints',
@@ -52,6 +72,10 @@ def test_image_estimation(tmp_path):
         failures = []
         for run in range(2):
             frames.clear()
+            frame_stamps.clear()
+            result_stamps.clear()
+            acknowledged.clear()
+            dimensions.clear()
             results.clear()
             depths.clear()
             keypoints.clear()
@@ -61,6 +85,7 @@ def test_image_estimation(tmp_path):
             command = ['ros2', 'launch', 'sim', 'estimation.launch.py', 'cv_source:=images',
                        'model_onnx:=' + model, 'headless:=true', 'panel_layout:=flat',
                        'only_stationary:=true', 'duration:=2', 'seed:=17',
+                       'image_observer_ack_topic:=/bench/image_observed',
                        'pytest_args:=--gtest_filter=*flat_stationary_lateral*',
                        'log_dir:=' + str(directory)]
             with (directory / 'launch.log').open('w') as log:
@@ -94,6 +119,8 @@ def test_image_estimation(tmp_path):
                                       str(directory / 'launch.log')], check=False)
             if checked.returncode:
                 failures.append(f'run {run}: log checker failed')
+            if any(size != (960, 540) for size in dimensions):
+                failures.append(f'run {run}: unexpected image dimensions')
             if not frames or len(frames) != len(set(frames)):
                 failures.append(f'run {run}: missing or duplicate image stamps')
             if (len(results) != len(frames) or len({s for s, _ in results}) != len(results)

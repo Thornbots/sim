@@ -21,18 +21,29 @@ import cv2
 import numpy as np
 
 
-def letterbox(image):
-    """Match the centred, zero-padded RGB 640-square encoder input."""
+def letterbox(image, size):
+    """Match the centred, zero-padded RGB square encoder input."""
     height, width = image.shape[:2]
-    scale = min(640 / width, 640 / height)
+    scale = min(size / width, size / height)
     # ROI depth documents encoder truncation and centred padding:
     # Realsense_ROI_Depth_Rectifier/src/roi_depth_node.cpp, constructor.
     w, h = int(width * scale), int(height * scale)
     resized = cv2.resize(image, (w, h), interpolation=cv2.INTER_LINEAR)
-    padded = np.zeros((640, 640, 3), dtype=np.uint8)
-    x, y = (640 - w) // 2, (640 - h) // 2
+    padded = np.zeros((size, size, 3), dtype=np.uint8)
+    x, y = (size - w) // 2, (size - h) // 2
     padded[y:y + h, x:x + w] = resized
     return np.ascontiguousarray(padded.transpose(2, 0, 1)[None], dtype=np.float32) / 255.0
+
+
+def input_size(inputs):
+    """Validate the fixed square input and return its side length."""
+    if len(inputs) != 1 or inputs[0].name != 'images':
+        raise ValueError('model must have one input named images')
+    shape = inputs[0].shape
+    if (len(shape) != 4 or shape[:2] != [1, 3] or
+            not isinstance(shape[2], int) or shape[2] <= 0 or shape[2] != shape[3]):
+        raise ValueError('model input images must have fixed shape [1,3,N,N]')
+    return shape[2]
 
 
 def decode_output(library, tensor, threshold):
@@ -75,9 +86,7 @@ def make_node(ort):
             self.session = ort.InferenceSession(
                 model, sess_options=options, providers=['CPUExecutionProvider'])
             inputs, outputs = self.session.get_inputs(), self.session.get_outputs()
-            if (len(inputs) != 1 or inputs[0].name != 'images' or
-                    inputs[0].shape != [1, 3, 640, 640]):
-                raise ValueError('model must have input images [1,3,640,640]')
+            self.input_size = input_size(inputs)
             if (len(outputs) != 1 or outputs[0].name != 'output0' or
                     outputs[0].shape != [1, 300, 18]):
                 raise ValueError('model must have output0 [1,300,18]')
@@ -96,7 +105,7 @@ def make_node(ort):
         def image(self, msg):
             """Decode using the shared robot decoder and preserve capture time."""
             image = self.bridge.imgmsg_to_cv2(msg, desired_encoding='rgb8')
-            tensor = self.session.run(['output0'], {'images': letterbox(image)})[0]
+            tensor = self.session.run(['output0'], {'images': letterbox(image, self.input_size)})[0]
             rows = decode_output(self.library, tensor, self.threshold)
             result = ArmorKeypointsArray()
             result.header = msg.header
