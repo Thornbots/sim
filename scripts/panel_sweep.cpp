@@ -9,7 +9,7 @@ int main(int argc, char ** argv)
 {
   const double hfov = argc > 1 ? std::stod(argv[1]) : 1.204277;
   sim::PanelCamera camera;
-  camera.fx = camera.fy = 320.0 / std::tan(hfov / 2.0);
+  camera.fx = camera.fy = camera.width / (2.0 * std::tan(hfov / 2.0));
   for (int face = 0; face < 2; ++face) {
     for (int distance = 1; distance <= 6; ++distance) {
       for (int yaw = -60; yaw <= 60; yaw += 20) {

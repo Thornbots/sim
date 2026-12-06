@@ -473,9 +473,13 @@ above, then supply an accessible YOLO26 ONNX model with input `images`
 `[1,3,640,640]` and output `output0` `[1,300,18]`:
 
 ```bash
-ros2 launch sim estimation.launch.py cv_source:=images model_onnx:=/path/to/model.onnx
+ros2 launch sim estimation.launch.py cv_source:=images
 ```
 
+Images mode defaults to `isaac_ros_assets/models/yolo26/yolo26s_26_midseason_v4.onnx`
+under the workspace root; `model_onnx:=/path/to/model.onnx` overrides it.
+It renders 960×540 by default; `image_width` and `image_height` change the frame size.
+The model must have a fixed square input and `[1,300,18]` output.
 `face_variant:=dotmatrix` selects the alternate rendered face. Images mode uses
 lockstep (`real_time_factor:=0`) and the bench AM02 light-bar geometry. The
 images camera defaults to a 69° horizontal field of view; override it with

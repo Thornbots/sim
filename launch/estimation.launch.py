@@ -66,8 +66,18 @@ def _require_aim_standin():
 def _stack(context):
     _require_aim_standin()
     cfg = context.launch_configurations
-    if cfg['cv_source'] == 'images' and not os.path.isfile(cfg['model_onnx']):
-        raise RuntimeError('cv_source:=images requires model_onnx to name an existing ONNX file')
+    if cfg['cv_source'] == 'images':
+        if not os.path.isfile(cfg['model_onnx']):
+            raise RuntimeError(f"images mode ONNX model not found: {cfg['model_onnx']}")
+        import onnxruntime as ort
+        inputs = ort.InferenceSession(
+            cfg['model_onnx'], providers=['CPUExecutionProvider']).get_inputs()
+        if (len(inputs) != 1 or inputs[0].name != 'images' or
+                len(inputs[0].shape) != 4 or inputs[0].shape[:2] != [1, 3] or
+                not isinstance(inputs[0].shape[2], int) or inputs[0].shape[2] <= 0 or
+                inputs[0].shape[2] != inputs[0].shape[3]):
+            raise RuntimeError('model input images must have fixed shape [1,3,N,N]')
+        network_size = inputs[0].shape[2]
     headless = _is_true(context, 'headless') or display_error() is not None
     camera_latency = float(cfg['camera_latency_s'])
     # rate 0: as fast as the nodes under test keep up (bench_world's gates).
@@ -80,6 +90,9 @@ def _stack(context):
              'cv_source': cfg['cv_source'],
              'horizontal_fov': (float(cfg['image_horizontal_fov'])
                                 if cfg['cv_source'] == 'images' else 1.5184),
+             **({'image_width': int(cfg['image_width']),
+                 'image_height': int(cfg['image_height'])}
+                if cfg['cv_source'] == 'images' else {}),
              'face_variant': cfg['face_variant'],
              'emit_normal': _is_true(context, 'emit_normal'),
              'normal_keypoint_px_std': float(cfg['normal_keypoint_px_std']),
@@ -132,6 +145,8 @@ def _stack(context):
             cv_node('roi_depth_node_exe', package='roi_depth_query',
                     input_mode='armor_keypoints', exact_stamp_sync=True,
                     depth_ns='/depth', color_ns='/color',
+                    network_width=network_size, network_height=network_size,
+                    color_width=int(cfg['image_width']), color_height=int(cfg['image_height']),
                     **{'plate.light_bar_spacing_m': 0.1258,
                        'plate.light_bar_length_m': 0.060,
                        'extrinsics.rotation': [1.0, 0.0, 0.0, 0.0, 1.0, 0.0,
@@ -190,9 +205,13 @@ def generate_launch_description():
                               choices=['emulator', 'images']),
         DeclareLaunchArgument('image_horizontal_fov', default_value='1.204277',
                               description='images camera horizontal field of view (radians)'),
+        DeclareLaunchArgument('image_width', default_value='960'),
+        DeclareLaunchArgument('image_height', default_value='540'),
         DeclareLaunchArgument('image_confidence_threshold', default_value='0.1',
                               description='image-bench detection confidence threshold'),
-        DeclareLaunchArgument('model_onnx', default_value='',
+        DeclareLaunchArgument('model_onnx', default_value=os.path.join(
+            os.environ.get('ISAAC_ROS_WS', '/workspaces/isaac_ros-dev'),
+            'isaac_ros_assets/models/yolo26/yolo26s_26_midseason_v4.onnx'),
                               description='ONNX model for images mode'),
         DeclareLaunchArgument('face_variant', default_value='sticker',
                               choices=['sticker', 'dotmatrix']),

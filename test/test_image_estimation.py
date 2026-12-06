@@ -24,7 +24,9 @@ import pytest
 
 def test_image_estimation(tmp_path):
     """Each rendered frame has a result and the scored run repeats under load."""
-    model = os.environ.get('IMAGE_BENCH_MODEL', '')
+    model = os.environ.get(
+        'IMAGE_BENCH_MODEL', '/workspaces/isaac_ros-dev/isaac_ros_assets/models/yolo26/'
+        'yolo26s_26_midseason_v4.onnx')
     if not model or not Path(model).is_file():
         pytest.skip('set IMAGE_BENCH_MODEL to an existing ONNX model')
     import rclpy
@@ -33,13 +35,16 @@ def test_image_estimation(tmp_path):
 
     rclpy.init()
     node = rclpy.create_node('image_estimation_observer')
-    frames, results, depths, keypoints = [], [], [], []
+    frames, results, depths, keypoints, dimensions = [], [], [], [], []
 
     def stamp(msg):
         return (msg.header.stamp.sec, msg.header.stamp.nanosec)
 
-    node.create_subscription(Image, '/color/image_raw',
-                             lambda msg: frames.append(stamp(msg)), 1000)
+    def observe_frame(msg):
+        frames.append(stamp(msg))
+        dimensions.append((msg.width, msg.height))
+
+    node.create_subscription(Image, '/color/image_raw', observe_frame, 1000)
     node.create_subscription(PanelDetectionArray, '/cv/panel_detections',
                              lambda msg: results.append((stamp(msg), bool(msg.detections))), 1000)
     node.create_subscription(Image, '/depth/image_rect_raw',
@@ -52,6 +57,7 @@ def test_image_estimation(tmp_path):
         failures = []
         for run in range(2):
             frames.clear()
+            dimensions.clear()
             results.clear()
             depths.clear()
             keypoints.clear()
@@ -94,6 +100,8 @@ def test_image_estimation(tmp_path):
                                       str(directory / 'launch.log')], check=False)
             if checked.returncode:
                 failures.append(f'run {run}: log checker failed')
+            if any(size != (960, 540) for size in dimensions):
+                failures.append(f'run {run}: unexpected image dimensions')
             if not frames or len(frames) != len(set(frames)):
                 failures.append(f'run {run}: missing or duplicate image stamps')
             if (len(results) != len(frames) or len({s for s, _ in results}) != len(results)

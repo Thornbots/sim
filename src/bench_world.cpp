@@ -215,23 +215,22 @@ public:
     declare_parameter("target_yaw", 0.0);
     frame_rate_hz_ = declare_parameter("frame_rate_hz", 60.0);
     hfov_ = declare_parameter("horizontal_fov", 1.5184);
-    image_height_ = declare_parameter("image_height", 480);
-    image_width_ = declare_parameter("image_width", 640);
+    cv_source_ = declare_parameter("cv_source", std::string("emulator"));
+    image_height_ = declare_parameter("image_height", cv_source_ == "images" ? 540 : 480);
+    image_width_ = declare_parameter("image_width", cv_source_ == "images" ? 960 : 640);
     if (!(hfov_ > 0.0 && hfov_ < M_PI) || image_width_ <= 0 || image_height_ <= 0) {
       throw std::invalid_argument("invalid camera dimensions or horizontal_fov");
     }
     const double aspect = image_height_ / static_cast<double>(image_width_);
-    cv_source_ = declare_parameter("cv_source", std::string("emulator"));
     const auto face = declare_parameter("face_variant", std::string("sticker"));
     if ((cv_source_ != "emulator" && cv_source_ != "images") ||
       (face != "sticker" && face != "dotmatrix")) {
       throw std::invalid_argument("invalid cv_source or face_variant");
     }
     face_ = face == "sticker" ? sim::PanelFace::Sticker : sim::PanelFace::DotMatrix;
-    if (cv_source_ == "images" && (image_width_ != sim::PanelImage::width ||
-      image_height_ != sim::PanelImage::height || rate_ > 0.0 ||
+    if (cv_source_ == "images" && (rate_ > 0.0 ||
       frame_rate_hz_ * substeps_ * physics_step_s_ >= 1.0)) {
-      throw std::invalid_argument("images mode requires 640x480, lockstep and at most one frame per clock step");
+      throw std::invalid_argument("images mode requires lockstep and at most one frame per clock step");
     }
     vfov_ = 2.0 * std::atan(std::tan(hfov_ / 2.0) * aspect);
     range_near_ = declare_parameter("range_near", 0.1);
@@ -891,6 +890,8 @@ private:
       }
     }
     sim::PanelCamera camera;
+    camera.width = image_width_;
+    camera.height = image_height_;
     camera.fx = camera.fy = image_width_ / (2.0 * std::tan(hfov_ / 2.0));
     camera.cx = image_width_ / 2.0;
     camera.cy = image_height_ / 2.0;
