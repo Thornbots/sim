@@ -2284,6 +2284,19 @@ with gz gimbal inertia and no CV/localization stack:
 ros2 run sim mcb_physics_suite
 ```
 
+#### Chicken mode check
+
+`mcb_chicken_suite` (a `colcon test` gtest that skips without the hosted
+firmware) uses that world with the fixed base replaced by a `tilt` joint. It
+pitches the chassis ±4° for 0.4 s at a time, about a `mcb_match` braking
+pitch, while the firmware aims through the CV_TARGET look path and the
+TARGET_STATE planner. It asserts that the barrel's world pitch moves less than
+1°, `desired_head_pitch` less than 0.1°, and that the settled POSE
+`head_pitch` (what the camera TF uses) matches the barrel within 0.5° (p95).
+Without compensation the barrel moves with the chassis.
+[MCBV3 base tilt](../firmware/MCBV3/README.md#base-tilt) owns the firmware
+design.
+
 #### Hosted fixture limits
 
 The hosted fixture still replaces boot calibration and hardware polling; ADC returns
