@@ -571,6 +571,13 @@ if(BUILD_TESTING)
   ament_add_gtest(test_mcb_firmware test/cpp/test_mcb_firmware.cpp)
   target_include_directories(test_mcb_firmware PRIVATE include)
   target_link_libraries(test_mcb_firmware mcb_protocol util)
+  # Chicken mode: hosted firmware in gz holds world pitch on a pitching chassis.
+  ament_add_gtest(mcb_chicken_suite test/mcb/mcb_chicken_suite.cpp TIMEOUT 180)
+  target_link_libraries(mcb_chicken_suite suite_support mcb_protocol util
+    gz-transport::core gz-msgs::core gz-sim::core)
+  target_compile_definitions(mcb_chicken_suite PRIVATE
+    SIM_MCB_SYSTEM="$<TARGET_FILE:mcb_firmware_system>" SIM_GZ_SERVER="$<TARGET_FILE:gz_server>")
+  ament_target_dependencies(mcb_chicken_suite rclcpp sensor_msgs)
   ament_add_gtest(test_suite_timing test/cpp/test_suite_timing.cpp)
   target_link_libraries(test_suite_timing suite_support)
   ament_add_gtest(test_suite_node test/cpp/test_suite_node.cpp)
