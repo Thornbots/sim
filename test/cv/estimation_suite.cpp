@@ -343,10 +343,6 @@ TEST_P(EstimationSuite, Estimation) {
                 << summary[k]["p95"].get<double>() << '\n';
   ASSERT_GT(summary["states"].get<int>(), 0)
       << "no TargetState scored in " << c.name;
-  if (cb::options.images) {
-    std::cout << c.name << ": image accuracy metrics are report-only\n";
-    return;
-  }
   EXPECT_GE(summary["valid_fraction"].get<double>(), .5);
   auto limits = cb::LIMITS.find(c.name);
   if (limits == cb::LIMITS.end()) {

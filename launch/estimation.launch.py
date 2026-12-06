@@ -99,7 +99,8 @@ def _stack(context):
              'horizontal_fov': (float(cfg['image_horizontal_fov'])
                                 if cfg['cv_source'] == 'images' else 1.5184),
              **({'image_width': int(cfg['image_width']),
-                 'image_height': int(cfg['image_height'])}
+                 'image_height': int(cfg['image_height']),
+                 'image_observer_ack_topic': cfg['image_observer_ack_topic']}
                 if cfg['cv_source'] == 'images' else {}),
              'face_variant': cfg['face_variant'],
              'emit_normal': _is_true(context, 'emit_normal'),
@@ -222,6 +223,8 @@ def generate_launch_description():
                               choices=['emulator', 'images']),
         DeclareLaunchArgument('image_horizontal_fov', default_value='1.204277',
                               description='images camera horizontal field of view (radians)'),
+        DeclareLaunchArgument('image_observer_ack_topic', default_value='',
+                              description='optional frame observer acknowledgement topic'),
         DeclareLaunchArgument('image_width', default_value='960'),
         DeclareLaunchArgument('image_height', default_value='540'),
         DeclareLaunchArgument('image_confidence_threshold', default_value='0.1',

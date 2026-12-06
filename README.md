@@ -219,13 +219,13 @@ GTest summary as well as the measured hit rates: diagnostic-tier completion
 is not an accuracy guarantee. `tools/check_bench_log.cpp` also rejects failed
 GTest summaries and clock or lockstep stalls.
 
-The images estimation test reports accuracy metrics without applying emulator limits; it
+The images estimation test applies the same accuracy limits as the emulator; it
 requires at least 50% of frames to contain detections and compares two loaded runs.
 Both modes take a state's arrival age from the later of its input-frame and
 state stamps (the lockstep arrival time), including the age of a held state.
 
 `bench_world` also has an experimental `cv_source:=images` mode. It renders
-640×480 RGB and aligned millimetre depth from panel truth and publishes camera
+960×540 RGB and aligned millimetre depth from panel truth and publishes camera
 info and identity depth-to-colour extrinsics. `face_variant:=sticker` (default)
 or `dotmatrix` chooses the face; `class_id` selects both glyph and colour.
 Configure the rectifier with `color_ns:=/color`, `depth_ns:=/depth`,

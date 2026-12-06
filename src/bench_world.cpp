@@ -293,6 +293,18 @@ public:
     if (cv_source_ == "emulator") {
       det_pub_ = create_publisher<PanelDetectionArray>("cv/panel_detections", 10);
     } else {
+      const auto observer_topic = declare_parameter("image_observer_ack_topic", std::string(""));
+      image_observer_required_ = !observer_topic.empty();
+      if (image_observer_required_) {
+        subs_.push_back(create_subscription<std_msgs::msg::Header>(
+          observer_topic, 10, [this](std_msgs::msg::Header::ConstSharedPtr m) {
+            std::lock_guard<std::mutex> lock(gate_mutex_);
+            if (rclcpp::Time(m->stamp).nanoseconds() == image_frame_ns_) {
+              image_observer_received_ = true;
+              gate_cv_.notify_all();
+            }
+          }));
+      }
       const auto sensor_qos = rclcpp::QoS(10).reliable();
       color_pub_ = create_publisher<sensor_msgs::msg::Image>("/color/image_raw", sensor_qos);
       depth_pub_ = create_publisher<sensor_msgs::msg::Image>("/depth/image_rect_raw", sensor_qos);
@@ -620,7 +632,8 @@ private:
           const auto deadline = std::chrono::steady_clock::now() +
             std::chrono::duration<double>(max_wait_s_);
           while (!stop_ && (!image_result_received_ || !image_selection_received_ ||
-            (image_result_nonempty_ && last_echo_ns_ < image_frame_ns_))) {
+            (image_result_nonempty_ && last_echo_ns_ < image_frame_ns_) ||
+            (image_observer_required_ && !image_observer_received_))) {
             if (gate_cv_.wait_until(lock, deadline) == std::cv_status::timeout) {
               RCLCPP_ERROR(get_logger(), "lockstep: image frame timed out; stopping");
               stop_ = true;
@@ -992,6 +1005,7 @@ private:
       std::lock_guard<std::mutex> lock(gate_mutex_);
       image_frame_ns_ = rclcpp::Time(info.header.stamp).nanoseconds();
       image_result_received_ = image_selection_received_ = image_result_nonempty_ = false;
+      image_observer_received_ = false;
     }
     color_info_pub_->publish(info);
     depth_info_pub_->publish(info);
@@ -1250,6 +1264,7 @@ private:
   std::map<std::string, int64_t> tf_seen_ns_;  // tf_ack_frames: newest stamp on /tf
   bool image_result_received_ = false, image_selection_received_ = false;
   bool image_result_nonempty_ = false, image_due_ = false;
+  bool image_observer_required_ = false, image_observer_received_ = false;
   std::optional<double> progress_;
   bool progress_enabled_ = true;
   rclcpp::Service<std_srvs::srv::SetBool>::SharedPtr pacing_service_;

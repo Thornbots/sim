@@ -32,21 +32,36 @@ def test_image_estimation(tmp_path):
     import rclpy
     from dji_serial_bridge.msg import ArmorKeypointsArray, PanelDetectionArray
     from sensor_msgs.msg import Image
+    from std_msgs.msg import Header
 
     rclpy.init()
     node = rclpy.create_node('image_estimation_observer')
     frames, results, depths, keypoints, dimensions = [], [], [], [], []
+    ack = node.create_publisher(Header, '/bench/image_observed', 10)
+    frame_stamps, result_stamps, acknowledged = set(), set(), set()
 
     def stamp(msg):
         return (msg.header.stamp.sec, msg.header.stamp.nanosec)
 
+    def acknowledge(msg):
+        key = stamp(msg)
+        if key in frame_stamps and key in result_stamps and key not in acknowledged:
+            ack.publish(msg.header)
+            acknowledged.add(key)
+
     def observe_frame(msg):
         frames.append(stamp(msg))
+        frame_stamps.add(stamp(msg))
         dimensions.append((msg.width, msg.height))
+        acknowledge(msg)
+
+    def observe_result(msg):
+        results.append((stamp(msg), bool(msg.detections)))
+        result_stamps.add(stamp(msg))
+        acknowledge(msg)
 
     node.create_subscription(Image, '/color/image_raw', observe_frame, 1000)
-    node.create_subscription(PanelDetectionArray, '/cv/panel_detections',
-                             lambda msg: results.append((stamp(msg), bool(msg.detections))), 1000)
+    node.create_subscription(PanelDetectionArray, '/cv/panel_detections', observe_result, 1000)
     node.create_subscription(Image, '/depth/image_rect_raw',
                              lambda msg: depths.append(stamp(msg)), 1000)
     node.create_subscription(ArmorKeypointsArray, '/cv/armor_keypoints',
@@ -57,6 +72,9 @@ def test_image_estimation(tmp_path):
         failures = []
         for run in range(2):
             frames.clear()
+            frame_stamps.clear()
+            result_stamps.clear()
+            acknowledged.clear()
             dimensions.clear()
             results.clear()
             depths.clear()
@@ -67,6 +85,7 @@ def test_image_estimation(tmp_path):
             command = ['ros2', 'launch', 'sim', 'estimation.launch.py', 'cv_source:=images',
                        'model_onnx:=' + model, 'headless:=true', 'panel_layout:=flat',
                        'only_stationary:=true', 'duration:=2', 'seed:=17',
+                       'image_observer_ack_topic:=/bench/image_observed',
                        'pytest_args:=--gtest_filter=*flat_stationary_lateral*',
                        'log_dir:=' + str(directory)]
             with (directory / 'launch.log').open('w') as log:
