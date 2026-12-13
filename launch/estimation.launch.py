@@ -235,7 +235,7 @@ def generate_launch_description():
                               description='ONNX model for images mode'),
         DeclareLaunchArgument('face_variant', default_value='sticker',
                               choices=['sticker', 'dotmatrix']),
-        DeclareLaunchArgument('confidence_decay_tau_s', default_value='0.30'),
+        DeclareLaunchArgument('confidence_decay_tau_s', default_value='0.60'),
         DeclareLaunchArgument('run_tests', default_value='true',
                               description='false: bring up the stack only'),
         DeclareLaunchArgument('headless', default_value='false',
