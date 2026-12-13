@@ -2306,10 +2306,11 @@ ros2 run sim mcb_physics_suite
 firmware) uses that world with the fixed base replaced by a `tilt` joint. It
 pitches the chassis ±4° for 0.4 s at a time, about a `mcb_match` braking
 pitch, while the firmware aims through the CV_TARGET look path and the
-TARGET_STATE planner. It asserts that the barrel's world pitch moves less than
-1°, `desired_head_pitch` less than 0.1°, and that the settled POSE
-`head_pitch` (what the camera TF uses) matches the barrel within 0.5° (p95).
-Without compensation the barrel moves with the chassis.
+TARGET_STATE planner. Sentry chicken mode is off until it is stable on the
+robot ([MCBV3 #162](https://github.com/Thornbots/MCBV3/issues/162)), so it
+asserts that the barrel follows the chassis (peak world pitch 3–4.5°),
+`desired_head_pitch` moves less than 0.1°, and the settled POSE `head_pitch`
+(what the camera TF uses) matches the barrel within 1° (p95).
 [MCBV3 base tilt](../firmware/MCBV3/README.md#base-tilt) owns the firmware
 design.
 
