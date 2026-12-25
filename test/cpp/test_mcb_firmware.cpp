@@ -44,6 +44,41 @@ TEST(RefereeLauncher, ReportsRealSentryLimitsAndHeatOnTheRefereeWire) {
   EXPECT_EQ(power->payload[10] | power->payload[11] << 8, 237);
 }
 
+struct FakeParameter {
+  std::string name;
+  int64_t value;
+  const std::string &get_name() const { return name; }
+  int64_t as_int() const { return value; }
+  bool as_bool() const { return value != 0; }
+};
+
+// The plugin's parameter callback accepts exactly what the frames can carry.
+TEST(RefereeParameters, AcceptedValuesEncodeAndOthersAreRefused) {
+  for (const std::string name : {"game_type", "game_stage", "stage_time_remaining", "robot_id",
+                                 "current_hp", "max_hp", "hurt_armor_id"}) {
+    SCOPED_TRACE(name);
+    const auto max = hw::referee_max(name);
+    ASSERT_TRUE(max);
+    for (const int64_t value : {int64_t{0}, *max}) {
+      const FakeParameter parameter{name, value};
+      EXPECT_EQ(hw::referee_error(parameter), "");
+      hw::Referee ref;
+      ref.apply(parameter);
+      EXPECT_NO_THROW(hw::referee_frames(ref));
+    }
+    for (const int64_t value : {int64_t{-1}, *max + 1}) {
+      EXPECT_NE(hw::referee_error(FakeParameter{name, value}).find(name), std::string::npos);
+    }
+  }
+  EXPECT_EQ(hw::referee_error(FakeParameter{"auto_fire", 1}), "");
+}
+
+TEST(RefereeParameters, AnOversizedGameTypeCannotChangeTheStage) {
+  hw::Referee ref;
+  ref.game_type = 20;
+  EXPECT_THROW(hw::referee_frames(ref), std::out_of_range);
+}
+
 TEST(RefereeLauncher, TemporaryLockStartsAbove260AndClearsOnlyAtZero) {
   sim::RefereeLauncher launcher;
   for (int i = 0; i < 26; ++i) {ASSERT_TRUE(launcher.record_exit());}

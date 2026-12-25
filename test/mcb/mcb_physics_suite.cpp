@@ -216,6 +216,20 @@ TEST_F(McbPhysics, NativeCanControllerMovesInBothDirectionsAndStopsCleanly) {
   ASSERT_TRUE(reported_hit(start, pose_start, 360, -pi / 2));
   start = ref_samples_.size();
   ASSERT_TRUE(reported_clear(start, 360));
+
+  // A value the wire cannot carry is refused, and later referee frames keep the old one.
+  const auto refused = referee->set_parameters({
+    rclcpp::Parameter("current_hp", int64_t{-1}), rclcpp::Parameter("game_type", int64_t{20})});
+  ASSERT_EQ(refused.size(), 2u);
+  for (const auto &result : refused) {
+    EXPECT_FALSE(result.successful);
+    EXPECT_FALSE(result.reason.empty());
+  }
+  start = ref_samples_.size();
+  ASSERT_TRUE(wait([&] { read_wire(); return ref_samples_.size() >= start + 3; }));
+  for (size_t i = start; i < ref_samples_.size(); ++i) {
+    EXPECT_EQ(ref_samples_[i].robot_hp, 360);
+  }
 }
 int main(int argc, char **argv) {
   testing::InitGoogleTest(&argc, argv);

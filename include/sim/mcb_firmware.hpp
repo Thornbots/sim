@@ -163,6 +163,24 @@ struct Referee {
   }
 };
 
+// The largest value referee_frames can encode for an integer referee parameter;
+// nullopt for any other name.
+inline std::optional<int64_t> referee_max(const std::string &name) {
+  if (name == "game_type" || name == "game_stage") return 15;
+  if (name == "hurt_armor_id") return 3;
+  if (name == "robot_id") return 255;
+  if (name == "stage_time_remaining" || name == "current_hp" || name == "max_hp") return 65535;
+  return std::nullopt;
+}
+
+// Why a referee parameter cannot go on the wire; empty if it can.
+template <typename Parameter> std::string referee_error(const Parameter &p) {
+  const auto max = referee_max(p.get_name());
+  if (!max || (p.as_int() >= 0 && p.as_int() <= *max)) return "";
+  return p.get_name() + " must be 0.." + std::to_string(*max) + ", not " +
+         std::to_string(p.as_int());
+}
+
 inline std::vector<uint8_t> referee_frames(const Referee &ref) {
   std::vector<uint8_t> result;
   const auto frame = [&result](uint16_t kind,
@@ -170,7 +188,10 @@ inline std::vector<uint8_t> referee_frames(const Referee &ref) {
     const auto packet = mcb_protocol::encode_frame(kind, payload);
     result.insert(result.end(), packet.begin(), packet.end());
   };
-  std::vector<uint8_t> game{referee_u8(ref.game_type | (ref.game_stage << 4))};
+  if (ref.game_type < 0 || ref.game_type > 15 || ref.game_stage < 0 || ref.game_stage > 15) {
+    throw std::out_of_range("referee game type or stage outside 4 bits");
+  }
+  std::vector<uint8_t> game{static_cast<uint8_t>(ref.game_type | ref.game_stage << 4)};
   append_u16(game, referee_u16(ref.stage_time_remaining));
   game.insert(game.end(), 8, 0);
   frame(0x0001, game);
