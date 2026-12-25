@@ -14,7 +14,12 @@
 
 #include <gtest/gtest.h>
 
+#include <fstream>
+#include <iterator>
 #include <limits>
+#include <map>
+#include <regex>
+#include <string>
 
 #include "sim/combat.hpp"
 #include "sim/mcb_aim.hpp"
@@ -30,7 +35,62 @@ aim::TargetInput target() {
 }
 using sim::mcb_aim::Pose;
 using sim::mcb_aim::Standin;
+std::string firmware_source(const std::string & name) {
+  std::ifstream in(std::string(SIM_FIRMWARE_JETSON_DIR) + "/" + name);
+  EXPECT_TRUE(in) << name;
+  return {std::istreambuf_iterator<char>(in), {}};
+}
+// Shots in 5 s at a parked target whose reported centre alternates by `step` every 50 ms.
+int shots_with_alternating_centre(float step) {
+  Standin s;
+  int shots = 0;
+  for (uint32_t ms = 0; ms < 5000; ++ms) {
+    if (ms % 50 == 0) {
+      auto in = target();
+      in.center.y = ms % 100 == 0 ? 0 : step;
+      s.on_state(ms, in);
+    }
+    shots += s.tick(ms, Pose{}).fire.has_value();
+  }
+  return shots;
+}
 }  // namespace
+// makeTuning() is private to a command that needs the board's drivers, so read its source: a
+// field it starts to set, or a value it changes, must be copied into sentry_tuning().
+TEST(McbAim, TuningIsTheSentryFirmwares) {
+  const auto source = firmware_source("AutoAimAndFireCommand.cpp");
+  const auto begin = source.find("AutoAimAndFireCommand::makeTuning(");
+  ASSERT_NE(begin, std::string::npos);
+  const auto body = source.substr(begin, source.find("\n}", begin) - begin);
+  std::map<std::string, std::string> assigned;
+  const std::regex assignment(R"(\bt\.(\w+)\s*=\s*([^;]+);)");
+  for (std::sregex_iterator i(body.begin(), body.end(), assignment), end; i != end; ++i) {
+    assigned[(*i)[1]] = (*i)[2];
+  }
+  const std::map<std::string, std::string> known{
+    {"firmware_latency_s", "FIRING_LATENCY_TIME * 0.001f"}, {"v_muzzle_mps", "muzzleMps"},
+    {"ballistics", "Projections::ballisticModel(muzzleMps)"},
+    {"jump_hold_m", "AIM_JUMP_HOLD_M"}, {"jump_hold_s", "AIM_JUMP_HOLD_S"}};
+  EXPECT_EQ(assigned, known) << "makeTuning() changed: update sim::mcb_aim::sentry_tuning()";
+  const auto header = firmware_source("AutoAimAndFireCommand.hpp");
+  // The first definition of each is the SENTRY branch's.
+  const auto constant = [&](const std::string & name) {
+      std::smatch match;
+      EXPECT_TRUE(std::regex_search(
+          header, match, std::regex("\\b" + name + R"(\s*=\s*([0-9.]+)f?\s*;)"))) << name;
+      return match.empty() ? -1.0f : std::stof(match[1]);
+    };
+  const auto tuning = Standin{}.config().tuning;
+  EXPECT_FLOAT_EQ(tuning.jump_hold_m, constant("AIM_JUMP_HOLD_M"));
+  EXPECT_FLOAT_EQ(tuning.jump_hold_s, constant("AIM_JUMP_HOLD_S"));
+  EXPECT_FLOAT_EQ(tuning.firmware_latency_s, constant("FIRING_LATENCY_TIME") * 0.001f);
+}
+TEST(McbAim, AJumpingModelHoldsFireAsTheSentryDoes) {
+  const int steady = shots_with_alternating_centre(0);
+  EXPECT_GT(steady, 30);
+  EXPECT_EQ(shots_with_alternating_centre(.005f), steady);
+  EXPECT_LE(shots_with_alternating_centre(.015f), 1);
+}
 TEST(McbAim, SentryTuningAndContinuousFiveMsPlans) {
   EXPECT_DOUBLE_EQ(aim::AimTuning{}.v_muzzle_mps, sim::combat::kMuzzleSpeed);
   EXPECT_FLOAT_EQ(aim::AimTuning{}.firmware_latency_s, .020f);
