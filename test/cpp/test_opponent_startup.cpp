@@ -260,7 +260,7 @@ TEST_F(OpponentStartupTest, LateSubscriberReceivesLatchedReady)
   ASSERT_TRUE(wait_until([this] {return driver_log().find("ready at epoch zero") !=
     std::string::npos;}, 120s)) << driver_log();
   // A subscriber created after the publish must still receive the latched ready.
-  std::this_thread::sleep_for(3s);
+  std::this_thread::sleep_for(500ms);
   ready_sub_ = make_ready_sub();
   EXPECT_TRUE(wait_until([this] {return ready_count_ >= 1;}, 30s));
   EXPECT_EQ(ready_frame_, kModel);
