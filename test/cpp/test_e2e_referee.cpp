@@ -107,6 +107,34 @@ protected:
   void tick() { scorer_->sync_referee(); }
   int timeouts() { return scorer_->referee_timeouts_; }
   size_t prune() { return scorer_->referee_client_->prune_pending_requests(); }
+  void launch(double t) {
+    scorer_->physical_shot_times.push_back(t);
+    scorer_->pending_.push_back({"mcb", t});
+  }
+  void score_at(double now) {
+    scorer_->unacked_ns_ = static_cast<int64_t>(now * 1e9);
+    scorer_->fire_tick();
+  }
+  size_t unscored() { return scorer_->pending_.size(); }
+  // Model, root and head at identity orientation, sampled over [from, to].
+  void truth(const std::string &name, double x, double from, double to) {
+    for (int i = 0; from + .01 * i <= to; ++i) {
+      const double t = from + .01 * i;
+      gz::msgs::Pose_V msg;
+      for (const auto *part : {"", "::root", "::head_pitch"}) {
+        auto *pose = msg.add_pose();
+        pose->set_name(name + part);
+        pose->mutable_orientation()->set_w(1);
+        if (!*part) {
+          pose->mutable_position()->set_x(x);
+          pose->mutable_header()->mutable_stamp()->set_sec(static_cast<int>(t));
+          pose->mutable_header()->mutable_stamp()->set_nsec(
+              static_cast<int>((t - static_cast<int>(t)) * 1e9));
+        }
+      }
+      scorer_->histories.at(name)->add(name, msg);
+    }
+  }
   std::mutex mutex_;
   std::deque<Reply> script_;
   rclcpp::Node::SharedPtr server_;
@@ -116,6 +144,27 @@ protected:
   std::shared_ptr<Scorer> scorer_;
   std::vector<Request> requests_;
 };
+
+TEST_F(ScorerRefereeTest, LauncherExitWaitsForLateTruthAndIsNeverDropped) {
+  launch(10.);
+  score_at(10.6);  // no truth yet
+  EXPECT_EQ(unscored(), 1U);
+  EXPECT_TRUE(scorer_->shots.at("mcb").empty());
+
+  truth("sentry", 0., 9.9, 10.7);
+  score_at(10.7);  // sentry truth only: still unjudgeable
+  EXPECT_EQ(unscored(), 1U);
+
+  truth("opponent_0", 3., 9.9, 10.7);
+  score_at(10.8);
+  EXPECT_EQ(unscored(), 0U);
+  EXPECT_EQ(scorer_->shots.at("mcb").size(), scorer_->physical_shot_times.size());
+
+  launch(20.);  // truth never arrives: the drive's count check must see the gap
+  score_at(25.);
+  EXPECT_EQ(unscored(), 1U);
+  EXPECT_LT(scorer_->shots.at("mcb").size(), scorer_->physical_shot_times.size());
+}
 
 TEST_F(ScorerRefereeTest, LostReplyRetriesCurrentState) {
   script({Reply::kLose, Reply::kAccept});

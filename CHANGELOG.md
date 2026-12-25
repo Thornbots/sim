@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Stop `mcb_drive` dropping launcher exits it cannot score yet. The scorer
+  retries them, and the run fails if the drive's scored shots do not equal its
+  launcher exits. The drive drain is now 1 s, as for parked cells.
+
 - Give all four `mcb_match` robots the sentry model, matte team colours,
   armor light strips and role stickers, and a rear chassis Light Indicator.
   Gazebo shows a role badge and live referee HP above each robot
