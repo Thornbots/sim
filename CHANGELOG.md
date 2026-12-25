@@ -31,6 +31,9 @@
   and robot clock readers become transient-local. A dropped scan or missed
   clock sample had held `mcb_match` forever under load.
 - `pose_consumed` names the input or TF that still holds a POSE after 5 s.
+- Let `OpponentMover`'s path callback outlive it. gz-transport can still be
+  running a callback when its node is destroyed, so a path arriving as Gazebo
+  stopped used freed samples and could crash the server.
 - Hold AMCL to lockstep in every producer-chain E2E stage. AMCL answers every
   scan, `map_pose_publisher` uses an answer only 50 ms after its scan and waits
   for it, and AMCL starts from the spawn prior at 5 s with `amcl_seed`. AMCL's
