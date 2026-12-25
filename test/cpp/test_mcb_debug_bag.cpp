@@ -82,7 +82,7 @@ TEST(McbDebugBag, FirmwareBytesSurviveBridgeAndMcap)
     "--max-cache-size", "0", "-o", (directory / "bag").string(), "--topics",
     "/dji_serial_bridge/debug", "/dji_serial_bridge/pose", "/dji_serial_bridge/ref_sys"}, (directory / "recorder.log").string());
   sim::mcb_firmware::Referee referee;
-  // Allow DDS discovery, then measure six seconds at the firmware's own clock.
+  // Poll for DDS discovery, then measure six seconds at the firmware's own clock.
   const auto advance = [&](int steps) {
       for (int i = 0; i < steps; ++i) {
         const auto next = std::chrono::steady_clock::now() + std::chrono::milliseconds(5);
@@ -91,10 +91,9 @@ TEST(McbDebugBag, FirmwareBytesSurviveBridgeAndMcap)
         std::this_thread::sleep_until(next);
       }
     };
-  advance(600);
-  for (int attempt = 0; attempt < 20 && recorder.read_log().find(
+  for (int attempt = 0; attempt < 130 && recorder.read_log().find(
       "All requested topics are subscribed") == std::string::npos; ++attempt) {
-    advance(100);
+    advance(20);
   }
   ASSERT_NE(recorder.read_log().find("All requested topics are subscribed"), std::string::npos)
     << recorder.read_log();

@@ -144,6 +144,17 @@ TEST(LaunchTreeSignals, GroupModeReachesEveryMemberWithoutForwarding) {
   EXPECT_TRUE(tree.clean());
   std::filesystem::remove(log);
 }
+// An env prefix must not hide `ros2 run` from the group-signal rule: its wrapper
+// ignores a lone SIGINT, so stop() would sit out its timeout and SIGKILL.
+TEST(LaunchTreeSignals, Ros2RunBehindEnvStopsCleanly) {
+  const auto log = std::filesystem::temp_directory_path() / "sim_stop_env_ros2_run.log";
+  sim::LaunchTree tree("env_ros2_run", {"env", "SIM_STOP_TEST=1", "ros2", "run", "sim",
+      "guarded_exec", "bash", "-c", "echo ready; exec sleep 60"}, log.string());
+  ASSERT_TRUE(wait_ready(tree)) << tree.read_log();
+  tree.stop(5.0);
+  EXPECT_TRUE(tree.clean());
+  std::filesystem::remove(log);
+}
 // Renode: third-party SIGINT stays blocked, the owner stops it with SIGTERM.
 TEST(LaunchTreeSignals, EmulatorOptionsBlockSigintAndStopOnSigterm) {
   const auto log = std::filesystem::temp_directory_path() / "sim_stop_emulator.log";

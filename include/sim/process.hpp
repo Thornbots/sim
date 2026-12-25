@@ -24,7 +24,8 @@ namespace sim {
 // ros2 launch leader forwards it once to its children (a group-wide signal
 // reaches every node twice and kills them with exit -2). A leader that does
 // not forward (Renode, `ros2 run`) is signalled as a group: pass
-// LaunchOptions::signal_group, which `ros2 run` commands get automatically.
+// LaunchOptions::signal_group, which `ros2 run` commands get automatically,
+// with or without an `env NAME=value...` prefix.
 // Members that outlive the leader are a defect: stop() SIGKILLs them, says so
 // and leaves clean() false.
 struct LaunchOptions {
