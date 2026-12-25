@@ -41,6 +41,7 @@
 #include "gz/msgs/double.pb.h"
 #include "gz/msgs/pose.pb.h"
 #include "gz/msgs/pose_v.pb.h"
+#include "gz/msgs/time.pb.h"
 #include "gz/transport/Node.hh"
 #include "nav_msgs/msg/odometry.hpp"
 #include "rcl_interfaces/msg/set_parameters_result.hpp"
@@ -269,6 +270,8 @@ public:
       if (!get_parameter("use_sim_time").as_bool()) {
         throw std::invalid_argument("deterministic_epoch_zero requires use_sim_time");
       }
+      // The coordinator's deadlock guard: only a dead peer is this late.
+      max_wait_ = std::chrono::duration<double>(declare_parameter("max_wait_s", 60.0));
       ready_pub_ = create_publisher<std_msgs::msg::Header>(
           "~/ready", rclcpp::QoS(1).reliable().transient_local());
       // While the clock stands still, send the latest paths again: a sample the gz side
@@ -419,7 +422,7 @@ private:
   }
 
   void drain_ticks() {
-    while (!pending_.empty()) {
+    while (!pending_.empty() && !inputs_failed_) {
       Snapshot snapshot;
       if (!snapshot_for(pending_.front(), snapshot)) {
         const auto wall = std::chrono::steady_clock::now();
@@ -427,11 +430,20 @@ private:
           waiting_ = true;
           wait_since_ = wall;
         }
-        if (wall - wait_since_ < std::chrono::seconds(5)) {
+        if (wall - wait_since_ < max_wait_) {
           return;
         }
-        RCLCPP_ERROR(get_logger(), "match environment: inputs for tick %.3f s never arrived",
-                     pending_.front().seconds());
+        // A partly filled snapshot would change the match, so fail it instead: the strict
+        // coordinator counts a timeout sent here and ends the session.
+        inputs_failed_ = true;
+        RCLCPP_ERROR(get_logger(), "lockstep timeout: match environment got no gz truth or "
+                     "sentry odometry for tick %.3f s after %.1f s wall",
+                     pending_.front().seconds(), max_wait_.count());
+        gz::msgs::Time timeout;
+        timeout.set_sec(pending_.front().nanoseconds() / 1000000000);
+        timeout.set_nsec(pending_.front().nanoseconds() % 1000000000);
+        timeout_pub_.Publish(timeout);
+        return;
       }
       waiting_ = false;
       run(pending_.front(), &snapshot);
@@ -504,6 +516,7 @@ private:
           false, true, [clock = get_clock()] { return clock->now().seconds(); });
     }
     gz_ = std::make_unique<gz::transport::Node>();
+    timeout_pub_ = gz_->Advertise<gz::msgs::Time>("/sim/lockstep/timeout");
     armor_offsets_ = armor_offsets();
     for (const auto &name : path_names_) {
       head_commands_[name] = {
@@ -689,7 +702,8 @@ private:
   std::deque<OdomSample> odom_hist_;
   std::map<std::string, std::deque<Truth>> truth_hist_;
   std::deque<rclcpp::Time> pending_;
-  bool waiting_ = false;
+  bool waiting_ = false, inputs_failed_ = false;
+  std::chrono::duration<double> max_wait_{60.0};
   std::chrono::steady_clock::time_point wait_since_;
   std::map<std::string, std::array<double, 2>> head_targets_;
   int64_t last_wall_clock_ns_ = -1;
@@ -710,6 +724,7 @@ private:
   rclcpp::Publisher<std_msgs::msg::Header>::SharedPtr ready_pub_;
   rclcpp::Subscription<rosgraph_msgs::msg::Clock>::SharedPtr clock_sub_;
   std::unique_ptr<gz::transport::Node> gz_;
+  gz::transport::Node::Publisher timeout_pub_;
   std::vector<Matrix4> armor_offsets_;
   std::map<std::string, std::array<gz::transport::Node::Publisher, 2>>
       head_commands_;

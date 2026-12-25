@@ -40,6 +40,10 @@
   compute time, wall-timed `/initialpose` retries and time-seeded draws had
   chosen RELOCALIZE, and with it the `mcb_match` route and drive-phase hit rate,
   by host CPU.
+- Fail a lockstep run when `OpponentMover`'s path sample or `match_environment`'s
+  Gazebo truth or odometry never arrives. After 5 s of wall time they had
+  continued on older or partial data with no timeout reported. They now wait for
+  the coordinator's 60 s guard and then stop the session.
 - Record the Gazebo pane with a follow camera: the `FollowCamera` gz GUI plugin
   frames our robot and the nearest opponent at native resolution, smoothed in
   sim time, so MCB and localization videos need no digital zoom.

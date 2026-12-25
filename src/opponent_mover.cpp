@@ -17,14 +17,17 @@
 // bridged from ROS) and sets the model's world pose to it carried forward
 // at its velocity and yaw rate to the step's sim time, at height <z>.
 // Past <stale_s> without a sample the model holds still. Teleporting from
-// With <path_hz> it waits (up to 5 s wall) for the path sample of the latest tick before this step, so
-// which sample carries it forward never depends on message timing.
+// With <path_hz> (lockstep) it waits for the path sample of the latest tick before this step, so
+// which sample carries it forward never depends on message timing. No sample within <max_wait_s>
+// wall is a lockstep timeout: logged, sent on <timeout_topic>, and the server stops.
 // Python moved it in 4-36 cm jumps; VelocityControl moved only the first
 // robot spawned (2026-09-29). see README.md for design rationale
 
 #include <gz/msgs/odometry.pb.h>
+#include <gz/msgs/time.pb.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
@@ -37,8 +40,11 @@
 #include <optional>
 #include <string>
 
+#include <gz/common/Console.hh>
 #include <gz/math/Pose3.hh>
 #include <gz/plugin/Register.hh>
+#include <gz/sim/EventManager.hh>
+#include <gz/sim/Events.hh>
 #include <gz/sim/Model.hh>
 #include <gz/sim/components/JointPositionReset.hh>
 #include <gz/sim/components/JointVelocityReset.hh>
@@ -57,14 +63,24 @@ class OpponentMover
 public:
   void Configure(
     const gz::sim::Entity & entity, const std::shared_ptr<const sdf::Element> & sdf,
-    gz::sim::EntityComponentManager & ecm, gz::sim::EventManager &) override
+    gz::sim::EntityComponentManager & ecm, gz::sim::EventManager & events) override
   {
+    events_ = &events;
+    // A stop request must end the wait below, which holds the simulation thread.
+    stop_conn_ = events.Connect<gz::sim::events::Stop>([stopping = stopping_] {*stopping = true;});
     model_ = gz::sim::Model(entity);
     const std::string topic = sdf->Get<std::string>(
       "topic", "/model/" + model_.Name(ecm) + "/path").first;
     z_ = sdf->Get<double>("z", 0.0).first;
     stale_s_ = sdf->Get<double>("stale_s", 0.1).first;
     path_hz_ = sdf->Get<double>("path_hz", 0.0).first;
+    // The coordinator's deadlock guard: a loaded host may be slow, only a dead peer is this late.
+    max_wait_ = std::chrono::duration<double>(sdf->Get<double>("max_wait_s", 60.0).first);
+    if (path_hz_ > 0.0) {
+      timeout_pub_ = node_.Advertise<gz::msgs::Time>(
+        sdf->Get<std::string>("timeout_topic", "/sim/lockstep/timeout").first);
+    }
+    topic_ = topic;
     const std::function<void(const gz::msgs::Odometry &)> on_path =
       [paths = paths_](const gz::msgs::Odometry & msg) {paths->add(msg);};
     node_.Subscribe(topic, on_path);
@@ -72,7 +88,7 @@ public:
 
   void PreUpdate(const gz::sim::UpdateInfo & info, gz::sim::EntityComponentManager & ecm) override
   {
-    if (info.paused) {
+    if (info.paused || failed_ || *stopping_) {
       return;
     }
     std::optional<gz::msgs::Odometry> path;
@@ -83,8 +99,7 @@ public:
         static_cast<int64_t>(std::ceil(1000.0 / path_hz_)) * 1000000)
       {
         // The first sample has been published: the step it starts on must not depend on timing.
-        paths_->arrived.wait_for(
-          lock, std::chrono::seconds(5), [&] {return paths_->newest.has_value();});
+        if (!wait(lock, [&] {return paths_->newest.has_value();}, info.simTime)) {return;}
       }
       if (path_hz_ > 0.0 && paths_->newest) {
         // The newest tick the clock has published: ticks are ceil(k / hz) ms, and /clock
@@ -105,8 +120,7 @@ public:
         // (17 ms at 60 Hz), and a long board boot lets that sample arrive while the clock is
         // still at zero, so no sample for the earlier ticks will ever come.
         if (age <= stale_s_ && tick >= paths_->first_stamp) {
-          paths_->arrived.wait_for(
-            lock, std::chrono::seconds(5), [&] {return paths_->samples.count(tick) > 0;});
+          if (!wait(lock, [&] {return paths_->samples.count(tick) > 0;}, info.simTime)) {return;}
         }
         // That tick's own sample, even when a newer one has already arrived: which of the
         // two a step used must not depend on message timing. Before the first tick there is
@@ -167,6 +181,34 @@ public:
   }
 
 private:
+  // False if the run is stopping, or if the sample never came and this stops it.
+  template<typename Predicate>
+  bool wait(
+    std::unique_lock<std::mutex> & lock, Predicate found,
+    const std::chrono::steady_clock::duration & sim_time)
+  {
+    const auto deadline = std::chrono::steady_clock::now() +
+      std::chrono::duration_cast<std::chrono::steady_clock::duration>(max_wait_);
+    while (!found()) {
+      if (*stopping_) {return false;}
+      const auto now = std::chrono::steady_clock::now();
+      if (now >= deadline) {
+        failed_ = true;
+        const int64_t ns = std::chrono::nanoseconds(sim_time).count();
+        gzerr << "OpponentMover: lockstep timeout: no path sample on " << topic_
+              << " for the step to " << ns * 1e-9 << " s after " << max_wait_.count() << " s wall; stopping" << std::endl;
+        gz::msgs::Time msg;
+        msg.set_sec(ns / 1000000000);
+        msg.set_nsec(ns % 1000000000);
+        timeout_pub_.Publish(msg);
+        events_->Emit<gz::sim::events::Stop>();
+        return false;
+      }
+      paths_->arrived.wait_until(lock, std::min(deadline, now + std::chrono::milliseconds(10)));
+    }
+    return true;
+  }
+
   // What the path callback fills, on gz-transport's own thread. Shared with the callback:
   // unsubscribing does not wait for one already running, so it may outlive the mover.
   struct Paths
@@ -194,6 +236,13 @@ private:
 
   gz::sim::Model model_{gz::sim::kNullEntity};
   double z_ = 0.0, stale_s_ = 0.1, path_hz_ = 0.0;
+  std::string topic_;
+  std::chrono::duration<double> max_wait_{60.0};
+  bool failed_ = false;
+  gz::sim::EventManager * events_ = nullptr;
+  std::shared_ptr<std::atomic<bool>> stopping_ = std::make_shared<std::atomic<bool>>(false);
+  gz::common::ConnectionPtr stop_conn_;
+  gz::transport::Node::Publisher timeout_pub_;
   std::shared_ptr<Paths> paths_ = std::make_shared<Paths>();
   gz::transport::Node node_;
 };

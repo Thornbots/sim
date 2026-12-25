@@ -1880,6 +1880,11 @@ deadlock detection, set above the harness's own bounded waits. Status reports ea
 chain's `longest_s` hold. The harness throws as soon as the launched stack exits, and
 calls a clock with no tick for 90 wall seconds stalled, after the coordinator's guard.
 
+`OpponentMover` (path samples) and `match_environment` (Gazebo truth and sentry odometry in
+`mcb_match`) wait for their inputs under the same 60 s guard. If it expires they log
+`lockstep timeout:` and publish `/sim/lockstep/timeout`, which fails the strict session; they
+never continue on older or partial data.
+
 Random draws are keyed, not streamed ([`keyed_noise.hpp`](include/sim/keyed_noise.hpp)):
 `detector_standin`'s ray noise (when enabled) is drawn per (seed, opponent, capture
 stamp, panel) and `match_environment`'s ghost aim noise per (seed, ghost, truth
