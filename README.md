@@ -1406,9 +1406,8 @@ can start assertions on a cold stack. Once, under load, slam_toolbox registered
 
 `jerk_with_motion` parses the applied (dx, dy) from the `Trigger` response
 instead of assuming `odom_jerk_stddev`, since one draw can land far under its
-stddev and the corrective leg needs the real vector. If parsing fails it logs
-that and uses dx = dy = 0, so a change to the message format weakens the check
-instead of crashing it.
+stddev and the corrective leg needs the real vector. A reply without them means
+the robot was not moved, and fails that trial.
 
 `drive()` re-aims every tick at the leg's ground-truth endpoint from
 `/sim/raw_odom` until within 0.03m. Its ticks, like `spin_for` and every
