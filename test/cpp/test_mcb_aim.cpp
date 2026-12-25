@@ -164,6 +164,31 @@ TEST(McbAim, FireDisabledPreservesAimingAndShooterCompensation) {
   EXPECT_LT(led.aim->y, still.aim->y - .01);
 }
 
+// FireDisabled... above pins only the sign; this pins the size, on both axes.
+TEST(McbAim, ShooterVelocityShiftsAimByOneFlightTime) {
+  sim::mcb_aim::Config config;
+  Standin a(config), b(config);
+  auto in = target();
+  in.center = {4, -2, .3f};  // 3 m ahead of an off-origin shooter
+  a.on_state(0, in);
+  b.on_state(0, in);
+  Pose rest;
+  rest.x = 1;
+  rest.y = -2;
+  Pose moving = rest;
+  moving.vel_x = .8;
+  moving.vel_y = 2;
+  const auto still = a.tick(0, rest), led = b.tick(0, moving);
+  ASSERT_TRUE(still.aim && led.aim);
+  const double seconds_x = (still.aim->x - led.aim->x) / moving.vel_x;
+  const double seconds_y = (still.aim->y - led.aim->y) / moving.vel_y;
+  EXPECT_NEAR(seconds_x, seconds_y, 1e-3);
+  // The near panel is 2.75 m away: drag and motion stay within these bounds.
+  const double no_drag_s = 2.75 / config.tuning.v_muzzle_mps;
+  EXPECT_GT(seconds_y, .9 * no_drag_s);
+  EXPECT_LT(seconds_y, 1.4 * no_drag_s);
+}
+
 TEST(McbAim, SpinCutoutMatchesFirmwareAcrossThresholdAndRefresh) {
   Standin standin;
   aim::AimControl firmware;

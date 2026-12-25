@@ -6,6 +6,10 @@
   retries them, and the run fails if the drive's scored shots do not equal its
   launcher exits. The drive drain is now 1 s, as for parked cells.
 
+- Stop `ros2 run` behind an `env NAME=value` prefix with a group SIGINT in
+  `sim::LaunchTree`. It matched only a bare `ros2 run`, so `test_mcb_bridge_pty`
+  waited out two 15 s timeouts and SIGKILLed the bridge (32 s to 2 s). The debug
+  bag and opponent startup tests also drop fixed waits.
 - Give all four `mcb_match` robots the sentry model, matte team colours,
   armor light strips and role stickers, and a rear chassis Light Indicator.
   Gazebo shows a role badge and live referee HP above each robot

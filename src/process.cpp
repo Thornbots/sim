@@ -52,6 +52,17 @@ void parent_death(pid_t parent, int death_signal = SIGINT) {
   static_cast<void>(parent);
 #endif
 }
+// True for `ros2 run ...`, also behind an `env NAME=value...` prefix.
+bool is_ros2_run(const std::vector<std::string> &command) {
+  size_t i = 0;
+  if (command[0] == "env") {
+    ++i;
+    while (i < command.size() && command[i].find('=') != std::string::npos) {
+      ++i;
+    }
+  }
+  return i + 1 < command.size() && command[i] == "ros2" && command[i + 1] == "run";
+}
 // kill(-group, 0) also succeeds for zombies, which are not leftovers.
 bool group_has_live_member(pid_t group) {
   if (kill(-group, 0) != 0) {
@@ -98,7 +109,7 @@ LaunchTree::LaunchTree(std::string name, std::vector<std::string> command,
   }
   // The `ros2 run` wrapper ignores a lone SIGINT and relies on the tty's
   // group delivery, so only a group signal reaches its node.
-  if (command.size() > 1 && command[0] == "ros2" && command[1] == "run") {
+  if (is_ros2_run(command)) {
     options_.signal_group = true;
   }
   auto args = arguments(command);
