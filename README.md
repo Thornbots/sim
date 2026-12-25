@@ -405,7 +405,9 @@ state sample counts, valid fraction and steady-state error statistics.
 Localization drift preserves the measurements and thresholds printed per
 scenario. EKF reports its sample count and raw and fused error measurements.
 Parked cells include the MCB hit rate and scored-shot denominator. Drive
-phases include the native hit rate and scored shots.
+phases include the native hit rate and scored shots. An MCB launcher exit whose
+truth is not yet available is retried, not dropped; `mcb_drive`, like a parked
+cell, fails if any exit in its window is still unscored after the drain.
 
 Match phases report `sentry_scored_shots`, `accuracy_attempts`,
 `referee_credits` and `valid_enemy_panel_contacts`. The valid contact rate

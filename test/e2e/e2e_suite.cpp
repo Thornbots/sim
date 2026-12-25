@@ -390,10 +390,15 @@ TEST_P(E2ESuite, MCB) {
                             rclcpp::Parameter("active", true)});
   double duration = sim::match_scenario::match_duration(cb::options.stage);
   s->score_until = *s->match_start + duration;
-  s->run_to(*s->match_start + duration + .5 + .05 + .1);
+  // Drive drains as long as parked, so a shot retried for late truth can still score.
+  s->run_to(*s->match_start + duration +
+            (cb::options.stage == "mcb_drive" ? 1.0 : .5 + .05 + .1));
   s->scoring = false;
   s->check_nodes(environment->nodes);
   s->check_lockstep();
+  if (cb::options.stage == "mcb_drive")
+    EXPECT_EQ(s->shots.at("mcb").size(), s->physical_shot_times.size())
+        << c.name << ": launcher exits must each produce a scored shot";
   cb::truncate(cb::options.log_dir + "/route.jsonl");
   for (const auto &r : s->route_records)
     cb::append_json(cb::options.log_dir + "/route.jsonl", r);

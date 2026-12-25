@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Stop `mcb_drive` dropping launcher exits it cannot score yet. The scorer
+  retries them, and the run fails if the drive's scored shots do not equal its
+  launcher exits. The drive drain is now 1 s, as for parked cells.
+
 - Stop `ros2 run` behind an `env NAME=value` prefix with a group SIGINT in
   `sim::LaunchTree`. It matched only a bare `ros2 run`, so `test_mcb_bridge_pty`
   waited out two 15 s timeouts and SIGKILLed the bridge (32 s to 2 s). The debug

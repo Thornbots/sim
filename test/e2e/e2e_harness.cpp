@@ -939,7 +939,9 @@ void Scorer::fire_tick() {
       keep.push_back(e);
     else {
       auto out = judge(e.second);
-      if (out) {
+      if (!out)
+        keep.push_back(e);  // late truth: retry; never drop a launcher exit
+      else {
         (*out)["kind"] = e.first;
         (*out)["scored_at"] = now;
         shots[e.first].push_back(*out);
