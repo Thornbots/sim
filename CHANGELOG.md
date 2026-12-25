@@ -41,6 +41,10 @@
   frames our robot and the nearest opponent at native resolution, smoothed in
   sim time, so MCB and localization videos need no digital zoom.
   `record_e2e.py capture --camera preset` keeps the fixed view.
+- Shift `pose_emulator`'s odometry for `~/trigger_jerk` only if Gazebo confirms
+  the teleport, and only from the first sample after it. A refused teleport had
+  stepped odometry and still answered success, and queued samples from before a
+  good one jumped by the jerk. The jerk scenario fails a trial that did not move.
 - Recolor the localization RViz trails with Okabe-Ito colours and nested
   widths, mark the robot with a white disc and heading arrow, and dim lidar.
 - Reject `compare_runs` comparisons with no shared records, malformed trace

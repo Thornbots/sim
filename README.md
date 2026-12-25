@@ -1474,7 +1474,9 @@ it is set. The other params act on their own:
   It grows with distance, where drift grows with time.
 
 `trigger_jerk()` moves the gz robot by a random (dx, dy) and subtracts the
-same (dx, dy) from the drift accumulator, so `/dji_serial_bridge/pose` doesn't jump. The encoders
+same (dx, dy) from the drift accumulator, starting with the first odometry sample
+taken after the move, so `/dji_serial_bridge/pose` doesn't jump. If gz does not confirm
+the move, the service answers `success: false` and odometry is left alone. The encoders
 never saw the move. The error appears when the next scan match disagrees and
 corrects `map->nav_odom`, and that correction is what the jerk tests. Fire one by
 hand with

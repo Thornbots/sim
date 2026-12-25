@@ -990,24 +990,18 @@ void jerk_with_motion(Scenario &sc) {
     }
     sc.log(edge + " before jerk = " + pose_string(*before));
     const auto response = helper.trigger("/pose_emulator/trigger_jerk");
-    double dx = 0, dy = 0, magnitude = 0.24;
-    try {
-      const auto dx_start = response.find("dx="),
-                 dy_start = response.find("dy=");
-      if (dx_start == std::string::npos || dy_start == std::string::npos) {
-        throw std::runtime_error("no offsets");
-      }
-      dx = std::stod(response.substr(dx_start + 3, dy_start - dx_start - 3));
-      dy = std::stod(response.substr(dy_start + 3));
-      magnitude = std::hypot(dx, dy);
-      sc.log("trigger_jerk called, actual applied (dx, dy) = (" + fixed(dx) +
-             ", " + fixed(dy) + "), |jerk| = " + fixed(magnitude) + " m");
-    } catch (const std::exception &) {
-      dx = dy = 0;
-      sc.log("trigger_jerk called (could not parse actual applied dx/dy from "
-             "response; falling back to a stddev-based magnitude estimate, no "
-             "position correction possible this trial)");
+    const auto dx_start = response.find("dx="), dy_start = response.find("dy=");
+    if (dx_start == std::string::npos || dy_start == std::string::npos) {
+      // The robot was not moved, so there is nothing to score.
+      summary += (summary.empty() ? "" : "; ") + std::string("trial ") +
+                 std::to_string(trial) + ": " + response;
+      continue;
     }
+    const double dx = std::stod(response.substr(dx_start + 3, dy_start - dx_start - 3));
+    const double dy = std::stod(response.substr(dy_start + 3));
+    const double magnitude = std::hypot(dx, dy);
+    sc.log("trigger_jerk called, actual applied (dx, dy) = (" + fixed(dx) +
+           ", " + fixed(dy) + "), |jerk| = " + fixed(magnitude) + " m");
     const auto leg = loop_legs()[static_cast<size_t>(trial - 1) % 4];
     const double x = leg[0] * leg[2] - dx, y = leg[1] * leg[2] - dy,
                  dist = std::hypot(x, y);
