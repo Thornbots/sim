@@ -10,6 +10,9 @@
   `sim::LaunchTree`. It matched only a bare `ros2 run`, so `test_mcb_bridge_pty`
   waited out two 15 s timeouts and SIGKILLed the bridge (32 s to 2 s). The debug
   bag and opponent startup tests also drop fixed waits.
+- Keep every cell of the committed header in `estimation_limits --keep`. It
+  matched only its own line layout, so it silently dropped all 72 cells of the
+  reformatted header. It now fails when a `--keep` file has no cells.
 - Give all four `mcb_match` robots the sentry model, matte team colours,
   armor light strips and role stickers, and a rear chassis Light Indicator.
   Gazebo shows a role badge and live referee HP above each robot
