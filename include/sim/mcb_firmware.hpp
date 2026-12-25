@@ -38,6 +38,7 @@
 #include <pty.h>
 #include <signal.h>
 #include <spawn.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <termios.h>
@@ -469,11 +470,16 @@ public:
     input.insert(input.end(), packets.begin(), packets.end());
     size_t offset = 0;
     while (offset < input.size()) {
-      const auto sent =
-          ::write(input_fd_, input.data() + offset, input.size() - offset);
+      // MSG_NOSIGNAL: a firmware that already exited is an error here, not a
+      // SIGPIPE that kills the Gazebo server without a word.
+      const auto sent = ::send(input_fd_, input.data() + offset,
+                               input.size() - offset, MSG_NOSIGNAL);
       if (sent < 0) {
         if (errno == EINTR) {
           continue;
+        }
+        if (errno == EPIPE || errno == ECONNRESET) {
+          throw_exited();
         }
         system_error("write firmware hardware tick");
       }
@@ -506,8 +512,9 @@ public:
 private:
   void spawn(int master_fd) {
     int in[2], out[2];
-    if (pipe2(in, O_CLOEXEC) < 0) {
-      system_error("pipe firmware input");
+    // A socket, not a pipe, so step() can send with MSG_NOSIGNAL.
+    if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, in) < 0) {
+      system_error("socketpair firmware input");
     }
     if (pipe2(out, O_CLOEXEC) < 0) {
       ::close(in[0]);
@@ -566,6 +573,27 @@ private:
     output_fd_ = out[0];
   }
 
+  // The process closed its end: reap it, record how it ended and throw. Its
+  // descriptors close just before it can be reaped, so allow it a moment.
+  [[noreturn]] void throw_exited() {
+    std::string code = "None";
+    int status = 0;
+    for (int i = 0; i < 100; ++i) {
+      const auto exited = waitpid(pid_, &status, WNOHANG);
+      if (exited == pid_) {
+        pid_ = -1;
+        if (WIFSIGNALED(status)) exit_signal_ = WTERMSIG(status);
+        exited_cleanly_ = WIFEXITED(status) && WEXITSTATUS(status) == 0;
+        code = std::to_string(WIFEXITED(status) ? WEXITSTATUS(status)
+                                                : -WTERMSIG(status));
+        break;
+      }
+      if (exited < 0 && errno != EINTR) break;
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    throw std::runtime_error("MCB firmware exited (" + code + ")");
+  }
+
   std::vector<uint8_t> read(size_t count, int timeout_seconds = 5) {
     std::vector<uint8_t> data(count);
     size_t offset = 0;
@@ -604,17 +632,7 @@ private:
         system_error("read firmware");
       }
       if (received == 0) {
-        int status = 0;
-        const auto exited = waitpid(pid_, &status, WNOHANG);
-        std::string code = "None";
-        if (exited == pid_) {
-          pid_ = -1;
-          if (WIFSIGNALED(status)) exit_signal_ = WTERMSIG(status);
-          exited_cleanly_ = WIFEXITED(status) && WEXITSTATUS(status) == 0;
-          code = std::to_string(WIFEXITED(status) ? WEXITSTATUS(status)
-                                                  : -WTERMSIG(status));
-        }
-        throw std::runtime_error("MCB firmware exited (" + code + ")");
+        throw_exited();
       }
       offset += static_cast<size_t>(received);
     }

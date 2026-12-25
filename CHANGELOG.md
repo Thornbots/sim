@@ -15,6 +15,9 @@
   Gazebo shows a role badge and live referee HP above each robot
   (`referee_hud:=false` hides the overlay). The chassis lights go dark
   at zero HP. See [team look](README.md#team-look).
+- Report "MCB firmware exited (code)" when the firmware has died between ticks.
+  The next tick's write raised SIGPIPE, which killed the Gazebo server with no
+  message.
 - Make same-seed estimation runs byte-identical, also under host load.
   `bench_world` holds at each pacing handoff where the scorer's last progress
   allows (`start_paused:=true` from the suite). Each step it sends
