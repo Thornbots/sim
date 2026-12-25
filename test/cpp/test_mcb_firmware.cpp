@@ -71,6 +71,41 @@ TEST(RefereeLauncher, GameLockStartsAbove360AndSurvivesDefeat) {
   EXPECT_EQ(launcher.heat(), 0u);
   EXPECT_FALSE(launcher.powered());
 }
+// The board adapter and PtyLink both send through write_pty.
+TEST(McbUart, AFullPtyLosesBytesAndPoseFramesResumeOnceItIsRead) {
+  hw::PtyLink link("/tmp/mcb_full_pty_" + std::to_string(getpid()));
+  ASSERT_EQ(fcntl(link.slave(), F_SETFL, O_NONBLOCK), 0);
+  wire::Pose pose{};
+  size_t lost = 0, sent = 0;
+  const auto send = [&] {
+    pose.x = static_cast<float>(++sent);
+    const auto bytes = wire::frame(pose);
+    size_t missed = 0;
+    EXPECT_NO_THROW(missed = hw::write_pty(link.master(), bytes.data(), bytes.size()));
+    return missed;
+  };
+  // Nobody reads for two minutes of POSE, far past any PTY buffer.
+  for (int i = 0; i < 90 * 120; ++i) lost += send();
+  EXPECT_GT(lost, 0u);
+  wire::DJISerial parser;
+  float newest = 0;
+  size_t after = 0;
+  const size_t resumed = sent;
+  for (int i = 0; i < 90; ++i) {
+    send();
+    uint8_t data[4096];
+    for (ssize_t n; (n = read(link.slave(), data, sizeof(data))) > 0;) {
+      for (const auto &frame : parser.feed(data, static_cast<size_t>(n))) {
+        ASSERT_EQ(frame.msg_type, wire::kPose);
+        newest = wire::unpack<wire::Pose>(frame.payload).x;
+        after += newest > static_cast<float>(resumed);
+      }
+    }
+  }
+  EXPECT_EQ(newest, static_cast<float>(sent));
+  EXPECT_GE(after, 85u);  // the parser may lose a few frames resynchronising
+}
+
 // The firmware's yaw for a target dx ahead and dy left: it turns the barrel,
 // which MCBV3's OFFSET_X_PITCH_PIVOT_TO_BARREL puts 1.9 mm left of the yaw axis.
 double aim_yaw(double dy, double dx) {

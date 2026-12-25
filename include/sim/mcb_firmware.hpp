@@ -199,6 +199,24 @@ inline std::vector<uint8_t> referee_frames(const Referee &ref) {
   return result;
 }
 
+// Writes what a non-blocking PTY will take and returns how many bytes it would
+// not. A UART does not stall or reset the MCB when nobody listens, so a full
+// PTY loses bytes; it is not an error.
+inline size_t write_pty(int fd, const uint8_t *data, size_t size) {
+  while (size > 0) {
+    const auto sent = ::write(fd, data, size);
+    if (sent > 0) {
+      data += sent;
+      size -= static_cast<size_t>(sent);
+    } else if (sent == 0 || errno == EAGAIN || errno == EWOULDBLOCK || errno == EIO) {
+      break;
+    } else if (errno != EINTR) {
+      system_error("write pty");
+    }
+  }
+  return size;
+}
+
 class PtyLink {
 public:
   explicit PtyLink(const std::string &link) : link_(link) {
@@ -285,14 +303,7 @@ public:
     return bytes;
   }
   void write_data(const std::vector<uint8_t> &bytes) {
-    auto count = ::write(master_, bytes.data(), bytes.size());
-    if (count < 0) {
-      if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EIO) {
-        system_error("write pty");
-      }
-      count = 0;
-    }
-    dropped_ += bytes.size() - static_cast<size_t>(count);
+    dropped_ += write_pty(master_, bytes.data(), bytes.size());
   }
   size_t dropped() const { return dropped_; }
   int master() const { return master_; }
