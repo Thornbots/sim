@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `mcb_chicken_suite` asserts that sentry chicken mode holds the barrel within
+  1.2° of its world pitch on a ±4° chassis tilt. It asserted that the barrel
+  followed the chassis while chicken mode was off. Needs firmware with MCBV3 #179.
 - Stop `mcb_drive` dropping launcher exits it cannot score yet. The scorer
   retries them, and the run fails if the drive's scored shots do not equal its
   launcher exits. The drive drain is now 1 s, as for parked cells.
