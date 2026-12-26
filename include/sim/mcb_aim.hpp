@@ -33,9 +33,20 @@ struct Pose
   double x = 0.0, y = 0.0, vel_x = 0.0, vel_y = 0.0;
 };
 
+// The sentry's AutoAimAndFireCommand::makeTuning(), which sim cannot call: it is private
+// and needs the board's drivers. AimTuning's defaults leave the jump hold off.
+// test_mcb_aim reads the firmware source and fails if the two differ.
+inline aim::AimTuning sentry_tuning()
+{
+  aim::AimTuning t;
+  t.jump_hold_m = 0.010f;
+  t.jump_hold_s = 0.060f;
+  return t;
+}
+
 struct Config
 {
-  aim::AimTuning tuning;     // AimTuning's defaults are the sentry firmware's values
+  aim::AimTuning tuning = sentry_tuning();
   double shooter_z = 0.0;    // pitch-pivot height the planner shoots from, odom z
   bool fire_enabled = true;  // false: aim only, as the estimation bench
   double idle_valid_s = 0.2; // AutoAimAndFireCommand::TARGET_VALID_TIME

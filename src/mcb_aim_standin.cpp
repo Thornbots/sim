@@ -57,7 +57,7 @@ public:
     sim::mcb_aim::Config config;
     aim::AimTuning & t = config.tuning;
     // Overrides of the firmware's values for bench fixtures; a negative
-    // number or "firmware" keeps AimPlannerConstants.hpp's.
+    // number or "firmware" keeps sentry_tuning()'s.
     const auto mode = declare_parameter("spin_mode", std::string("firmware"));
     if (mode == "chase") {
       t.chase = true;

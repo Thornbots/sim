@@ -1698,7 +1698,10 @@ bridge messages are required to build the stand-in.
   control decision) and `/mcb_aim_standin/fire` (`Vector3Stamped`, request stamp,
   `x` = request-to-muzzle latency, `y` = current decision-to-muzzle latency).
   `tick_topic` and `state_ack_topic` retain the bench's lockstep seams.
-- Tuning uses the sentry firmware defaults. Overrides: `spin_mode` (`firmware`,
+- Tuning is the sentry's own (`sentry_tuning()` in `mcb_aim.hpp`): `AimTuning`'s
+  defaults plus the [chase jump hold](../firmware/MCBV3/README.md#chase-jump-hold),
+  which those defaults leave off. A unit test compares it with the firmware's
+  `makeTuning()`. Overrides: `spin_mode` (`firmware`,
   `chase`, diagnostic `shotgating`), chase settle/margin and panel switch margin.
   Firmware mode shares the high-spin cutout in the linked firmware design.
   Explicit `chase` disables that cutout for controlled comparisons.

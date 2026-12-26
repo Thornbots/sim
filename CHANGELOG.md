@@ -81,6 +81,10 @@
 
 - Stop tracking colcon `build/`, `install/` and `log/` output from a 2026-10-02
   test run, and ignore those directories at the package root.
+- Give `mcb_aim_standin` the sentry's chase jump hold (10 mm, 60 ms), so the
+  no-MCB aim bench withholds the shots the firmware withholds. It used planner
+  defaults, which leave the hold off. A test compares the tuning with the
+  firmware source.
 - Publish one run summary for every guarded integration suite. Use its verdict
   for the runner exit status and the recording banner.
 - Run the gz server as sim's `gz_server`, which takes SIGINT/SIGTERM off gz's
