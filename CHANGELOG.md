@@ -64,6 +64,9 @@
 - `cv_target_emulator` skips target samples older than its odometry or joint
   history. It placed them with the oldest pose it had, which put the first frame
   up to centimetres off and failed `test_cv_target_emulator` at random.
+- Fail `mcb_parked`'s disappearance cell when firing goes on more than 0.80 s
+  after the target is hidden, or never started. The hidden target stays in
+  place, so a robot that kept firing scored a high hit rate and passed.
 - `pose_consumed` names the input or TF that still holds a POSE after 5 s.
 - Release the boot hold only once the EKF answers a parameter request. It was
   released when the EKF's output appeared, which is before the EKF creates its

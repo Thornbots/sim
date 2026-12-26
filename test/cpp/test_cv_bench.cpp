@@ -372,6 +372,18 @@ TEST(E2ELifecycle, ReportsNoShotAndNoDisappearanceExplicitly) {
   EXPECT_TRUE(visible.at("target_disappears_s").is_null());
 }
 
+TEST(E2ELifecycle, FiringMustStopSoonAfterTheTargetDisappears) {
+  const auto failure = [](const std::vector<double> &shots) {
+    return sim::e2e::disappearance_failure(sim::e2e::lifecycle_metrics(shots, 10, 20));
+  };
+  EXPECT_EQ(failure({11, 19.9}), "");
+  EXPECT_EQ(failure({11, 20.52}), "");  // confidence decay
+  EXPECT_NE(failure({11, 20.52, 20.9}), "");
+  EXPECT_NE(failure({11, 25, 29.9}), "");  // the held target is still there to be hit
+  EXPECT_NE(failure({}), "");              // never fired: nothing was tested
+  EXPECT_NE(failure({20.1}), "");
+}
+
 TEST(E2ELocalization, RejectsParkedDriftDespitePerfectShotScores) {
   std::vector<cb::Json> records;
   for (int i = 0; i < 100; ++i)

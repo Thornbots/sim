@@ -372,6 +372,7 @@ TEST_P(E2ESuite, MCB) {
               << 100 * ee::hit_rate(mcb) << "%)\n";
     ASSERT_FALSE(mcb.empty()) << c.name << ": the MCB emulator fired no shots";
     EXPECT_GE(ee::hit_rate(mcb), .1) << c.name;
+    if (c.disappears) EXPECT_EQ(ee::disappearance_failure(lifecycle), "") << c.name;
     return;
   }
   s->align(1.0);

@@ -833,7 +833,10 @@ alternative when the tracker publishes no state for the manager to consume.
 Parked shot and state rows carry the cell's `lifecycle` metrics: scoring-window
 start, disappearance boundary, time to first physical chamber exit from that
 start (null if none), total physical shots, and exits at or after disappearance
-(null for cells without disappearance). Counts use exit stamps, independently
+(null for cells without disappearance), with the last of those exits' delay. The
+disappearance cell fails unless it fired before the target was hidden and its
+last exit came within 0.80 s after: 0.55 s of confidence decay plus the feed.
+Counts use exit stamps, independently
 of delayed shot adjudication. `scores.jsonl` retains these metrics even when no
 shots or valid states exist. Parked shot rows are written after the window drains
 so they contain final counts. Time to first shot starts after settling; only
