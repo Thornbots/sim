@@ -33,6 +33,9 @@
   `tf_ack_frames`. The tracker uses `tf_lookahead_s:=0.001`. The scorer takes
   arrival age and the viewer position from stamps, not callback time, and
   filters scored states on the logged precision.
+- Discard and count board UART bytes when the Jetson PTY is full, as the hosted
+  firmware does. `mcb_type_c` treated it as fatal, so a stopped UART bridge
+  ended uncoordinated Renode runs (`mcb.launch.py`) within seconds.
 - Wait up to 120 s, not 10 s, for Renode's control server: a loaded host timed
   out `mcb_match` bring-up.
 - Deliver each lockstep scan and the clock sample at a hold to readers that

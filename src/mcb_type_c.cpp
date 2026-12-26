@@ -136,6 +136,8 @@ int main() {
     if (elf.empty() || uart_fd.empty()) throw std::runtime_error("MCB_BOARD_ELF and MCB_UART_FD are required");
     const int uart = std::stoi(uart_fd);
     if (fcntl(uart, F_SETFL, O_NONBLOCK) < 0) sim::mcb_firmware::system_error("UART fcntl");
+    // Otherwise it is the relay's socket, which the plugin drains every step.
+    const bool pty = isatty(uart) == 1;
     Emulator emulator(elf);
     auto &board = emulator.board();
     // The board deliberately requires an absent remote during its power-on guard.
@@ -174,6 +176,8 @@ int main() {
     sim::mcb_motor::ProjectileExit exit;
     Input input;
     uint32_t remote_mode = 0;
+    uint64_t dropped = 0;
+    bool dropping = false;
     while (std::fread(&input, sizeof(input), 1, stdin) == 1) {
       if (!input.cycles || input.cycles > 100 || input.referee_bytes > 4096 || input.mode > 5 ||
           (input.mode & 3) > 1)
@@ -196,13 +200,15 @@ int main() {
         board.jetson(bytes.data(), count);
       board.advance(1000 * input.cycles);
       const auto outgoing = board.uart();
-      size_t offset = 0;
-      while (offset < outgoing.size()) {
-        const auto sent = ::write(uart, outgoing.data() + offset, outgoing.size() - offset);
-        if (sent < 0 && errno == EINTR) continue;
-        if (sent <= 0) throw std::runtime_error("Jetson PTY stopped accepting board traffic");
-        offset += sent;
-      }
+      const size_t lost = sim::mcb_firmware::write_pty(uart, outgoing.data(), outgoing.size());
+      if (lost && !pty) throw std::runtime_error("UART relay stopped accepting board traffic");
+      if (lost && !dropping)
+        std::cerr << "Jetson PTY is full: discarding board UART bytes until it is read\n";
+      dropped += lost;
+      if (!lost && dropping && !outgoing.empty())
+        std::cerr << "Jetson PTY accepts board traffic again; " << dropped
+                  << " UART bytes discarded so far\n";
+      if (!outgoing.empty()) dropping = lost > 0;
       // Feedback is constant within a batch, so its exits belong to the batch's first tick.
       const auto exits = exit.update(input.feedback[2]);
       std::vector<uint32_t> shots(exits, output.time_ms + 1);

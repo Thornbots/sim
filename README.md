@@ -2153,7 +2153,8 @@ use the firmware's `AutoDriveCommand` with either backend; they arm it
 after bring-up through the modeled remote, and the robot stack's
 `waypoint_nav` supplies its NAV_GOALs, rather than sim publishing velocities.
 
-The Jetson PTY transports actual USART1 bytes. Referee packets enter USART6,
+The Jetson PTY transports actual USART1 bytes. While nothing reads it, bytes it
+cannot hold are discarded and counted in the log, as on a real UART. Referee packets enter USART6,
 and DBUS packets enter USART3 (remote absent through the power-on guard and
 stationary calibration so firmware samples its yaw home, then centred sticks; right UP selects auto-drive, MID parks). `auto_fire:=false`
 selects left MID and also disables firmware auto-aim, as with the hosted fixture.
