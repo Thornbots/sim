@@ -327,7 +327,8 @@ install(TARGETS scan_odom_gate DESTINATION lib/${PROJECT_NAME})
 
 add_executable(pose_consumed src/pose_consumed.cpp)
 target_compile_features(pose_consumed PUBLIC cxx_std_17)
-ament_target_dependencies(pose_consumed rclcpp std_msgs nav_msgs tf2_ros dji_serial_bridge)
+ament_target_dependencies(pose_consumed
+  rclcpp rcl_interfaces std_msgs nav_msgs tf2_ros dji_serial_bridge)
 install(TARGETS pose_consumed DESTINATION lib/${PROJECT_NAME})
 
 add_executable(initial_pose_setter src/initial_pose_setter.cpp)
@@ -611,6 +612,13 @@ if(BUILD_TESTING)
   target_link_libraries(test_match_environment_lockstep suite_support
     gz-transport::core gz-msgs::core)
   ament_target_dependencies(test_match_environment_lockstep rclcpp nav_msgs rosgraph_msgs std_msgs)
+  ament_add_gtest(test_pose_consumed_boot test/cpp/test_pose_consumed_boot.cpp TIMEOUT 60)
+  add_dependencies(test_pose_consumed_boot pose_consumed)
+  target_compile_definitions(test_pose_consumed_boot PRIVATE
+    POSE_CONSUMED_EXE="$<TARGET_FILE:pose_consumed>")
+  target_link_libraries(test_pose_consumed_boot suite_support)
+  ament_target_dependencies(test_pose_consumed_boot
+    rclcpp nav_msgs rosgraph_msgs std_msgs dji_serial_bridge)
   ament_add_gtest(test_clock_bridge test/cpp/test_clock_bridge.cpp TIMEOUT 90)
   target_link_libraries(test_clock_bridge suite_support gz-transport::core gz-msgs::core)
   ament_target_dependencies(test_clock_bridge rclcpp rosgraph_msgs)

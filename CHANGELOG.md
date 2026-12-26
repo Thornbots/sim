@@ -48,6 +48,10 @@
   then ended Gazebo at the next referee frame; `game_type` above 15 changed the
   stage.
 - `pose_consumed` names the input or TF that still holds a POSE after 5 s.
+- Release the boot hold only once the EKF answers a parameter request. It was
+  released when the EKF's output appeared, which is before the EKF creates its
+  tick timer. On a loaded host the clock could move in between, so the first
+  tick never came and the run failed with `lockstep timeout: ekf at 0.035 s`.
 - Let `OpponentMover`'s path callback outlive it. gz-transport can still be
   running a callback when its node is destroyed, so a path arriving as Gazebo
   stopped used freed samples and could crash the server.

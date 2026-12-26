@@ -19,6 +19,7 @@
 
 #include <dji_serial_bridge/msg/robot_pose.hpp>
 #include <nav_msgs/msg/odometry.hpp>
+#include <rcl_interfaces/srv/get_parameters.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <std_msgs/msg/header.hpp>
 #include <tf2_ros/buffer.h>
@@ -77,6 +78,8 @@ public:
         ready_topic, rclcpp::QoS(1).reliable().transient_local());
       ekf_sub_ = create_subscription<nav_msgs::msg::Odometry>(
         "/localization/odom", 1, [](nav_msgs::msg::Odometry::ConstSharedPtr) {});
+      ekf_client_ = create_client<rcl_interfaces::srv::GetParameters>(
+        declare_parameter("ekf_node", std::string("/ekf_filter_node")) + "/get_parameters");
     }
     timer_ = create_wall_timer(std::chrono::milliseconds(1), [this] {poll();});
   }
@@ -86,7 +89,10 @@ private:
   {
     // The EKF advertises its output after wiring its inputs and after a nonzero clock.
     // Node discovery alone can see it while it's still blocked on that first clock.
-    if (ekf_sub_ && now().nanoseconds() > 0 && ekf_sub_->get_publisher_count() > 0 &&
+    // It creates its tick timer after that output, and a clock released in between moves
+    // every tick late: the first is never answered. It spins, and so answers a request,
+    // only once the timer exists.
+    if (ekf_sub_ && ekf_spinning() && now().nanoseconds() > 0 && ekf_sub_->get_publisher_count() > 0 &&
       pose_sub_->get_publisher_count() > 0 && odom_sub_->get_publisher_count() > 0 &&
       input_sub_->get_publisher_count() > 0 &&
       (!queued_sub_ || queued_sub_->get_publisher_count() > 0) &&
@@ -126,6 +132,21 @@ private:
     }
   }
 
+  bool ekf_spinning()
+  {
+    const auto wall = std::chrono::steady_clock::now();
+    if (!ekf_spinning_ && ekf_client_->service_is_ready() && wall >= ask_again_) {
+      ask_again_ = wall + std::chrono::milliseconds(200);
+      ekf_client_->prune_pending_requests();
+      ekf_client_->async_send_request(
+        std::make_shared<rcl_interfaces::srv::GetParameters::Request>(),
+        [this](rclcpp::Client<rcl_interfaces::srv::GetParameters>::SharedFuture) {
+          ekf_spinning_ = true;
+        });
+    }
+    return ekf_spinning_;
+  }
+
   // Names what still holds the oldest POSE once it has waited 5 s of wall time.
   void report_wait(const std::string & what)
   {
@@ -152,6 +173,9 @@ private:
   rclcpp::Subscription<dji_serial_bridge::msg::RobotPose>::SharedPtr pose_sub_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_sub_, input_sub_, ekf_sub_;
   rclcpp::Subscription<std_msgs::msg::Header>::SharedPtr relay_sub_, queued_sub_;
+  rclcpp::Client<rcl_interfaces::srv::GetParameters>::SharedPtr ekf_client_;
+  std::chrono::steady_clock::time_point ask_again_{};
+  bool ekf_spinning_ = false;
   rclcpp::TimerBase::SharedPtr timer_;
   std::optional<std::chrono::steady_clock::time_point> waiting_since_;
   int64_t waiting_for_ = 0;
