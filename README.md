@@ -760,7 +760,9 @@ firmware pitches up for it. All three stages use the robot's no-patrol
 `point_to_cv_target` behavior: last-enemy and hit holds, then a look toward
 the enemy starting zone, sent as idle `CV_TARGET` points only while no target
 state is fresh (they never fire; aiming and firing are the MCB's, from the
-relayed `TargetState`). The MCB fires only on a detection no more than 0.15 s old. The MCB fixture
+relayed `TargetState`). Neither the state's confidence nor its detection age stops
+the MCB firing: it holds a state until a clear, or for 0.6 s after the last one it
+received (`AimControl` in the firmware). The MCB fixture
 (`mcb.launch.py`) and both aiming benches (`shot_hit.launch.py` and
 `estimation.launch.py`) use `idle_direction=hold` for their controlled setups.
 Reacquisition and moving hit rates still vary (ROADMAP T17). The
@@ -883,10 +885,10 @@ at most 0.20 m against gz truth. `parking.jsonl` records coverage and errors
 alongside chassis displacement. Bring-up waits until `map->root` exists
 (not that it has converged) before any parked scoring. `real_time_factor` reaches the test-owned stack;
 use `real_time_factor:=1` for a paced control against the unthrottled default.
-The E2E wait checks clock progress: five wall seconds without progress fails,
-backward time fails, and a window has a budget of at least 30 wall seconds
-or 20 times its sim duration. This permits deliberately slow controls;
-it does not shorten their scoring windows.
+The E2E wait checks clock progress: `Scorer::kStallWallS` (90) wall seconds without
+a new harness tick fails, longer than the coordinator's own 60 s guard so that its
+message comes first. A window has no total wall budget, so deliberately slow
+controls still score in full.
 
 - `opponent_driver` spawns `opponent_0`, a `sentry_v2` with no sensors,
   gravity or contacts, drawn with the CAD visuals and its
@@ -1373,7 +1375,7 @@ The suite runs them in this order.
 standard ten scenarios unchanged. Run it in the container after building:
 
 ```bash
-src/sim/tools/run_suite.sh drift scenario:=long_park_patrol use_rf2o:=true
+src/sim/tools/run_suite.sh localization_drift scenario:=long_park_patrol use_rf2o:=true
 ```
 
 It scores 180 simulated seconds parked with still wheel odometry
@@ -1634,8 +1636,10 @@ offsets (root -> fastened_2 -> body -> headlink(yaw) -> head ->
 headpitch(pitch) -> head_pitch -> cameralink -> camera), since sim runs no
 `robot_state_publisher`. It reads joint angles from `/sim/raw_joint_states` by
 name. None of `sentry_v2`'s joint origins rotate, so the head frame has the
-gun on +x at zero yaw. `cameralink` puts the camera 9 cm ahead of the pitch
-axis, 5.7 cm above it and 1.8 cm right of the muzzle.
+gun on +x at zero yaw. The camera sits ahead of and above the pitch axis, to the
+**left** of the muzzle (+y is left). The offsets are the `cameralink` origin in
+[`sentry_v2.urdf`](urdf/sentry_v2/sentry_v2.urdf) and the `muzzlelink` origin in
+[`sentry_v2.urdf.xacro`](urdf/sentry_v2.urdf.xacro).
 
 See the [camera transform sign trial](docs/simulation-history-2026-11-02.md#camera-transform-sign-trial) for the old model debugging evidence.
 
@@ -2126,9 +2130,8 @@ Use `drive:=simple` (the remote's right switch up) or, with
 `backend:=hosted`, `drive:=auto` (scheduled directly); both follow NAV_GOAL,
 so the robot drives only while something publishes `nav_goal`. The default `stop` parks the
 robot under centred manual drive. With main's firmware the keyboard peek
-release schedules beyblade at boot, so the parked chassis spins. Foxglove serves
-on :8765, and
-gz/rviz open where a display is available. This launch uses the actual MCB
+release schedules beyblade at boot, so the parked chassis spins. Foxglove is
+off by default (run `ros2 launch sim foxglove.launch.py` beside it); gz/rviz open where a display is available. This launch uses the actual MCB
 and bridge without an opponent; the `e2e.launch.py` stages score it.
 
 `firmware_binary:=/path/to/MCB-project.elf` selects another hosted build;
