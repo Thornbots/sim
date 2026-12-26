@@ -47,6 +47,9 @@
   `game_stage` 16), with the allowed range as the reason. They were accepted and
   then ended Gazebo at the next referee frame; `game_type` above 15 changed the
   stage.
+- `cv_target_emulator` skips target samples older than its odometry or joint
+  history. It placed them with the oldest pose it had, which put the first frame
+  up to centimetres off and failed `test_cv_target_emulator` at random.
 - `pose_consumed` names the input or TF that still holds a POSE after 5 s.
 - Release the boot hold only once the EKF answers a parameter request. It was
   released when the EKF's output appeared, which is before the EKF creates its

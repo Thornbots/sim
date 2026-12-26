@@ -78,7 +78,8 @@ TEST(CvTargetEmulator, WorldHeldHeadOnASpinningChassisSeesAStillTargetStill) {
     return msg;
   };
   // 100 Hz odometry and joints; the target is 60 Hz on the 1 ms grid, so its
-  // stamps fall at many phases between two odometry samples.
+  // stamps fall at many phases between two odometry samples. Odometry starts 20 ms after
+  // the joints, as when discovery loses its first samples.
   int next_target = 1;
   for (int ms = 0; ms <= 1000; ms += 10) {
     const double yaw = kSpin * ms * 1e-3;
@@ -93,7 +94,7 @@ TEST(CvTargetEmulator, WorldHeldHeadOnASpinningChassisSeesAStillTargetStill) {
     joint.name = {"headlink", "headpitch"};
     joint.position = {-yaw, 0.0};
     joints->publish(joint);
-    root->publish(odometry(ms, 0.0, yaw));
+    if (ms >= 20) root->publish(odometry(ms, 0.0, yaw));
     wait([] {return false;}, 10ms);
   }
   wait([] {return false;}, 200ms);
