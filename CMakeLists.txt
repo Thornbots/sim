@@ -640,6 +640,13 @@ if(BUILD_TESTING)
     SIM_TEXTURE_DIR="${CMAKE_CURRENT_BINARY_DIR}/textures"
     SIM_ARMOR_FACE_TEXTURE="$<TARGET_FILE:armor_face_texture>")
   target_link_libraries(test_team_look suite_support tinyxml2::tinyxml2)
+  ament_add_gtest(test_cv_target_emulator test/cpp/test_cv_target_emulator.cpp TIMEOUT 60)
+  add_dependencies(test_cv_target_emulator cv_target_emulator)
+  target_compile_definitions(test_cv_target_emulator PRIVATE
+    CV_TARGET_EMULATOR_EXE="$<TARGET_FILE:cv_target_emulator>")
+  target_link_libraries(test_cv_target_emulator suite_support)
+  ament_target_dependencies(test_cv_target_emulator
+    rclcpp dji_serial_bridge nav_msgs sensor_msgs)
   ament_add_gtest(test_match_routes test/cpp/test_match_routes.cpp)
   target_compile_definitions(test_match_routes PRIVATE SIM_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(test_match_routes suite_support combat tinyxml2::tinyxml2)

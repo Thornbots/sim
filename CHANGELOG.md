@@ -71,6 +71,10 @@
   good one jumped by the jerk. The jerk scenario fails a trial that did not move.
 - Recolor the localization RViz trails with Okabe-Ito colours and nested
   widths, mark the robot with a white disc and heading arrow, and dim lidar.
+- Interpolate our chassis heading at the target stamp in `cv_target_emulator`.
+  It took the nearest 100 Hz sample, which moved detections by up to 11 cm at 3 m
+  while the chassis spun at 3π rad/s. Only interactive `spawn_target:=true` runs
+  use this node.
 - Reject `compare_runs` comparisons with no shared records, malformed trace
   objects or missing object fields. Keep optional outputs optional and report
   which absent/empty files were not compared; require finite numeric tolerance.

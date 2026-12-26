@@ -300,7 +300,9 @@ private:
     target_stamp_ = sample.stamp;
     const auto root = bracket(root_hist_, sample.t);
     root_pos_ = root.a.pos + root.frac * (root.b.pos - root.a.pos);
-    root_rot_ = root.frac < 0.5 ? root.a.rot : root.b.rot;
+    // At the same instant as the joints below: under a world-held head their turns cancel.
+    root_rot_ = Eigen::Quaterniond(root.a.rot)
+      .slerp(root.frac, Eigen::Quaterniond(root.b.rot)).toRotationMatrix();
     const auto joint = bracket(root_joint_hist_, sample.t);
     head_yaw_ = joint.a.yaw + joint.frac * (joint.b.yaw - joint.a.yaw);
     head_pitch_ = joint.a.pitch + joint.frac * (joint.b.pitch - joint.a.pitch);
