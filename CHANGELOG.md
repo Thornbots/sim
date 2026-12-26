@@ -86,6 +86,10 @@
   frames our robot and the nearest opponent at native resolution, smoothed in
   sim time, so MCB and localization videos need no digital zoom.
   `record_e2e.py capture --camera preset` keeps the fixed view.
+- Compare the drift suite's `backend:=none` with truth in field coordinates. It
+  subtracted the spawn from truth only, so every truth error was 1.84 m too
+  large: four cornering scenarios always failed, and `noise_correction` could
+  not. Scenarios now fail at once if the estimate does not start on truth.
 - Shift `pose_emulator`'s odometry for `~/trigger_jerk` only if Gazebo confirms
   the teleport, and only from the first sample after it. A refused teleport had
   stepped odometry and still answered success, and queued samples from before a
