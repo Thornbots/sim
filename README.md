@@ -331,7 +331,9 @@ ros2 run sim estimation_limits run1/ run2/ run3/   # each a log_dir:=
 ```
 
 `--keep include/sim/estimation_limits_data.hpp` keeps every cell the new runs
-don't score, so one axis can get limits without rerunning the rest.
+don't score, so one axis can get limits without rerunning the rest. It fails if
+that file has no cells. Write the output to a new file: `>` onto the kept header
+empties it before the tool reads it.
 
 `estimation.jsonl` has one summary line per case and
 `estimation_states.jsonl` one line per scored state.
