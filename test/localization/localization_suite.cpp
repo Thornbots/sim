@@ -555,7 +555,9 @@ std::unique_ptr<Stack> run_stack(bool noise,
       args[p.get_name()] = p.value_to_string();
     }
     stack->robot = std::make_unique<sim::LaunchTree>(
-        "stack", launch_command(args), std::string(kLogDir) + "/stack.log");
+        "stack", launch_command(args),
+        // One log each: run_suite.sh checks them all after the run.
+        std::string(kLogDir) + "/stack_" + std::to_string(++robot_runs) + ".log");
     return stack;
   }
   if (sim_tree &&
