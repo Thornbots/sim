@@ -601,6 +601,14 @@ if(BUILD_TESTING)
   ament_add_gtest(test_clock_bridge test/cpp/test_clock_bridge.cpp TIMEOUT 90)
   target_link_libraries(test_clock_bridge suite_support gz-transport::core gz-msgs::core)
   ament_target_dependencies(test_clock_bridge rclcpp rosgraph_msgs)
+  # The mover is compiled in, so the sanitizer sees its members.
+  ament_add_gtest(test_opponent_mover_teardown test/cpp/test_opponent_mover_teardown.cpp TIMEOUT 120
+    ENV "ASAN_OPTIONS=detect_leaks=0")
+  target_compile_features(test_opponent_mover_teardown PRIVATE cxx_std_17)
+  target_compile_options(test_opponent_mover_teardown PRIVATE -fsanitize=address)
+  target_link_options(test_opponent_mover_teardown PRIVATE -fsanitize=address)
+  target_link_libraries(test_opponent_mover_teardown
+    gz-sim::core gz-plugin::register gz-transport::core gz-msgs::core)
   ament_add_gtest(test_combat_visuals test/cpp/test_combat_visuals.cpp)
   target_link_libraries(test_combat_visuals combat_visuals gz-transport::core)
   ament_add_gtest(test_referee_hud test/cpp/test_referee_hud.cpp)
