@@ -366,7 +366,9 @@ uses raw odometry. This suite rejects `backend:=slam`: no pose graph ships,
 and its launch has no saved-map override. Use `auto.launch.py` with an
 explicit saved `map_file` for localization-mode SLAM outside this suite. For
 the bench, `only_stationary:=true` runs the stationary case, `speeds:='0.5 1'`
-picks the moving cases. `headless:=true` drops the gz GUI and rviz from
+picks the moving cases. A cell's spin depends only on its speed (2 Hz at the
+default sweep's slowest, 1 Hz at its fastest), so any subset keeps the
+conditions its limits were recorded at. `headless:=true` drops the gz GUI and rviz from
 either. `--show-args` on either launch lists the rest.
 
 `tools/run_suite.sh localization_drift|ekf|aim|tracking|mcb_parked|mcb_drive|mcb_match [args]` wraps

@@ -326,6 +326,7 @@ TEST_P(EstimationSuite, Estimation) {
     }
   auto summary = cb::summarize_case(records, start, 3);
   summary["cell"] = c.name;
+  summary["spin_hz"] = cb::rounded(c.spin, 3);
   cb::append_json(cb::options.log_dir + "/estimation.jsonl", summary);
   std::cout << c.name << ": " << summary["states"] << " states, "
             << std::setprecision(0) << 100 * summary.value("valid_fraction", 0.)
