@@ -84,7 +84,10 @@ public:
              {"stage_time_remaining", 300}, {"robot_id", 107}, {"current_hp", 400},
              {"max_hp", 400}, {"hurt_armor_id", 0}}) {
       node_->declare_parameter<int64_t>(entry.first, entry.second);
-      referee_.apply(node_->get_parameter(entry.first));
+      const auto parameter = node_->get_parameter(entry.first);
+      const auto error = mcb_firmware::referee_error(parameter);
+      if (!error.empty()) throw std::runtime_error("MCB " + error);
+      referee_.apply(parameter);
     }
     for (const auto &entry : std::vector<std::pair<std::string, bool>>{
              {"restoration_zone", false}, {"exchange_zone", false},
@@ -100,6 +103,11 @@ public:
     parameters_ = node_->add_on_set_parameters_callback([this](const std::vector<rclcpp::Parameter> &params) {
       rcl_interfaces::msg::SetParametersResult result;
       for (const auto &p : params) {
+        result.reason = mcb_firmware::referee_error(p);
+        if (!result.reason.empty()) {
+          result.successful = false;
+          return result;
+        }
         if (p.get_name() == "drive") {
           try {
             const auto mode = mcb_firmware::control_mode(p.as_string(), true);
