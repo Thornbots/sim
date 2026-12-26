@@ -1,0 +1,75 @@
+# Copyright 2026 Thornbots
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Every e2e.launch.py argument reaches the stack its suite launches, or is refused."""
+import importlib.util
+from pathlib import Path
+
+from ament_index_python.packages import get_package_share_directory
+
+from launch import LaunchContext
+from launch.actions import DeclareLaunchArgument, ExecuteProcess, OpaqueFunction
+from launch.utilities import perform_substitutions
+import pytest
+
+
+@pytest.fixture(scope='module')
+def e2e():
+    path = Path(get_package_share_directory('sim')) / 'launch' / 'e2e.launch.py'
+    spec = importlib.util.spec_from_file_location('e2e_launch', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def suite_command(e2e, **arguments):
+    """Return the suite's command line for `ros2 launch sim e2e.launch.py name:=value ...`."""
+    context = LaunchContext()
+    context.launch_configurations.update(headless='true', **arguments)
+    for action in e2e.generate_launch_description().entities:
+        if isinstance(action, DeclareLaunchArgument):
+            action.visit(context)
+        elif isinstance(action, OpaqueFunction):
+            suite = next(a for a in action.execute(context) if isinstance(a, ExecuteProcess))
+            return [perform_substitutions(context, part) for part in suite.cmd]
+
+
+def test_every_declared_argument_has_one_route(e2e):
+    declared = {action.name for action in e2e.generate_launch_description().entities
+                if isinstance(action, DeclareLaunchArgument)}
+    groups = [e2e.SUITE_OPTIONS, e2e.STACK_ARGS, e2e.REFUSED_ARGS]
+    assert set().union(*groups) == declared
+    assert sum(map(len, groups)) == len(declared)
+
+
+def test_defaults_forward_nothing(e2e):
+    assert '--stack-arg' not in suite_command(e2e)
+
+
+@pytest.mark.parametrize('name, value', [
+    ('firmware_binary', '/tmp/missing.elf'), ('foxglove', 'true'), ('referee_hud', 'false'),
+    ('mcb_device_link', '/tmp/other_pty'), ('producer_chains', 'false'),
+    ('epoch_startup_timeout_s', '300'), ('amcl_seed', '7'), ('detector_noise', 'true')])
+def test_stack_arguments_reach_the_suites_stack(e2e, name, value):
+    command = suite_command(e2e, **{name: value})
+    assert command[command.index('--stack-arg') + 1] == f'{name}:={value}'
+
+
+@pytest.mark.parametrize('name, value', [
+    ('target_speed', '1.0'), ('target_spin_hz', '0.5'), ('harness_chain', 'true'),
+    ('uart_baud', '921600'), ('uart_relay_fixture', 'true'), ('uart_deterministic', 'false'),
+    ('epoch_coordinator_delay_s', '2')])
+def test_arguments_the_suite_cannot_honour_are_refused(e2e, name, value):
+    with pytest.raises(RuntimeError, match=name):
+        suite_command(e2e, **{name: value})

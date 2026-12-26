@@ -13,10 +13,12 @@
 // limitations under the License.
 
 #include "sim/e2e_harness.hpp"
+#include "sim/e2e_test_core.hpp"
 #include "sim/process.hpp"
 
 #include <ament_index_cpp/get_package_share_directory.hpp>
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <cmath>
 #include <deque>
 #include <mutex>
@@ -135,6 +137,27 @@ protected:
       scorer_->histories.at(name)->add(name, msg);
     }
   }
+  void gimbal_setpoint(double t, double yaw, double pitch) {
+    scorer_->gimbal_setpoints_.push_back({t, {yaw, pitch}});
+  }
+  // The TargetState the MCB held from `t`, in an odom frame that equals gz's world.
+  void held_state(double t, double x, double y) {
+    geometry_msgs::msg::TransformStamped odom;
+    odom.header.frame_id = "odom";
+    odom.child_frame_id = "root";
+    odom.transform.rotation.w = 1;
+    scorer_->tf.setTransform(odom, "test", true);
+    dji_serial_bridge::msg::TargetState state;
+    state.header.stamp = rclcpp::Time(static_cast<int64_t>(t * 1e9));
+    state.valid = true;
+    state.center.x = x;
+    state.center.y = y;
+    state.radius = {.3F, .24F};
+    scorer_->state_history_.push_back(state);
+  }
+  Json breakdown(double t) {
+    return scorer_->miss_breakdown(t, Vec{0, 0, 0}, Vec{combat::kMuzzleSpeed, 0, 0}, t + .3);
+  }
   std::mutex mutex_;
   std::deque<Reply> script_;
   rclcpp::Node::SharedPtr server_;
@@ -164,6 +187,37 @@ TEST_F(ScorerRefereeTest, LauncherExitWaitsForLateTruthAndIsNeverDropped) {
   score_at(25.);
   EXPECT_EQ(unscored(), 1U);
   EXPECT_LT(scorer_->shots.at("mcb").size(), scorer_->physical_shot_times.size());
+}
+
+// diagnosis() on what the scorer really writes: it once read fields nothing wrote.
+TEST_F(ScorerRefereeTest, DiagnosisBlamesTheGimbalFromAScoredShot) {
+  const auto scored = [this](double t) {
+    truth("sentry", 0., t - .1, t + .7);
+    truth("opponent_0", 3., t - .1, t + .7);
+    launch(t);
+    score_at(t + .8);
+    return scorer_->shots.at("mcb").back();
+  };
+  const auto unmeasured = scored(10.);  // the board backend publishes no setpoint
+  EXPECT_TRUE(diagnosis({}, "spin", {unmeasured}).is_null());
+  const auto hops = unmeasured_hops({}, "spin", {unmeasured});
+  EXPECT_NE(std::find(hops.begin(), hops.end(), "gimbal"), hops.end());
+
+  gimbal_setpoint(19.99, 5 * cv_bench::kPi / 180, 0.);
+  const auto lagging = scored(20.);
+  EXPECT_NEAR(lagging.at("gimbal_yaw_error_deg").get<double>(), 5., 1e-6);
+  ASSERT_TRUE(diagnosis({}, "spin", {lagging}).is_string());
+  EXPECT_EQ(diagnosis({}, "spin", {lagging}).get<std::string>().find("MCB/gimbal"), 0U);
+}
+
+TEST_F(ScorerRefereeTest, DiagnosisBlamesTheTrackerFromAMissBreakdown) {
+  truth("sentry", 0., 9.9, 10.7);
+  truth("opponent_0", 3., 9.9, 10.7);
+  held_state(9.99, 3., .4);
+  const Json shot{{"miss_breakdown", breakdown(10.)}};
+  ASSERT_TRUE(shot.at("miss_breakdown").contains("tracker")) << shot.dump();
+  ASSERT_TRUE(diagnosis({}, "spin", {shot}).is_string()) << shot.dump();
+  EXPECT_EQ(diagnosis({}, "spin", {shot}).get<std::string>().find("target_tracker"), 0U);
 }
 
 TEST_F(ScorerRefereeTest, LostReplyRetriesCurrentState) {

@@ -15,10 +15,12 @@
 #include "sim/cv_bench.hpp"
 #include "sim/cv_head_aim_core.hpp"
 #include "sim/cv_model_constants.hpp"
+#include "sim/cv_suite_options.hpp"
 #include "sim/e2e_test_core.hpp"
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <map>
 #include <optional>
 #include <regex>
 #include <tinyxml2.h>
@@ -339,6 +341,21 @@ TEST(UrdfConstants, BenchPanels) {
   EXPECT_NEAR(value("\"panel_radius_y\", ([0-9.]+)"), radius[1], .001);
 }
 
+TEST(CvBenchCells, SpinDependsOnlyOnTheSpeedInTheName) {
+  const auto saved = cb::options;
+  std::map<std::string, double> full;
+  for (const auto &c : cb::cells(true)) full[c.name] = c.spin;
+  EXPECT_NEAR(full.at("flat-speed1-lateral-shooter0"), 1.857, .001);
+  EXPECT_DOUBLE_EQ(full.at("flat-speed4-lateral-shooter0"), 1);
+  for (const auto &speeds : std::vector<std::vector<double>>{{.5, 1}, {2}, {4}, {4, 1}}) {
+    cb::options.speeds = speeds;
+    for (bool estimation : {true, false})
+      for (const auto &c : cb::cells(estimation))
+        if (c.speed > 0) EXPECT_DOUBLE_EQ(c.spin, full.at(c.name)) << c.name;
+  }
+  cb::options = saved;
+}
+
 TEST(E2ELifecycle, UsesExitStampAndIncludesTheDisappearanceBoundary) {
   const auto metrics = sim::e2e::lifecycle_metrics({9.9, 12.0, 10.25, 11.99, 12.1}, 10, 12);
   EXPECT_DOUBLE_EQ(metrics.at("time_to_first_shot_s"), .25);
@@ -353,6 +370,18 @@ TEST(E2ELifecycle, ReportsNoShotAndNoDisappearanceExplicitly) {
   const auto visible = sim::e2e::lifecycle_metrics({10.5}, 10, std::nullopt);
   EXPECT_TRUE(visible.at("shots_after_disappearance").is_null());
   EXPECT_TRUE(visible.at("target_disappears_s").is_null());
+}
+
+TEST(E2ELifecycle, FiringMustStopSoonAfterTheTargetDisappears) {
+  const auto failure = [](const std::vector<double> &shots) {
+    return sim::e2e::disappearance_failure(sim::e2e::lifecycle_metrics(shots, 10, 20));
+  };
+  EXPECT_EQ(failure({11, 19.9}), "");
+  EXPECT_EQ(failure({11, 20.52}), "");  // confidence decay
+  EXPECT_NE(failure({11, 20.52, 20.9}), "");
+  EXPECT_NE(failure({11, 25, 29.9}), "");  // the held target is still there to be hit
+  EXPECT_NE(failure({}), "");              // never fired: nothing was tested
+  EXPECT_NE(failure({20.1}), "");
 }
 
 TEST(E2ELocalization, RejectsParkedDriftDespitePerfectShotScores) {
@@ -417,26 +446,31 @@ TEST(E2EClock, BackwardsClockFails) {
                    }),
                std::runtime_error);
 }
+namespace {
+// Keys as Scorer writes them; test_e2e_referee checks that it does.
+cb::Json scored_shot(double tracker_m, double gimbal_yaw_deg) {
+  return {{"miss_breakdown", {{"tracker", {tracker_m, .0, .3}}}},
+          {"gimbal_yaw_error_deg", gimbal_yaw_deg}, {"gimbal_pitch_error_deg", .1}};
+}
+const std::vector<cb::Json> kBadHead{{{"segment", "s"}, {"head_tf_error_deg", 5.}}};
+}  // namespace
 TEST(E2EDiagnostics, MapErrorNeverDiagnosed) {
   EXPECT_TRUE(sim::e2e::diagnosis(
-                  {{{"segment", "s"}, {"localization_error_m", 2.}}}, "s",
-                  {{{"aim_off_panel_m", .01}, {"barrel_off_aim_deg", .2}}})
+                  {{{"segment", "s"}, {"localization_error_m", 2.}}}, "s", {scored_shot(.01, .2)})
                   .is_null());
 }
-TEST(E2EDiagnostics, AimBeforeStampsAndBarrel) {
-  auto result = sim::e2e::diagnosis(
-      {{{"segment", "s"}, {"head_tf_error_deg", 5.}}}, "s",
-      {{{"aim_off_panel_m", .5}, {"barrel_off_aim_deg", 5.}}});
-  EXPECT_EQ(result.get<std::string>().find("target_tracker"), 0U);
+TEST(E2EDiagnostics, TrackerThenStampsThenGimbal) {
+  const auto blamed = [](const auto &route, const cb::Json &record) {
+    return sim::e2e::diagnosis(route, "s", {record}).template get<std::string>();
+  };
+  EXPECT_EQ(blamed(kBadHead, scored_shot(.5, 5)).find("target_tracker"), 0U);
+  EXPECT_EQ(blamed(kBadHead, scored_shot(.01, 5)).find("pose/TF"), 0U);
+  EXPECT_EQ(blamed(std::vector<cb::Json>{}, scored_shot(.01, 5)).find("MCB/gimbal"), 0U);
 }
-TEST(E2EDiagnostics, StampsBeforeBarrel) {
-  std::vector<cb::Json> shots{
-      {{"aim_off_panel_m", .01}, {"barrel_off_aim_deg", 5.}}};
-  EXPECT_EQ(sim::e2e::diagnosis({{{"segment", "s"}, {"head_tf_error_deg", 5.}}},
-                                "s", shots)
-                .get<std::string>()
-                .find("pose/TF"),
-            0U);
-  EXPECT_EQ(sim::e2e::diagnosis({}, "s", shots).get<std::string>().find("MCB"),
-            0U);
+TEST(E2EDiagnostics, NamesTheHopsItCouldNotMeasure) {
+  const std::vector<cb::Json> renode{{{"hit", false}, {"miss_breakdown", {{"none", "no target"}}}}};
+  EXPECT_TRUE(sim::e2e::diagnosis({}, "s", renode).is_null());
+  EXPECT_EQ(sim::e2e::unmeasured_hops({}, "s", renode),
+            (cb::Json{"tracker", "head TF", "gimbal"}));
+  EXPECT_EQ(sim::e2e::unmeasured_hops(kBadHead, "s", {scored_shot(.01, .2)}), cb::Json::array());
 }

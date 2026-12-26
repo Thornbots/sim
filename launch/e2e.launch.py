@@ -49,6 +49,7 @@ from launch.event_handlers import OnProcessExit, OnShutdown
 from launch.events import Shutdown
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, LaunchConfiguration, PythonExpression
+from launch.utilities import perform_substitutions
 from launch_ros.actions import Node, SetParameter, SetParametersFromFile
 from launch_ros.parameter_descriptions import ParameterValue
 from sim.auto_explore import SPAWN_YAW
@@ -247,14 +248,34 @@ def _barrier_nodes(stage):
     return nodes
 
 
-def _tests(context):
+# With run_tests:=true the suite launches the stack itself, so every argument is one of:
+# a suite option, passed on to that stack, or refused when it is not its default.
+SUITE_OPTIONS = {
+    'run_tests', 'stage', 'backend', 'speeds', 'paths', 'pose_latency_s', 'real_time_factor',
+    'duration', 'log_dir', 'headless', 'projectile_balls', 'armor_hit_blinks', 'firmware_fixes',
+    'lockstep', 'pytest_args'}
+STACK_ARGS = {
+    'amcl_seed', 'red_delay_s', 'detector_seed', 'detector_noise', 'firmware_binary', 'foxglove',
+    'referee_hud', 'mcb_device_link', 'producer_chains', 'epoch_startup_timeout_s'}
+REFUSED_ARGS = {
+    # Transport fixtures and startup diagnostics: the scores assume neither.
+    'deterministic_epoch_zero', 'uart_deterministic', 'uart_relay_fixture', 'uart_baud',
+    'mcb_read_delay_ms', 'epoch_coordinator_delay_s',
+    # The suite sets these itself, target_* per cell.
+    'harness_chain', 'epoch_readiness_extra', 'target_speed', 'target_spin_hz'}
+
+
+def _changed(context, defaults, names):
     config = context.launch_configurations
-    if (config['deterministic_epoch_zero'] not in ('', 'auto') or
-            config['uart_deterministic'] not in ('', 'auto') or
-            _is_true(context, 'uart_relay_fixture') or
-            config['uart_baud'] != '115200' or config['mcb_read_delay_ms'] != '0'):
-        raise RuntimeError('UART fixture/baud overrides require run_tests:=false; '
-                           'suite does not forward them')
+    return [name for name in sorted(names) if config[name] != defaults[name]]
+
+
+def _tests(context, defaults):
+    config = context.launch_configurations
+    refused = _changed(context, defaults, REFUSED_ARGS)
+    if refused:
+        raise RuntimeError(f"{', '.join(refused)} would not reach the suite's own stack; "
+                           'use run_tests:=false')
     cmd = [*suite_command('e2e_suite'), '--stage', config['stage'],
            '--backend', config['backend']]
     for arg, opt in (('speeds', '--e2e-speeds'), ('paths', '--e2e-paths'),
@@ -272,8 +293,7 @@ def _tests(context):
         cmd.append('--no-firmware-fixes')
     if not _is_true(context, 'lockstep'):
         cmd.append('--no-lockstep')
-    # The suite starts its own stack; these vary the encounter between runs.
-    for arg in ('amcl_seed', 'red_delay_s', 'detector_seed', 'detector_noise'):
+    for arg in _changed(context, defaults, STACK_ARGS):
         cmd += ['--stack-arg', f'{arg}:={config[arg]}']
     cmd += config['pytest_args'].split()
     tests = ExecuteProcess(cmd=cmd, name='e2e_tests', output='screen',
@@ -649,7 +669,9 @@ def generate_launch_description():
 
     def entry(context):
         if _is_true(context, 'run_tests'):
-            return _tests(context)
+            return _tests(context, {
+                action.name: perform_substitutions(context, action.default_value)
+                for action in description.entities if isinstance(action, DeclareLaunchArgument)})
         _resolve_modes(context)
         # Leave shutdown escalation to the process supervisors. DDS reader/writer cleanup
         # may take longer than launch's interactive defaults on a loaded host.
@@ -658,7 +680,7 @@ def generate_launch_description():
                      if _uart_coordinated(context) else [])
         return guards + _sim(context) + transport + stack(context)
 
-    return LaunchDescription([
+    description = LaunchDescription([
         DeclareLaunchArgument('deterministic_epoch_zero', default_value='auto',
                               description='Paused-at-zero startup behind a readiness barrier; '
                                           'auto follows coordinated UART'),
@@ -741,3 +763,4 @@ def generate_launch_description():
         # Shutdown (gz sim survived its ruby wrapper, 2026-09-29).
         OpaqueFunction(function=entry),
     ])
+    return description

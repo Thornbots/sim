@@ -29,6 +29,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -88,8 +89,10 @@ public:
       throw std::invalid_argument("epoch_zero_startup requires strict_startup");
     }
     const bool hold_at_start = strict_startup_ || sdf->Get<bool>("hold_at_start", false).first;
-    released_ns_ = hold_at_start ? 0 : kFree;
-    node_.Subscribe(release, &LockstepGate::OnRelease, this);
+    release_->ns = hold_at_start ? 0 : kFree;
+    const std::function<void(const gz::msgs::Time &)> on_release =
+      [state = release_](const gz::msgs::Time & msg) {state->set(msg);};
+    node_.Subscribe(release, on_release);
     gzmsg << "LockstepGate: releases on " << release << ", "
           << (hold_at_start ? "held" : "free") << " until the first" << std::endl;
   }
@@ -98,7 +101,7 @@ public:
   {
     if (*stopping_) {return;}
     const int64_t t = std::chrono::duration_cast<std::chrono::nanoseconds>(info.simTime).count();
-    std::unique_lock<std::mutex> lock(mutex_);
+    std::unique_lock<std::mutex> lock(release_->mutex);
     // Paused updates must return so scene/create services can finish startup.
     if (epoch_zero_pending_) {
       if (!info.paused || t != 0) {
@@ -120,7 +123,7 @@ public:
         events_->Emit<gz::sim::events::Stop>();
         return;
       }
-      if (released_ns_ > 0) {
+      if (release_->ns > 0) {
         epoch_zero_pending_ = false;
         events_->Emit<gz::sim::events::Pause>(false);
       } else {
@@ -129,22 +132,24 @@ public:
       return;
     }
     if (info.paused) {return;}
-    if (t < released_ns_) {
+    if (t < release_->ns) {
       return;
     }
     held_pub_.Publish(to_msg(t));
     const auto wait = std::chrono::duration_cast<std::chrono::steady_clock::duration>(max_wait_);
     // Silence is measured from the later of this hold and the last release (a repeat counts).
-    heard_ = std::max(heard_, std::chrono::steady_clock::now());
+    release_->heard = std::max(release_->heard, std::chrono::steady_clock::now());
     // Wait in short slices so a stop request is noticed within 10 ms.
-    while (released_ns_ <= t && !*stopping_ && std::chrono::steady_clock::now() < heard_ + wait) {
-      cv_.wait_until(lock, std::min(heard_ + wait, std::chrono::steady_clock::now() +
-        std::chrono::milliseconds(10)));
-      if (strict_startup_ && released_ns_ <= t && !*stopping_) {held_pub_.Publish(to_msg(t));}
+    while (release_->ns <= t && !*stopping_ &&
+      std::chrono::steady_clock::now() < release_->heard + wait)
+    {
+      release_->changed.wait_until(lock, std::min(release_->heard + wait,
+        std::chrono::steady_clock::now() + std::chrono::milliseconds(10)));
+      if (strict_startup_ && release_->ns <= t && !*stopping_) {held_pub_.Publish(to_msg(t));}
     }
     // Stop was delivered by the server. Re-emitting it races the render thread's join.
     if (*stopping_) {return;}
-    const bool released = released_ns_ > t;
+    const bool released = release_->ns > t;
     if (!released) {
       ++timeouts_;
       if (strict_startup_) {
@@ -157,28 +162,34 @@ public:
       gzerr << "LockstepGate: lockstep timeout " << timeouts_ << " held at " << t * 1e-9
             << " s; running free until the next release" << std::endl;
       timeout_pub_.Publish(to_msg(t));
-      released_ns_ = kFree;
+      release_->ns = kFree;
     }
   }
 
 private:
-  void OnRelease(const gz::msgs::Time & msg)
+  // What the release callback sets, on gz-transport's own thread. Shared with the callback:
+  // unsubscribing does not wait for one already running, so it may outlive the gate.
+  struct Release
   {
-    const int64_t ns = msg.sec() * 1000000000LL + msg.nsec();
+    void set(const gz::msgs::Time & msg)
     {
-      std::lock_guard<std::mutex> lock(mutex_);
-      released_ns_ = ns;  // one in-order publisher; a release behind gz holds at the next step
-      heard_ = std::chrono::steady_clock::now();
+      {
+        std::lock_guard<std::mutex> lock(mutex);
+        // One in-order publisher; a release behind gz holds at the next step.
+        ns = msg.sec() * 1000000000LL + msg.nsec();
+        heard = std::chrono::steady_clock::now();
+      }
+      changed.notify_all();
     }
-    cv_.notify_all();
-  }
+
+    std::mutex mutex;
+    std::condition_variable changed;
+    int64_t ns = kFree;
+    std::chrono::steady_clock::time_point heard{};  // last release, or this hold's start
+  };
 
   gz::transport::Node::Publisher held_pub_, timeout_pub_;
   std::chrono::duration<double> max_wait_{2.0};
-  std::chrono::steady_clock::time_point heard_{};  // last release, or this hold's start
-  std::mutex mutex_;  // gz-transport calls OnRelease on its own thread
-  std::condition_variable cv_;
-  int64_t released_ns_ = kFree;
   int timeouts_ = 0;
   bool strict_startup_ = false;
   bool epoch_zero_pending_ = false;
@@ -186,7 +197,7 @@ private:
   gz::sim::EventManager * events_ = nullptr;
   std::shared_ptr<std::atomic<bool>> stopping_ = std::make_shared<std::atomic<bool>>(false);
   gz::common::ConnectionPtr stop_conn_;
-  // Destroy transport callbacks before the mutex and release state.
+  std::shared_ptr<Release> release_ = std::make_shared<Release>();
   gz::transport::Node node_;
 };
 

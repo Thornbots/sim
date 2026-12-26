@@ -10,6 +10,12 @@
   (`estimation.launch.py cv_source:=images`). The node now requires it, so the
   bench had stopped at its first frame. A test that needs no ONNX model checks
   that the node answers a frame with the bench's parameters.
+- Pass `firmware_binary`, `foxglove`, `referee_hud`, `mcb_device_link`,
+  `producer_chains` and `epoch_startup_timeout_s` to the stack an E2E suite
+  launches. They were dropped, so a suite scored the default firmware under the
+  requested ELF's name. Arguments the suite cannot honour, such as
+  `target_speed`, now fail the launch. `lifecycle_check.sh` no longer names the
+  hosted ELF for `BACKEND=renode`.
 - Stop `ros2 run` behind an `env NAME=value` prefix with a group SIGINT in
   `sim::LaunchTree`. It matched only a bare `ros2 run`, so `test_mcb_bridge_pty`
   waited out two 15 s timeouts and SIGKILLed the bridge (32 s to 2 s). The debug
@@ -22,6 +28,9 @@
   Gazebo shows a role badge and live referee HP above each robot
   (`referee_hud:=false` hides the overlay). The chassis lights go dark
   at zero HP. See [team look](README.md#team-look).
+- Launch the firmware `run_mcb_firmware.sh` has just built. It built the hosted
+  ELF from the worktree, then launched the Renode backend or the container
+  workspace's older build. `backend:=renode` now needs `firmware_binary:=`.
 - Report "MCB firmware exited (code)" when the firmware has died between ticks.
   The next tick's write raised SIGPIPE, which killed the Gazebo server with no
   message.
@@ -36,6 +45,11 @@
 - Discard and count board UART bytes when the Jetson PTY is full, as the hosted
   firmware does. `mcb_type_c` treated it as fatal, so a stopped UART bridge
   ended uncoordinated Renode runs (`mcb.launch.py`) within seconds.
+- Score AMCL drift scenarios on `map->root` error against ground truth, and
+  take liveness from the backend's own pose. `noise_correction` and the
+  cornering scenarios judged only how far the correction moved, so a stalled
+  AMCL scored perfectly. `jerk_with_motion` passed any correction of at most
+  0.4 m, including none; it now needs the pose within 0.7x the jerk of truth.
 - Wait up to 120 s, not 10 s, for Renode's control server: a loaded host timed
   out `mcb_match` bring-up.
 - Deliver each lockstep scan and the clock sample at a hold to readers that
@@ -50,6 +64,9 @@
 - `cv_target_emulator` skips target samples older than its odometry or joint
   history. It placed them with the oldest pose it had, which put the first frame
   up to centimetres off and failed `test_cv_target_emulator` at random.
+- Fail `mcb_parked`'s disappearance cell when firing goes on more than 0.80 s
+  after the target is hidden, or never started. The hidden target stays in
+  place, so a robot that kept firing scored a high hit rate and passed.
 - `pose_consumed` names the input or TF that still holds a POSE after 5 s.
 - Release the boot hold only once the EKF answers a parameter request. It was
   released when the EKF's output appeared, which is before the EKF creates its
@@ -58,6 +75,10 @@
 - Let `OpponentMover`'s path callback outlive it. gz-transport can still be
   running a callback when its node is destroyed, so a path arriving as Gazebo
   stopped used freed samples and could crash the server.
+- Give a bench or `mcb_parked` cell the same target spin whatever `speeds:=`
+  selects. Spin came from the requested sweep's bounds, so `speeds:='0.5 1'`
+  ran speed 1 at 1.00 Hz against limits recorded at 1.86 Hz. Default sweeps are
+  unchanged. `estimation.jsonl` records `spin_hz`.
 - Hold AMCL to lockstep in every producer-chain E2E stage. AMCL answers every
   scan, `map_pose_publisher` uses an answer only 50 ms after its scan and waits
   for it, and AMCL starts from the spawn prior at 5 s with `amcl_seed`. AMCL's
@@ -72,6 +93,10 @@
   frames our robot and the nearest opponent at native resolution, smoothed in
   sim time, so MCB and localization videos need no digital zoom.
   `record_e2e.py capture --camera preset` keeps the fixed view.
+- Compare the drift suite's `backend:=none` with truth in field coordinates. It
+  subtracted the spawn from truth only, so every truth error was 1.84 m too
+  large: four cornering scenarios always failed, and `noise_correction` could
+  not. Scenarios now fail at once if the estimate does not start on truth.
 - Shift `pose_emulator`'s odometry for `~/trigger_jerk` only if Gazebo confirms
   the teleport, and only from the first sample after it. A refused teleport had
   stepped odometry and still answered success, and queued samples from before a
@@ -82,6 +107,9 @@
   It took the nearest 100 Hz sample, which moved detections by up to 11 cm at 3 m
   while the chassis spun at 3π rad/s. Only interactive `spawn_target:=true` runs
   use this node.
+- Keep every scenario's log with `restart_sim:=true` (`stack_N.log`). Each stack
+  overwrote `stack.log`, so an unclean teardown in any scenario but the last
+  was reported as a clean PASS.
 - Reject `compare_runs` comparisons with no shared records, malformed trace
   objects or missing object fields. Keep optional outputs optional and report
   which absent/empty files were not compared; require finite numeric tolerance.
@@ -92,6 +120,10 @@
   no-MCB aim bench withholds the shots the firmware withholds. It used planner
   defaults, which leave the hold off. A test compares the tuning with the
   firmware source.
+- Diagnose low-hit E2E segments from fields the scorer writes: the match
+  breakdown's tracker error and the hosted gimbal's error off its setpoint. It
+  read two fields nothing wrote, so only head TF or no shots could be named.
+  `unmeasured_hops` lists hops without data, such as the gimbal under Renode.
 - Publish one run summary for every guarded integration suite. Use its verdict
   for the runner exit status and the recording banner.
 - Run the gz server as sim's `gz_server`, which takes SIGINT/SIGTERM off gz's
@@ -99,11 +131,18 @@
   shutdown and need SIGKILL, failing an otherwise passing run.
 - Show the map, lidar and color-coded pose trails alongside the Gazebo
   driving area in the localization drift and EKF suites and their videos.
+- Spawn the robot on the blue start pad of the selected world. With
+  `world:=…/Spooky_Scrim_2v2.sdf` it appeared at the Season 2 start, 0.96 m
+  outside that field.
 - Show fading hit and miss traces in the aim bench's RViz view.
 - Fail parked bench cells if a launcher exit in the scoring window goes unscored.
 - Launch scored Sentry shots 0.042 rad below the bore, the robot-fitted
   `SHOT_PITCH_DOWN_BIAS` the firmware already aims against. Sim shots had flown
   that far high (about 7 cm at 1.6 m), putting spin-phase shots over the top edge.
+- Correct five README statements: the `long_park_patrol` command, the camera's
+  side of the muzzle (left, not right), the E2E stall limit (90 s), that the
+  MCB does not gate fire on detection age, and Foxglove's default in
+  `mcb.launch.py`.
 - Shrink ghost hulls to 0.65 so no hull part hides a ghost's armor (E27 R42).
   At 0.75 the hull covered half of `armor_0`, turning face-on hits into hull
   contacts once per ghost revolution.
@@ -114,6 +153,9 @@
 - Darken defeated robots' armor, suppress their truth detections, and exempt
   friendly contacts from damage in `mcb_match`. Report referee credits and
   geometric accuracy separately.
+- Let `LockstepGate`'s release callback outlive it, as `OpponentMover`'s path
+  callback now does. A release arriving as Gazebo stopped could use a freed
+  mutex and crash the server.
 - Apply sentry referee heat to both firmware backends and enforce the launcher
   lock at physical projectile exit.
 - Score cold aim bench cases against the firmware's chosen mode, the sentry

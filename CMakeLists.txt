@@ -567,6 +567,7 @@ if(BUILD_TESTING)
   target_link_libraries(test_combat combat Eigen3::Eigen)
   ament_add_gtest(test_cv_bench test/cpp/test_cv_bench.cpp)
   target_include_directories(test_cv_bench PRIVATE include)
+  ament_target_dependencies(test_cv_bench rclcpp)
   target_compile_definitions(test_cv_bench PRIVATE SIM_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(test_cv_bench Eigen3::Eigen nlohmann_json::nlohmann_json tinyxml2::tinyxml2)
   target_link_libraries(test_cv_bench cv_head_aim_core)
@@ -630,6 +631,13 @@ if(BUILD_TESTING)
   target_link_options(test_opponent_mover_teardown PRIVATE -fsanitize=address)
   target_link_libraries(test_opponent_mover_teardown
     gz-sim::core gz-plugin::register gz-transport::core gz-msgs::core)
+  ament_add_gtest(test_lockstep_gate_teardown test/cpp/test_lockstep_gate_teardown.cpp TIMEOUT 120
+    ENV "ASAN_OPTIONS=detect_leaks=0")
+  target_compile_features(test_lockstep_gate_teardown PRIVATE cxx_std_17)
+  target_compile_options(test_lockstep_gate_teardown PRIVATE -fsanitize=address)
+  target_link_options(test_lockstep_gate_teardown PRIVATE -fsanitize=address)
+  target_link_libraries(test_lockstep_gate_teardown
+    gz-sim::core gz-plugin::register gz-transport::core gz-msgs::core)
   ament_add_gtest(test_combat_visuals test/cpp/test_combat_visuals.cpp)
   target_link_libraries(test_combat_visuals combat_visuals gz-transport::core)
   ament_add_gtest(test_pose_emulator_jerk test/cpp/test_pose_emulator_jerk.cpp TIMEOUT 90)
@@ -679,6 +687,8 @@ if(BUILD_TESTING)
   ament_add_gtest(test_target_odometry test/cpp/test_target_odometry.cpp)
   target_include_directories(test_target_odometry PRIVATE include)
   ament_target_dependencies(test_target_odometry builtin_interfaces dji_serial_bridge nav_msgs)
+  ament_add_gtest(test_drift_score test/cpp/test_drift_score.cpp)
+  target_include_directories(test_drift_score PRIVATE include)
   ament_add_gtest(test_pose_history test/cpp/test_pose_history.cpp)
   target_include_directories(test_pose_history PRIVATE include)
   target_link_libraries(test_pose_history pose_history Eigen3::Eigen)
@@ -700,10 +710,19 @@ if(BUILD_TESTING)
   ament_add_pytest_test(sim_image_bench_depth test/test_image_bench_depth.py TIMEOUT 90
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     ENV "PYTEST_ADDOPTS=-p no:anyio")
+  ament_add_pytest_test(sim_world_spawn test/test_world_spawn.py TIMEOUT 120
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    ENV "PYTEST_ADDOPTS=-p no:anyio")
   ament_add_pytest_test(sim_onnx_armor test/test_onnx_armor_inference.py TIMEOUT 120
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     ENV "PYTEST_ADDOPTS=-p no:anyio")
+  ament_add_pytest_test(sim_e2e_launch_args test/test_e2e_launch_args.py TIMEOUT 120
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    ENV "PYTEST_ADDOPTS=-p no:anyio")
   ament_add_pytest_test(sim_dds_switch test/test_dds_switch.py TIMEOUT 60
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    ENV "PYTEST_ADDOPTS=-p no:anyio")
+  ament_add_pytest_test(sim_run_mcb_firmware test/test_run_mcb_firmware.py TIMEOUT 60
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     ENV "PYTEST_ADDOPTS=-p no:anyio")
   ament_add_pytest_test(sim_record_e2e test/test_record_e2e.py TIMEOUT 60

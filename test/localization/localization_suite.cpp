@@ -14,6 +14,7 @@
 
 #include "diagnostic_msgs/msg/diagnostic_array.hpp"
 #include "dji_serial_bridge/msg/ref_sys_status.hpp"
+#include "geometry_msgs/msg/pose_with_covariance_stamped.hpp"
 #include "geometry_msgs/msg/twist.hpp"
 #include "nav_msgs/msg/odometry.hpp"
 #include "rcl_interfaces/srv/get_parameters.hpp"
@@ -21,6 +22,7 @@
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/joint_state.hpp"
 #include "sensor_msgs/msg/laser_scan.hpp"
+#include "sim/drift_score.hpp"
 #include "sim/gazebo_helpers.hpp"
 #include "sim/field.hpp"
 #include "sim/match_scenario.hpp"
@@ -59,7 +61,7 @@ using Leg = std::array<double, 3>;
 using Clock = std::chrono::steady_clock;
 namespace timing = sim::suite_timing;
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kMaxDelta = 0.40;
+constexpr double kMaxDelta = sim::drift::kMaxTruthError;
 constexpr char kLogDir[] = "/tmp/localization_drift_tests";
 struct Options {
   std::string suite = "drift", backend = "amcl", scenario, rtf = "0";
@@ -163,8 +165,9 @@ public:
     truth_sub = create_subscription<nav_msgs::msg::Odometry>(
         "/sim/raw_odom", 10,
         [this](nav_msgs::msg::Odometry::ConstSharedPtr msg) {
-          // Blank-map backends boot at the spawn, so their frames start there.
-          const bool booted = options.backend == "none" || options.backend == "mapping";
+          // A blank map starts at the spawn. `none` reports field coordinates: its
+          // navigation pose adds the referee start, which the launch puts at the spawn.
+          const bool booted = options.backend == "mapping";
           truth = Point{msg->pose.pose.position.x - (booted ? options.spawn_x : 0.0),
                         msg->pose.pose.position.y - (booted ? options.spawn_y : 0.0)};
           const auto &q = msg->pose.pose.orientation;
@@ -185,9 +188,23 @@ public:
             head_range[1] = std::max(head_range[1], *head_yaw);
           }
         });
+    // The map backend's own output: /scan comes from upstream of it.
+    if (options.backend == "amcl" || options.backend == "mapping") {
+      backend_sub = create_subscription<geometry_msgs::msg::PoseWithCovarianceStamped>(
+          options.backend == "amcl" ? "/amcl_pose" : "/pose", 10,
+          [this](geometry_msgs::msg::PoseWithCovarianceStamped::ConstSharedPtr msg) {
+            backend_stamp = rclcpp::Time(msg->header.stamp).seconds();
+          });
+    }
     reset_yaw_range();
   }
   std::string parent, child;
+  std::optional<double> backend_stamp;
+  // Why the localization under test stopped working since `started`; empty if it has not.
+  std::string stalled(double started, int scans_before) {
+    if (backend_sub) return sim::drift::backend_stall(backend_stamp, started, now_s());
+    return scan_count > scans_before ? "" : "scan count did not advance";
+  }
   tf2_ros::Buffer buffer;
   tf2_ros::TransformListener listener;
   rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr command;
@@ -427,6 +444,7 @@ private:
   rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr scan_sub, raw_scan_sub;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr truth_sub;
   rclcpp::TimerBase::SharedPtr referee_timer;
+  rclcpp::Subscription<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr backend_sub;
   rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr joint_sub;
 };
 std::unique_ptr<sim::LaunchTree> sim_tree, actor_tree;
@@ -537,7 +555,9 @@ std::unique_ptr<Stack> run_stack(bool noise,
       args[p.get_name()] = p.value_to_string();
     }
     stack->robot = std::make_unique<sim::LaunchTree>(
-        "stack", launch_command(args), std::string(kLogDir) + "/stack.log");
+        "stack", launch_command(args),
+        // One log each: run_suite.sh checks them all after the run.
+        std::string(kLogDir) + "/stack_" + std::to_string(++robot_runs) + ".log");
     return stack;
   }
   if (sim_tree &&
@@ -706,14 +726,6 @@ bool ready(Scenario &sc, Helper &helper) {
   }
   return ok;
 }
-bool correction_ready(Scenario &sc, Helper &helper, std::optional<Pose> &p) {
-  p = helper.wait_correction(45.0);
-  if (!p) {
-    sc.result(false, helper.parent + "->" + helper.child +
-                         " never became available within 45s");
-  }
-  return p.has_value();
-}
 void reposition(Helper &helper) {
   helper.drive(0.0, options.speed, kLoopSide / 2 / options.speed);
   helper.drive(-options.speed, 0.0, kLoopSide / 2 / options.speed);
@@ -723,6 +735,27 @@ std::optional<double> truth_error(Helper &helper) {
   return root && helper.truth
              ? std::optional<double>(distance(*root, *helper.truth))
              : std::nullopt;
+}
+// Before any fault: an estimate already off truth means the two are in different frames.
+bool starts_on_truth(Scenario &sc, Helper &helper) {
+  constexpr double kMaxStartError = 0.25;
+  const auto error = truth_error(helper);
+  sc.log("truth error before driving = " + (error ? fixed(*error) + " m" : "unavailable"));
+  if (!error || *error > kMaxStartError) {
+    sc.result(false, "the estimate does not start on ground truth (limit " +
+                         fixed(kMaxStartError, 2) + " m): frame mismatch or failed startup");
+    return false;
+  }
+  return true;
+}
+bool correction_ready(Scenario &sc, Helper &helper, std::optional<Pose> &p) {
+  p = helper.wait_correction(45.0);
+  if (!p) {
+    sc.result(false, helper.parent + "->" + helper.child +
+                         " never became available within 45s");
+    return false;
+  }
+  return starts_on_truth(sc, helper);
 }
 bool truth_scored() {
   return options.backend == "none" || options.backend == "mapping";
@@ -772,26 +805,34 @@ void noise_correction(Scenario &sc) {
          "tracing it");
   const auto edge = helper.parent + "->" + helper.child,
              metric = truth_scored() ? "truth error" : "|" + edge + " xy|";
-  std::vector<double> samples;
+  std::vector<double> samples, errors_m;
+  const int scans_before = helper.scan_count;
   const double t0 = helper.now_s();
   size_t i = 0;
   while (helper.now_s() - t0 < 30.0) {
     const auto leg = loop_legs()[i++ % 4];
     helper.drive(leg[0], leg[1], leg[2]);
     const auto p_now = helper.correction();
+    const auto truth = truth_error(helper);
+    if (truth) errors_m.push_back(*truth);
     const auto mag =
         truth_scored()
-            ? truth_error(helper)
+            ? truth
             : (p_now
                    ? std::optional<double>(std::hypot((*p_now)[0], (*p_now)[1]))
                    : std::nullopt);
     if (mag) {
       samples.push_back(*mag);
       sc.log("t=" + elapsed(helper.now_s() - t0) + "s  " + metric + "=" +
-             fixed(*mag) + " m");
+             fixed(*mag) + " m" +
+             (truth && !truth_scored() ? "  ground_truth_error=" + fixed(*truth) + " m" : ""));
     }
   }
-  if (samples.size() < 3) {
+  if (const auto stall = helper.stalled(t0, scans_before); !stall.empty()) {
+    sc.result(false, stall);
+    return;
+  }
+  if (samples.size() < 3 || errors_m.size() < 3) {
     sc.result(false, "too few " + metric + " samples (" +
                          std::to_string(samples.size()) +
                          ") to assess boundedness");
@@ -804,9 +845,12 @@ void noise_correction(Scenario &sc) {
                max_mag = *std::max_element(samples.begin(), samples.end()),
                growth = second / std::max(first, 1e-6);
   const auto errors = log_errors(stack->log_text());
+  // Growth alone passes a constant error of any size.
+  const double worst = *std::max_element(errors_m.begin(), errors_m.end());
   sc.result(
-      growth < 2.0 && errors.empty(),
-      "max " + metric + "=" + fixed(max_mag) + " m, first_half_max=" +
+      growth < 2.0 && worst < kMaxDelta && errors.empty(),
+      "max truth error=" + fixed(worst) + " m (threshold 0.4), max " + metric + "=" +
+          fixed(max_mag) + " m, first_half_max=" +
           fixed(first) + ", second_half_max=" + fixed(second) +
           ", growth_ratio=" + fixed(growth, 2) +
           " (threshold 2.0), log_errors=" + std::to_string(errors.size()));
@@ -901,7 +945,7 @@ void cornering(Scenario &sc, const std::string &obstacle, double accel = -1.0) {
   }
   const auto metric =
       truth_scored() ? "truth error" : "|" + edge + " - pre-loop " + edge + "|";
-  std::vector<double> samples;
+  std::vector<double> samples, errors_m;
   helper.reset_yaw_range();
   const double t0 = helper.now_s();
   size_t i = 0;
@@ -910,29 +954,29 @@ void cornering(Scenario &sc, const std::string &obstacle, double accel = -1.0) {
     helper.drive(leg[0], leg[1], leg[2], accel);
     helper.spin_for(1.0);
     const auto now = helper.correction();
+    const auto truth = truth_error(helper);
+    if (truth) errors_m.push_back(*truth);
     const auto delta =
         truth_scored()
-            ? truth_error(helper)
+            ? truth
             : (now ? std::optional<double>(distance(xy(*now), xy(*p)))
                    : std::nullopt);
     if (delta) {
       samples.push_back(*delta);
-      const auto truth = truth_scored() ? std::nullopt : truth_error(helper);
       sc.log("t=" + elapsed(helper.now_s() - t0) + "s  " + metric + "=" +
              fixed(*delta) + " m" +
-             (truth ? "  ground_truth_error=" + fixed(*truth) + " m" : ""));
+             (truth && !truth_scored() ? "  ground_truth_error=" + fixed(*truth) + " m" : ""));
     }
   }
   sc.log("over the loop, every message: " + helper.yaw_ranges());
-  if (samples.size() < 3) {
+  if (samples.size() < 3 || errors_m.size() < 3) {
     sc.result(false, "too few " + metric + " samples (" +
                          std::to_string(samples.size()) +
                          ") to assess boundedness");
     return;
   }
-  if (helper.scan_count <= scans_before) {
-    sc.result(false, "scan count did not advance while driving the loop -- "
-                     "backend may have stalled");
+  if (const auto stall = helper.stalled(t0, scans_before); !stall.empty()) {
+    sc.result(false, stall + " (cornering loop)");
     return;
   }
   if (obstacle == "actors" && (!actor_tree || !actor_tree->alive())) {
@@ -949,9 +993,11 @@ void cornering(Scenario &sc, const std::string &obstacle, double accel = -1.0) {
   const std::string note = obstacle == "box"      ? " past the obstacle"
                            : obstacle == "actors" ? " among moving actors"
                                                   : "";
+  // A correction that never moves scores a perfect `metric`, however lost the robot is.
+  const double worst = *std::max_element(errors_m.begin(), errors_m.end());
   sc.result(
-      maximum < kMaxDelta && errors.empty(),
-      "max " + metric + " = " + fixed(maximum) +
+      maximum < kMaxDelta && worst < kMaxDelta && errors.empty(),
+      "max truth error = " + fixed(worst) + " m, max " + metric + " = " + fixed(maximum) +
           " m over 30s driving the cornering loop" + note +
           " (threshold 0.4 m), log_errors=" + std::to_string(errors.size()));
 }
@@ -976,6 +1022,8 @@ void jerk_with_motion(Scenario &sc) {
   reposition(helper);
   sc.log("repositioned to the loop's start corner (-x, +y) before "
          "tracing it");
+  const double t0 = helper.now_s();
+  const int scans_before = helper.scan_count;
   int passed = 0;
   std::string summary;
   const auto edge = helper.parent + "->" + helper.child;
@@ -1019,15 +1067,22 @@ void jerk_with_motion(Scenario &sc) {
     } else {
       sc.log(edge + " unavailable after driving to next corner");
     }
-    const double threshold = magnitude * 0.3;
-    if (delta > threshold || delta <= kMaxDelta) {
+    // The size of the correction says nothing about where it put the robot. As in the
+    // cornering loop, let scan and TF settle before scoring against truth.
+    const auto moving_error = truth_error(helper);
+    helper.spin_for(1.0);
+    const auto error = truth_error(helper);
+    sc.log("truth error on arrival " + (moving_error ? fixed(*moving_error) : "None") +
+           " m, after 1 s " + (error ? fixed(*error) : "None") + " m");
+    const double limit = sim::drift::jerk_limit(magnitude);
+    if (error && *error < limit) {
       ++passed;
     }
     summary += (summary.empty() ? "" : "; ") + std::string("trial ") +
-               std::to_string(trial) + ": delta " + fixed(delta) +
-               " m after one leg (threshold " + fixed(threshold) +
-               " m = 0.3x applied jerk " + fixed(magnitude) +
-               " m, OR within MAX_DELTA_THRESHOLD 0.4 m)";
+               std::to_string(trial) + ": truth error " +
+               (error ? fixed(*error) : std::string("unavailable")) + " m after one leg and 1 s (limit " +
+               fixed(limit) + " m for a " + fixed(magnitude) + " m jerk), " + edge + " moved " +
+               fixed(delta) + " m";
   }
   sc.log("--- extra lap around the square after all 8 trials ---");
   for (const auto &leg : loop_legs()) {
@@ -1035,6 +1090,10 @@ void jerk_with_motion(Scenario &sc) {
   }
   const auto p = helper.correction(5.0);
   sc.log(edge + " after extra lap = " + (p ? pose_string(*p) : "None"));
+  if (const auto stall = helper.stalled(t0, scans_before); !stall.empty()) {
+    sc.result(false, stall);
+    return;
+  }
   const auto errors = log_errors(stack->log_text());
   sc.result(
       passed == 8 && errors.empty(),
@@ -1101,9 +1160,8 @@ void odom_stuck(Scenario &sc) {
                          ") to assess liveness");
     return;
   }
-  if (helper.scan_count <= scans_before) {
-    sc.result(false, "scan count did not advance after odom went stuck -- "
-                     "backend may have stalled");
+  if (const auto stall = helper.stalled(t0, scans_before); !stall.empty()) {
+    sc.result(false, stall + " (after odom went stuck)");
     return;
   }
   double spread = 0;
@@ -1128,6 +1186,9 @@ void scan_degraded(Scenario &sc) {
   }
   if (!helper.wait_correction(45.0)) {
     sc.result(false, "correction TF never became available within 45s");
+    return;
+  }
+  if (!starts_on_truth(sc, helper)) {
     return;
   }
   std::string phase = "before";

@@ -366,7 +366,9 @@ uses raw odometry. This suite rejects `backend:=slam`: no pose graph ships,
 and its launch has no saved-map override. Use `auto.launch.py` with an
 explicit saved `map_file` for localization-mode SLAM outside this suite. For
 the bench, `only_stationary:=true` runs the stationary case, `speeds:='0.5 1'`
-picks the moving cases. `headless:=true` drops the gz GUI and rviz from
+picks the moving cases. A cell's spin depends only on its speed (2 Hz at the
+default sweep's slowest, 1 Hz at its fastest), so any subset keeps the
+conditions its limits were recorded at. `headless:=true` drops the gz GUI and rviz from
 either. `--show-args` on either launch lists the rest.
 
 `tools/run_suite.sh localization_drift|ekf|aim|tracking|mcb_parked|mcb_drive|mcb_match [args]` wraps
@@ -758,7 +760,9 @@ firmware pitches up for it. All three stages use the robot's no-patrol
 `point_to_cv_target` behavior: last-enemy and hit holds, then a look toward
 the enemy starting zone, sent as idle `CV_TARGET` points only while no target
 state is fresh (they never fire; aiming and firing are the MCB's, from the
-relayed `TargetState`). The MCB fires only on a detection no more than 0.15 s old. The MCB fixture
+relayed `TargetState`). Neither the state's confidence nor its detection age stops
+the MCB firing: it holds a state until a clear, or for 0.6 s after the last one it
+received (`AimControl` in the firmware). The MCB fixture
 (`mcb.launch.py`) and both aiming benches (`shot_hit.launch.py` and
 `estimation.launch.py`) use `idle_direction=hold` for their controlled setups.
 Reacquisition and moving hit rates still vary (ROADMAP T17). The
@@ -789,6 +793,11 @@ ros2 launch sim e2e.launch.py                                 # mcb_parked, 12 m
 ros2 launch sim e2e.launch.py speeds:='0 2' paths:=lateral duration:=15
 ros2 launch sim e2e.launch.py run_tests:=false target_speed:=2.0 target_spin_hz:=1.5
 ```
+
+The suite launches its own stack. Stack arguments such as `firmware_binary`,
+`foxglove` and `referee_hud` are passed on to it. Arguments it cannot honour
+(`target_speed`, `uart_baud` and the rest of `REFUSED_ARGS` in
+[`e2e.launch.py`](launch/e2e.launch.py)) fail the launch unless `run_tests:=false`.
 
 `mcb_parked`'s test-owned stack brings up a parked, non-spinning opponent
 and arms firmware `AutoDriveCommand` through the modeled remote after
@@ -826,15 +835,19 @@ alternative when the tracker publishes no state for the manager to consume.
 Parked shot and state rows carry the cell's `lifecycle` metrics: scoring-window
 start, disappearance boundary, time to first physical chamber exit from that
 start (null if none), total physical shots, and exits at or after disappearance
-(null for cells without disappearance). Counts use exit stamps, independently
+(null for cells without disappearance), with the last of those exits' delay. The
+disappearance cell fails unless it fired before the target was hidden and its
+last exit came within 0.80 s after: 0.55 s of confidence decay plus the feed.
+Counts use exit stamps, independently
 of delayed shot adjudication. `scores.jsonl` retains these metrics even when no
 shots or valid states exist. Parked shot rows are written after the window drains
 so they contain final counts. Time to first shot starts after settling; only
 the disappearance cell begins that window with fresh target acquisition.
 
-`shots.jsonl` in `log_dir` (`/tmp/e2e_test_logs`) splits every miss into
-the barrel's angle off the aim and the aim's distance from the panel, and
-each case prints TargetState's centre, velocity and spin error against
+`shots.jsonl` in `log_dir` (`/tmp/e2e_test_logs`) records each shot's miss, and
+with `backend:=hosted` the gimbal's error off its setpoint
+(`gimbal_yaw_error_deg`, `gimbal_pitch_error_deg`). `mcb_match` also
+[splits the miss](#shot-miss-breakdown). Each case prints TargetState's centre, velocity and spin error against
 truth. `pytest_args:='--e2e-spin 0'` holds the spin for every cell.
 Each shot record also has `panel_right_m` and `panel_up_m`: where it crossed
 the scored panel's plane, from the face centre, right as the shooter sees it
@@ -872,10 +885,10 @@ at most 0.20 m against gz truth. `parking.jsonl` records coverage and errors
 alongside chassis displacement. Bring-up waits until `map->root` exists
 (not that it has converged) before any parked scoring. `real_time_factor` reaches the test-owned stack;
 use `real_time_factor:=1` for a paced control against the unthrottled default.
-The E2E wait checks clock progress: five wall seconds without progress fails,
-backward time fails, and a window has a budget of at least 30 wall seconds
-or 20 times its sim duration. This permits deliberately slow controls;
-it does not shorten their scoring windows.
+The E2E wait checks clock progress: `Scorer::kStallWallS` (90) wall seconds without
+a new harness tick fails, longer than the coordinator's own 60 s guard so that its
+message comes first. A window has no total wall budget, so deliberately slow
+controls still score in full.
 
 - `opponent_driver` spawns `opponent_0`, a `sentry_v2` with no sensors,
   gravity or contacts, drawn with the CAD visuals and its
@@ -1047,7 +1060,10 @@ high ground, so routes cross square
 (`test_match_routes`).
 The 2026 ARCC field (`ARCC_Field_2026.sdf` and its Onshape export) is retired;
 E27 forbids reusing its geometry. `Spooky_Scrim_2v2.sdf` remains selectable with
-`world:=`.
+`world:=`; the robot then spawns on that field's blue pad, (3.692, 0), unless `x:=`
+and `y:=` say otherwise (`OTHER_BLUE_STARTS` in [`field.py`](sim/field.py)). The bringup's
+team starts are the Season 2 field's: pass `blue_start_x:=3.692 blue_start_y:=0.0` to
+`auto.launch.py` there.
 
 World-coordinate spawns, drift loops, actors and map-sweep grids keep their
 field-frame coordinates. Both teams boot facing +y (field yaw π/2,
@@ -1253,8 +1269,10 @@ suite.
 alone. The [historical measurements](docs/simulation-history-2026-11-02.md#mapping-backend-measurements) retain frame names from the previous architecture.
 
 `mapping` starts slam_toolbox on a blank map (`load_map:=false`) at map (0, 0).
-This suite spawns mapping/none at the loop centre and subtracts that spawn from
-`/sim/raw_odom` truth, so their comparison frames coincide. Its AMCL fixture spawns at blue's field start and publishes an
+This suite spawns mapping/none at the loop centre. It subtracts that spawn from
+`/sim/raw_odom` truth for mapping only: `none` reports field coordinates, since
+the launch makes the loop centre its team start. A scenario fails before any
+fault is injected if the estimate starts more than 0.25 m from truth. Its AMCL fixture spawns at blue's field start and publishes an
 explicit valid blue REF_SYS; it does not bypass the production team gate. Like `none`, it scores
 `map->root` against `/sim/raw_odom` in `noise_correction` and the
 cornering-loop scenarios; the rest watch `map->nav_odom` as under `slam`. Each
@@ -1291,39 +1309,40 @@ The suite runs them in this order.
    A growing offset would be a real problem.
 2. `noise_correction` drives the loop square under drift and jitter (slip 0.02,
    no jerks) for a fixed 30s. The second half's samples
-   must stay under 2x the first half's max. The window doesn't exit early, so
+   must stay under 2x the first half's max, and ground-truth error under
+   `kMaxDelta`. The window doesn't exit early, so
    a stalled TF can't cause an open-ended drive.
 3. `drift_correction` drives the same square, no obstacle. The hard
    reversals at 4.0 m/s (20 m/s^2 ramps) build dead-reckoning error faster
    than the scan-match gate follows, and the wobble is the backend
-   correcting it at each dwell.
+   correcting it at each dwell. Both `map->root`'s error against
+   `/sim/raw_odom` and the correction's own movement must stay under
+   `kMaxDelta`: a backend that stopped correcting moves by nothing.
 4. `drift_correction_obstacle` adds a static box at the loop centre
    mid-scenario, absent from the world and the map. It shares driving and
    threshold with `drift_correction`, so comparing the two isolates the
    obstacle. A pass here means nothing if `drift_correction` failed.
 5. `moving_obstacles` drives the same square while `actor_driver` walks three
    unmapped boxes across its -x, +y and +x edges at 1.0, 2.0 and 0.5
-   m/s. It scores like `drift_correction`, on `kMaxDelta`, and logs
-   each sample's `map->root` error against `/sim/raw_odom`. It also fails if
+   m/s. It scores like `drift_correction`. It also fails if
    `actor_driver` dies mid-loop. The unfinished actor-cell check is tracked in
    [ROADMAP T3](../docs/ROADMAP.md#short-todos).
-   Under `none` it scores ground-truth error, like `drift_correction`.
 6. `real_accel` drives the `drift_correction` square with every leg ramped
    at 1.2 m/s^2 (close to the real chassis) instead of `--drive-accel`
    (default 20), so a 3 m side peaks near 1.9 m/s. Same metric and
    threshold as `drift_correction`.
 7. `jerk_with_motion` (slam/amcl) models a collision impulse. Each trial fires
-   `trigger_jerk`, drives one leg to the next corner, then requires
-   `map->odom` to have moved more than 0.3x the applied jerk, or to sit within
-   `kMaxDelta` of its pre-jerk value. Jerks (stddev 0.24) are biased toward
+   `trigger_jerk`, drives one leg to the next corner, dwells 1.0 s, then requires
+   `map->root` within 0.7x the applied jerk of ground truth (at least 0.22 m,
+   at most `kMaxDelta`; `jerk_limit()`), so 0.3 of it is corrected. Jerks (stddev 0.24) are biased toward
    the loop centre so they don't push the robot into nearby walls, and the leg
    absorbs the actual (dx, dy) so the robot still lands on its corner. Eight
    trials share one stack (relaunching costs 15-20s each) and all must pass.
    A closing lap follows.
 8. `odom_stuck` models a dead encoder: `trigger_odom_stuck` pins `/dji_serial_bridge/pose` x/y
    and velocity at zero with fresh timestamps. It checks liveness only, since
-   there is no valid odometry to bound drift against: scans keep processing
-   and pairwise TF spread exceeds 1cm.
+   there is no valid odometry to bound drift against: the backend keeps
+   publishing poses and pairwise TF spread exceeds 1cm.
    Passing this liveness check does not establish recovered localization.
    See [frozen-odometry measurements](docs/simulation-history-2026-11-02.md#frozen-odometry-measurements) for the failures and rejected treatment.
    The scenario logs truth and estimated yaw ranges at the end.
@@ -1356,7 +1375,7 @@ The suite runs them in this order.
 standard ten scenarios unchanged. Run it in the container after building:
 
 ```bash
-src/sim/tools/run_suite.sh drift scenario:=long_park_patrol use_rf2o:=true
+src/sim/tools/run_suite.sh localization_drift scenario:=long_park_patrol use_rf2o:=true
 ```
 
 It scores 180 simulated seconds parked with still wheel odometry
@@ -1386,6 +1405,11 @@ time. `use_rf2o:=false` fails this scenario explicitly. The suite wrapper
 runs the native log checker; retain that output alongside the suite log.
 
 
+Scenarios 2-8 take liveness from the backend's own output (`/amcl_pose`, or
+slam_toolbox's `/pose`): its newest stamp may be at most 3 s old when the
+window ends. `/scan` comes from upstream of it, and the last `map->nav_odom`
+stays readable after its publisher stops ([`drift_score.hpp`](include/sim/drift_score.hpp)).
+
 #### Geometry and helpers
 
 Every cornering scenario traces `loop_legs()`: a 2 m square centred on
@@ -1398,7 +1422,7 @@ fits beside the Central Wall. Each leg is `2 / --speed` seconds (0.5 s at the
 `actor_driver` gets its default paths translated to the same centre without
 scaling: their outer ends must remain beyond its full robot/box clearance from
 the loop. Thresholds were calibrated on the former 3 m loop; [loop geometry trials](docs/simulation-history-2026-11-02.md#loop-geometry-trials) record it and why `drive()` closes the loop on truth.
-`cornering` and `scan_degraded` dwell 1.0s after each leg so scan and TF settle;
+`cornering`, `jerk_with_motion` and `scan_degraded` dwell 1.0s after each leg so scan and TF settle;
 nobody has validated 1.0s, so change it if the delta won't get under the
 threshold.
 
@@ -1431,10 +1455,12 @@ line. `stop_actor()` runs first in every stack and sim teardown, and the next
 
 #### Thresholds
 
-`kMaxDelta` = 0.40 m covers `noise_correction`, both drift scenarios, the
-post-blackout `scan_degraded` legs and the fallback pass for
-`jerk_with_motion` (a small jerk can demand an unrealistically tiny
-correction). See [threshold calibration](docs/simulation-history-2026-11-02.md#threshold-calibration) for the earlier bounds.
+`kMaxDelta` = 0.40 m covers `noise_correction`, the cornering scenarios, the
+post-blackout `scan_degraded` legs and the ceiling for `jerk_with_motion`,
+whose 0.22 m floor is the error the same scenario shows without jerks (0.214 m at
+most over 96 legs, AMCL, 2026-12-25). It fails in most AMCL runs (3 of 10 passed):
+a second after the leg a jerk can leave 0.3-0.86 m of error, sometimes more than the
+jerk itself, usually corrected in the next one or two legs. See [threshold calibration](docs/simulation-history-2026-11-02.md#threshold-calibration) for the earlier bounds.
 
 `jerk_with_motion`'s 0.3 correction fraction: slam_toolbox plateaus at a
 partial correction, typically 40-70% of the jerk, because scan matching
@@ -1610,8 +1636,10 @@ offsets (root -> fastened_2 -> body -> headlink(yaw) -> head ->
 headpitch(pitch) -> head_pitch -> cameralink -> camera), since sim runs no
 `robot_state_publisher`. It reads joint angles from `/sim/raw_joint_states` by
 name. None of `sentry_v2`'s joint origins rotate, so the head frame has the
-gun on +x at zero yaw. `cameralink` puts the camera 9 cm ahead of the pitch
-axis, 5.7 cm above it and 1.8 cm right of the muzzle.
+gun on +x at zero yaw. The camera sits ahead of and above the pitch axis, to the
+**left** of the muzzle (+y is left). The offsets are the `cameralink` origin in
+[`sentry_v2.urdf`](urdf/sentry_v2/sentry_v2.urdf) and the `muzzlelink` origin in
+[`sentry_v2.urdf.xacro`](urdf/sentry_v2.urdf.xacro).
 
 See the [camera transform sign trial](docs/simulation-history-2026-11-02.md#camera-transform-sign-trial) for the old model debugging evidence.
 
@@ -2102,9 +2130,8 @@ Use `drive:=simple` (the remote's right switch up) or, with
 `backend:=hosted`, `drive:=auto` (scheduled directly); both follow NAV_GOAL,
 so the robot drives only while something publishes `nav_goal`. The default `stop` parks the
 robot under centred manual drive. With main's firmware the keyboard peek
-release schedules beyblade at boot, so the parked chassis spins. Foxglove serves
-on :8765, and
-gz/rviz open where a display is available. This launch uses the actual MCB
+release schedules beyblade at boot, so the parked chassis spins. Foxglove is
+off by default (run `ros2 launch sim foxglove.launch.py` beside it); gz/rviz open where a display is available. This launch uses the actual MCB
 and bridge without an opponent; the `e2e.launch.py` stages score it.
 
 `firmware_binary:=/path/to/MCB-project.elf` selects another hosted build;
@@ -2457,10 +2484,11 @@ Referee stage is IN_GAME so the firmware can advance waypoints during approach.
 The real AMCL + rf2o + EKF stack remains in the loop.
 
 `segments.json` reports hit rates and the measured failing hop per segment,
-checked down the hit path: no shots, aim off the panel, head-TF stamps, then
-the barrel off the aim. Fused navigation and localization errors are
+checked down the hit path: no shots, tracked panel error (`mcb_match` only, from
+`miss_breakdown`), head-TF stamps, then the gimbal off its setpoint
+(`backend:=hosted` only). `unmeasured_hops` lists those without data. Fused navigation and localization errors are
 frame-specific diagnostics; raw `odom` remains the aiming frame. `shots.jsonl`
-records localization, head-TF and aim errors at fire time. `route.jsonl` also
+records head-TF and gimbal errors at fire time. `route.jsonl` also
 samples truth displacement, speed and spin when no shots fire. Stages measure
 firmware approach, driving, spinning and parked motion, not a scripted
 straight/corner route; there is no scripted route-error metric for firmware

@@ -244,12 +244,6 @@ std::vector<Cell> cases() {
     out.push_back({0, 0, "", cb::options.stage + "-spawn-to-center"});
     return out;
   }
-  std::vector<double> moving;
-  for (double speed : cb::options.speeds)
-    if (speed > 0)
-      moving.push_back(speed);
-  if (moving.empty())
-    moving = {1};
   for (const auto &path : cb::options.paths)
     for (double speed : cb::options.speeds) {
       std::string name = "mcb_parked-" +
@@ -266,9 +260,7 @@ std::vector<Cell> cases() {
            cb::options.spin.value_or(
                speed == 0
                    ? 0
-                   : cb::spin_hz(
-                         speed, *std::min_element(moving.begin(), moving.end()),
-                         *std::max_element(moving.begin(), moving.end()))),
+                   : cb::spin_hz(speed, cb::kParkedSlow, cb::kParkedFast)),
            path, name});
     }
   const std::string disappearance = "mcb_parked-disappears-lateral";
@@ -380,6 +372,7 @@ TEST_P(E2ESuite, MCB) {
               << 100 * ee::hit_rate(mcb) << "%)\n";
     ASSERT_FALSE(mcb.empty()) << c.name << ": the MCB emulator fired no shots";
     EXPECT_GE(ee::hit_rate(mcb), .1) << c.name;
+    if (c.disappears) EXPECT_EQ(ee::disappearance_failure(lifecycle), "") << c.name;
     return;
   }
   s->align(1.0);
@@ -451,6 +444,7 @@ TEST_P(E2ESuite, MCB) {
         {"segment", segment},
         {"shots", records.size()},
         {"diagnosis", diagnosis},
+        {"unmeasured_hops", ee::unmeasured_hops(s->route_records, segment, records)},
         {"start_displacement_max_m", displacement.empty() ? cb::Json(nullptr)
                                       : cb::Json(*std::max_element(displacement.begin(), displacement.end()))},
         {"speed_p95_m_s", speed.empty() ? cb::Json(nullptr) : cb::Json(cb::percentile(speed, 95))},
@@ -489,7 +483,8 @@ TEST_P(E2ESuite, MCB) {
           << "firmware fired before every robot reached center";
     } else if (!rate.is_null()) {
       EXPECT_TRUE(rate.get<double>() >= .1 || !diagnosis.is_null())
-          << segment << ": low contact rate without measured diagnosis";
+          << segment << ": low contact rate without measured diagnosis; not measured: "
+          << summary.at("unmeasured_hops").dump();
     }
   }
   EXPECT_TRUE(s->center_time.has_value()) << "firmware auto-drive never brought every robot to center";
@@ -564,7 +559,7 @@ int main(int argc, char **argv) {
     return 0;
   }
 
-  cb::options.speeds = {0, 1, 2, 4};
+  cb::options.speeds = {0, cb::kParkedSlow, 2, cb::kParkedFast};
   cb::parse_options(argc, argv);
   // Resolve the GUI state before SetUp builds the scorer or starts its stack.
   if (!cb::options.headless) {
