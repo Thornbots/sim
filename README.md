@@ -790,6 +790,11 @@ ros2 launch sim e2e.launch.py speeds:='0 2' paths:=lateral duration:=15
 ros2 launch sim e2e.launch.py run_tests:=false target_speed:=2.0 target_spin_hz:=1.5
 ```
 
+The suite launches its own stack. Stack arguments such as `firmware_binary`,
+`foxglove` and `referee_hud` are passed on to it. Arguments it cannot honour
+(`target_speed`, `uart_baud` and the rest of `REFUSED_ARGS` in
+[`e2e.launch.py`](launch/e2e.launch.py)) fail the launch unless `run_tests:=false`.
+
 `mcb_parked`'s test-owned stack brings up a parked, non-spinning opponent
 and arms firmware `AutoDriveCommand` through the modeled remote after
 localization bring-up and three stationary sim seconds, with aim/fire disabled.
