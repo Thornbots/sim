@@ -101,6 +101,10 @@
 - Launch scored Sentry shots 0.042 rad below the bore, the robot-fitted
   `SHOT_PITCH_DOWN_BIAS` the firmware already aims against. Sim shots had flown
   that far high (about 7 cm at 1.6 m), putting spin-phase shots over the top edge.
+- Correct five README statements: the `long_park_patrol` command, the camera's
+  side of the muzzle (left, not right), the E2E stall limit (90 s), that the
+  MCB does not gate fire on detection age, and Foxglove's default in
+  `mcb.launch.py`.
 - Shrink ghost hulls to 0.65 so no hull part hides a ghost's armor (E27 R42).
   At 0.75 the hull covered half of `armor_0`, turning face-on hits into hull
   contacts once per ghost revolution.
