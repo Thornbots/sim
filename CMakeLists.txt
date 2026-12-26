@@ -598,6 +598,18 @@ if(BUILD_TESTING)
   ament_target_dependencies(test_e2e_referee
     rclcpp rcl_interfaces nav_msgs std_msgs visualization_msgs dji_serial_bridge
     diagnostic_msgs tf2_ros ament_index_cpp)
+  ament_add_gtest(test_opponent_mover test/cpp/test_opponent_mover.cpp TIMEOUT 60)
+  target_compile_features(test_opponent_mover PRIVATE cxx_std_17)
+  target_link_libraries(test_opponent_mover
+    gz-sim::core gz-plugin::register gz-transport::core gz-msgs::core)
+  ament_add_gtest(test_match_environment_lockstep
+    test/cpp/test_match_environment_lockstep.cpp TIMEOUT 90)
+  add_dependencies(test_match_environment_lockstep match_environment)
+  target_compile_definitions(test_match_environment_lockstep PRIVATE
+    MATCH_ENVIRONMENT_EXE="$<TARGET_FILE:match_environment>")
+  target_link_libraries(test_match_environment_lockstep suite_support
+    gz-transport::core gz-msgs::core)
+  ament_target_dependencies(test_match_environment_lockstep rclcpp nav_msgs rosgraph_msgs std_msgs)
   ament_add_gtest(test_clock_bridge test/cpp/test_clock_bridge.cpp TIMEOUT 90)
   target_link_libraries(test_clock_bridge suite_support gz-transport::core gz-msgs::core)
   ament_target_dependencies(test_clock_bridge rclcpp rosgraph_msgs)
