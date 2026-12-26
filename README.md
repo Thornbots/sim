@@ -1296,39 +1296,40 @@ The suite runs them in this order.
    A growing offset would be a real problem.
 2. `noise_correction` drives the loop square under drift and jitter (slip 0.02,
    no jerks) for a fixed 30s. The second half's samples
-   must stay under 2x the first half's max. The window doesn't exit early, so
+   must stay under 2x the first half's max, and ground-truth error under
+   `kMaxDelta`. The window doesn't exit early, so
    a stalled TF can't cause an open-ended drive.
 3. `drift_correction` drives the same square, no obstacle. The hard
    reversals at 4.0 m/s (20 m/s^2 ramps) build dead-reckoning error faster
    than the scan-match gate follows, and the wobble is the backend
-   correcting it at each dwell.
+   correcting it at each dwell. Both `map->root`'s error against
+   `/sim/raw_odom` and the correction's own movement must stay under
+   `kMaxDelta`: a backend that stopped correcting moves by nothing.
 4. `drift_correction_obstacle` adds a static box at the loop centre
    mid-scenario, absent from the world and the map. It shares driving and
    threshold with `drift_correction`, so comparing the two isolates the
    obstacle. A pass here means nothing if `drift_correction` failed.
 5. `moving_obstacles` drives the same square while `actor_driver` walks three
    unmapped boxes across its -x, +y and +x edges at 1.0, 2.0 and 0.5
-   m/s. It scores like `drift_correction`, on `kMaxDelta`, and logs
-   each sample's `map->root` error against `/sim/raw_odom`. It also fails if
+   m/s. It scores like `drift_correction`. It also fails if
    `actor_driver` dies mid-loop. The unfinished actor-cell check is tracked in
    [ROADMAP T3](../docs/ROADMAP.md#short-todos).
-   Under `none` it scores ground-truth error, like `drift_correction`.
 6. `real_accel` drives the `drift_correction` square with every leg ramped
    at 1.2 m/s^2 (close to the real chassis) instead of `--drive-accel`
    (default 20), so a 3 m side peaks near 1.9 m/s. Same metric and
    threshold as `drift_correction`.
 7. `jerk_with_motion` (slam/amcl) models a collision impulse. Each trial fires
-   `trigger_jerk`, drives one leg to the next corner, then requires
-   `map->odom` to have moved more than 0.3x the applied jerk, or to sit within
-   `kMaxDelta` of its pre-jerk value. Jerks (stddev 0.24) are biased toward
+   `trigger_jerk`, drives one leg to the next corner, dwells 1.0 s, then requires
+   `map->root` within 0.7x the applied jerk of ground truth (at least 0.22 m,
+   at most `kMaxDelta`; `jerk_limit()`), so 0.3 of it is corrected. Jerks (stddev 0.24) are biased toward
    the loop centre so they don't push the robot into nearby walls, and the leg
    absorbs the actual (dx, dy) so the robot still lands on its corner. Eight
    trials share one stack (relaunching costs 15-20s each) and all must pass.
    A closing lap follows.
 8. `odom_stuck` models a dead encoder: `trigger_odom_stuck` pins `/dji_serial_bridge/pose` x/y
    and velocity at zero with fresh timestamps. It checks liveness only, since
-   there is no valid odometry to bound drift against: scans keep processing
-   and pairwise TF spread exceeds 1cm.
+   there is no valid odometry to bound drift against: the backend keeps
+   publishing poses and pairwise TF spread exceeds 1cm.
    Passing this liveness check does not establish recovered localization.
    See [frozen-odometry measurements](docs/simulation-history-2026-11-02.md#frozen-odometry-measurements) for the failures and rejected treatment.
    The scenario logs truth and estimated yaw ranges at the end.
@@ -1391,6 +1392,11 @@ time. `use_rf2o:=false` fails this scenario explicitly. The suite wrapper
 runs the native log checker; retain that output alongside the suite log.
 
 
+Scenarios 2-8 take liveness from the backend's own output (`/amcl_pose`, or
+slam_toolbox's `/pose`): its newest stamp may be at most 3 s old when the
+window ends. `/scan` comes from upstream of it, and the last `map->nav_odom`
+stays readable after its publisher stops ([`drift_score.hpp`](include/sim/drift_score.hpp)).
+
 #### Geometry and helpers
 
 Every cornering scenario traces `loop_legs()`: a 2 m square centred on
@@ -1403,7 +1409,7 @@ fits beside the Central Wall. Each leg is `2 / --speed` seconds (0.5 s at the
 `actor_driver` gets its default paths translated to the same centre without
 scaling: their outer ends must remain beyond its full robot/box clearance from
 the loop. Thresholds were calibrated on the former 3 m loop; [loop geometry trials](docs/simulation-history-2026-11-02.md#loop-geometry-trials) record it and why `drive()` closes the loop on truth.
-`cornering` and `scan_degraded` dwell 1.0s after each leg so scan and TF settle;
+`cornering`, `jerk_with_motion` and `scan_degraded` dwell 1.0s after each leg so scan and TF settle;
 nobody has validated 1.0s, so change it if the delta won't get under the
 threshold.
 
@@ -1436,10 +1442,12 @@ line. `stop_actor()` runs first in every stack and sim teardown, and the next
 
 #### Thresholds
 
-`kMaxDelta` = 0.40 m covers `noise_correction`, both drift scenarios, the
-post-blackout `scan_degraded` legs and the fallback pass for
-`jerk_with_motion` (a small jerk can demand an unrealistically tiny
-correction). See [threshold calibration](docs/simulation-history-2026-11-02.md#threshold-calibration) for the earlier bounds.
+`kMaxDelta` = 0.40 m covers `noise_correction`, the cornering scenarios, the
+post-blackout `scan_degraded` legs and the ceiling for `jerk_with_motion`,
+whose 0.22 m floor is the error the same scenario shows without jerks (0.214 m at
+most over 96 legs, AMCL, 2026-12-25). It fails in most AMCL runs (3 of 10 passed):
+a second after the leg a jerk can leave 0.3-0.86 m of error, sometimes more than the
+jerk itself, usually corrected in the next one or two legs. See [threshold calibration](docs/simulation-history-2026-11-02.md#threshold-calibration) for the earlier bounds.
 
 `jerk_with_motion`'s 0.3 correction fraction: slam_toolbox plateaus at a
 partial correction, typically 40-70% of the jerk, because scan matching

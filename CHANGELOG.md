@@ -45,6 +45,11 @@
 - Discard and count board UART bytes when the Jetson PTY is full, as the hosted
   firmware does. `mcb_type_c` treated it as fatal, so a stopped UART bridge
   ended uncoordinated Renode runs (`mcb.launch.py`) within seconds.
+- Score AMCL drift scenarios on `map->root` error against ground truth, and
+  take liveness from the backend's own pose. `noise_correction` and the
+  cornering scenarios judged only how far the correction moved, so a stalled
+  AMCL scored perfectly. `jerk_with_motion` passed any correction of at most
+  0.4 m, including none; it now needs the pose within 0.7x the jerk of truth.
 - Wait up to 120 s, not 10 s, for Renode's control server: a loaded host timed
   out `mcb_match` bring-up.
 - Deliver each lockstep scan and the clock sample at a hold to readers that
