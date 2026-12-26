@@ -630,6 +630,13 @@ if(BUILD_TESTING)
   target_link_options(test_opponent_mover_teardown PRIVATE -fsanitize=address)
   target_link_libraries(test_opponent_mover_teardown
     gz-sim::core gz-plugin::register gz-transport::core gz-msgs::core)
+  ament_add_gtest(test_lockstep_gate_teardown test/cpp/test_lockstep_gate_teardown.cpp TIMEOUT 120
+    ENV "ASAN_OPTIONS=detect_leaks=0")
+  target_compile_features(test_lockstep_gate_teardown PRIVATE cxx_std_17)
+  target_compile_options(test_lockstep_gate_teardown PRIVATE -fsanitize=address)
+  target_link_options(test_lockstep_gate_teardown PRIVATE -fsanitize=address)
+  target_link_libraries(test_lockstep_gate_teardown
+    gz-sim::core gz-plugin::register gz-transport::core gz-msgs::core)
   ament_add_gtest(test_combat_visuals test/cpp/test_combat_visuals.cpp)
   target_link_libraries(test_combat_visuals combat_visuals gz-transport::core)
   ament_add_gtest(test_pose_emulator_jerk test/cpp/test_pose_emulator_jerk.cpp TIMEOUT 90)
