@@ -26,6 +26,7 @@
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/joint_state.hpp"
 #include "sim/field.hpp"
+#include "sim/jerk_offset.hpp"
 #include "sim/mcb_sensors.hpp"
 #include "std_srvs/srv/trigger.hpp"
 
@@ -55,7 +56,19 @@ class PoseEmulator : public rclcpp::Node {
         "~/trigger_jerk",
         [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>,
                std::shared_ptr<std_srvs::srv::Trigger::Response> response) {
-          const auto [dx, dy] = trigger_jerk();
+          if (jerk_offset_.pending()) {
+            response->success = false;
+            response->message = "jerk refused: no odometry yet from after the previous one";
+            return;
+          }
+          const auto jerk = trigger_jerk();
+          if (!jerk) {
+            response->success = false;
+            response->message = "jerk failed: gz did not confirm set_pose; odometry unchanged";
+            RCLCPP_ERROR(get_logger(), "%s", response->message.c_str());
+            return;
+          }
+          const auto [dx, dy] = *jerk;
           std::ostringstream out;
           out << std::setprecision(std::numeric_limits<double>::max_digits10)
               << "jerk applied: dx=" << dx << " dy=" << dy;
@@ -76,6 +89,7 @@ class PoseEmulator : public rclcpp::Node {
         [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>,
                std::shared_ptr<std_srvs::srv::Trigger::Response> response) {
           drift_x_ = drift_y_ = 0.0;
+          jerk_offset_.clear();
           slipped_x_.reset();
           slipped_y_.reset();
           prev_true_x_.reset();
@@ -152,7 +166,7 @@ class PoseEmulator : public rclcpp::Node {
     return executed && result && reply.data();
   }
 
-  void teleport(double x, double y, double yaw) {
+  bool teleport(double x, double y, double yaw) {
     reset_joints();
     gz::msgs::Pose request;
     request.set_name("sentry");
@@ -163,11 +177,13 @@ class PoseEmulator : public rclcpp::Node {
     request.mutable_orientation()->set_y(0.0);
     request.mutable_orientation()->set_z(std::sin(yaw / 2.0));
     request.mutable_orientation()->set_w(std::cos(yaw / 2.0));
-    gz_request("set_pose", request);
+    const bool moved = gz_request("set_pose", request);
     reset_joints();
+    return moved;
   }
 
-  std::pair<double, double> trigger_jerk() {
+  // The applied (dx, dy), or nullopt if gz did not confirm the move.
+  std::optional<std::pair<double, double>> trigger_jerk() {
     const double stddev = get_parameter("odom_jerk_stddev").as_double();
     double dx, dy;
     if (get_parameter("odom_jerk_bias_enabled").as_bool()) {
@@ -185,16 +201,21 @@ class PoseEmulator : public rclcpp::Node {
       dy = gaussian(stddev);
     }
 
-    teleport(true_x_ + dx, true_y_ + dy, true_yaw_);
-    drift_x_ -= dx;
-    drift_y_ -= dy;
-    return {dx, dy};
+    if (!teleport(true_x_ + dx, true_y_ + dy, true_yaw_)) return std::nullopt;
+    jerk_offset_.start(true_x_, true_y_, dx, dy);
+    jerk_x_ = dx;
+    jerk_y_ = dy;
+    return std::make_pair(dx, dy);
   }
 
   void on_odom(const nav_msgs::msg::Odometry & msg) {
     const double true_x = msg.pose.pose.position.x;
     const double true_y = msg.pose.pose.position.y;
     boot_origin_.observe(true_x, true_y);
+    if (jerk_offset_.landed(rclcpp::Time(msg.header.stamp).nanoseconds(), true_x, true_y)) {
+      drift_x_ -= jerk_x_;
+      drift_y_ -= jerk_y_;
+    }
     true_x_ = true_x;
     true_y_ = true_y;
     const double slip_ratio = get_parameter("odom_slip_ratio").as_double();
@@ -263,6 +284,8 @@ class PoseEmulator : public rclcpp::Node {
   double head_yaw_{0.0}, head_pitch_{0.0};
   std::deque<JointSample> joint_hist_;
   double drift_x_{0.0}, drift_y_{0.0};
+  sim::JerkOffset jerk_offset_;
+  double jerk_x_{0.0}, jerk_y_{0.0};
   double true_x_{0.0}, true_y_{0.0}, true_yaw_{0.0};
   // Noise reset preserves the boot origin, as RELOCALIZE preserves raw MCB odometry.
   sim::BootTranslation boot_origin_;

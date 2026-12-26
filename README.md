@@ -1409,9 +1409,8 @@ can start assertions on a cold stack. Once, under load, slam_toolbox registered
 
 `jerk_with_motion` parses the applied (dx, dy) from the `Trigger` response
 instead of assuming `odom_jerk_stddev`, since one draw can land far under its
-stddev and the corrective leg needs the real vector. If parsing fails it logs
-that and uses dx = dy = 0, so a change to the message format weakens the check
-instead of crashing it.
+stddev and the corrective leg needs the real vector. A reply without them means
+the robot was not moved, and fails that trial.
 
 `drive()` re-aims every tick at the leg's ground-truth endpoint from
 `/sim/raw_odom` until within 0.03m. Its ticks, like `spin_for` and every
@@ -1477,7 +1476,9 @@ it is set. The other params act on their own:
   It grows with distance, where drift grows with time.
 
 `trigger_jerk()` moves the gz robot by a random (dx, dy) and subtracts the
-same (dx, dy) from the drift accumulator, so `/dji_serial_bridge/pose` doesn't jump. The encoders
+same (dx, dy) from the drift accumulator, starting with the first odometry sample
+taken after the move, so `/dji_serial_bridge/pose` doesn't jump. If gz does not confirm
+the move, the service answers `success: false` and odometry is left alone. The encoders
 never saw the move. The error appears when the next scan match disagrees and
 corrects `map->nav_odom`, and that correction is what the jerk tests. Fire one by
 hand with

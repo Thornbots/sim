@@ -623,6 +623,14 @@ if(BUILD_TESTING)
     gz-sim::core gz-plugin::register gz-transport::core gz-msgs::core)
   ament_add_gtest(test_combat_visuals test/cpp/test_combat_visuals.cpp)
   target_link_libraries(test_combat_visuals combat_visuals gz-transport::core)
+  ament_add_gtest(test_pose_emulator_jerk test/cpp/test_pose_emulator_jerk.cpp TIMEOUT 90)
+  add_dependencies(test_pose_emulator_jerk pose_emulator)
+  target_compile_definitions(test_pose_emulator_jerk PRIVATE
+    POSE_EMULATOR_EXE="$<TARGET_FILE:pose_emulator>")
+  target_link_libraries(test_pose_emulator_jerk suite_support
+    gz-transport::core gz-msgs::core)
+  ament_target_dependencies(test_pose_emulator_jerk
+    rclcpp dji_serial_bridge nav_msgs std_srvs)
   ament_add_gtest(test_referee_hud test/cpp/test_referee_hud.cpp)
   target_include_directories(test_referee_hud PRIVATE include)
   target_link_libraries(test_referee_hud combat suite_support Eigen3::Eigen)
