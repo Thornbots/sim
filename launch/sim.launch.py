@@ -42,6 +42,7 @@ from launch.actions import (
 from launch.conditions import IfCondition, UnlessCondition
 from launch.event_handlers import OnProcessExit, OnProcessStart, OnShutdown
 from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitution import Substitution
 from launch.substitutions import (
     Command, LaunchConfiguration, PythonExpression)
 from launch_ros.actions import ComposableNodeContainer, Node
@@ -52,7 +53,7 @@ from sim.clock_bridge import clock_bridge_node
 from sim.dds_switch import (
     dds_environment, FOXGLOVE_DEFAULT, remote_dds_argument, udp_env)
 from sim.display import display_error
-from sim.field import BLUE_START, default_world, world_path
+from sim.field import blue_start, default_world, world_path
 from sim.gz_process import gz_server_process, gz_sim_process
 from sim.mcb_link import default_mcb_link
 from sim.suite_exit import finish_suite
@@ -110,6 +111,20 @@ def _world_with_rtf(context):
             RegisterEventHandler(OnShutdown(on_shutdown=remove_world))]
 
 
+class _WorldStart(Substitution):
+    """Blue's start on the selected world, for the x (0) or y (1) default."""
+
+    def __init__(self, axis):
+        super().__init__()
+        self._axis = axis
+
+    def describe(self):
+        return f"the world's blue start {'xy'[self._axis]}"
+
+    def perform(self, context):
+        return str(blue_start(context.launch_configurations['world'])[self._axis])
+
+
 def generate_launch_description():
     pkg_share = get_package_share_directory('sim')
 
@@ -136,8 +151,8 @@ def generate_launch_description():
     team_arg = DeclareLaunchArgument(
         'team', default_value='', choices=['', 'red', 'blue'],
         description='sentry_v2 team look (README.md#team-look); empty keeps the plain colours')
-    x_arg = DeclareLaunchArgument('x', default_value=str(BLUE_START[0]))
-    y_arg = DeclareLaunchArgument('y', default_value=str(BLUE_START[1]))
+    x_arg = DeclareLaunchArgument('x', default_value=_WorldStart(0))
+    y_arg = DeclareLaunchArgument('y', default_value=_WorldStart(1))
     z_arg = DeclareLaunchArgument('z', default_value='0.03')
     yaw_arg = DeclareLaunchArgument(
         'yaw', default_value=str(SPAWN_YAW),

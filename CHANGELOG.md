@@ -96,6 +96,9 @@
   shutdown and need SIGKILL, failing an otherwise passing run.
 - Show the map, lidar and color-coded pose trails alongside the Gazebo
   driving area in the localization drift and EKF suites and their videos.
+- Spawn the robot on the blue start pad of the selected world. With
+  `world:=…/Spooky_Scrim_2v2.sdf` it appeared at the Season 2 start, 0.96 m
+  outside that field.
 - Show fading hit and miss traces in the aim bench's RViz view.
 - Fail parked bench cells if a launcher exit in the scoring window goes unscored.
 - Launch scored Sentry shots 0.042 rad below the bore, the robot-fitted
