@@ -1253,8 +1253,10 @@ suite.
 alone. The [historical measurements](docs/simulation-history-2026-11-02.md#mapping-backend-measurements) retain frame names from the previous architecture.
 
 `mapping` starts slam_toolbox on a blank map (`load_map:=false`) at map (0, 0).
-This suite spawns mapping/none at the loop centre and subtracts that spawn from
-`/sim/raw_odom` truth, so their comparison frames coincide. Its AMCL fixture spawns at blue's field start and publishes an
+This suite spawns mapping/none at the loop centre. It subtracts that spawn from
+`/sim/raw_odom` truth for mapping only: `none` reports field coordinates, since
+the launch makes the loop centre its team start. A scenario fails before any
+fault is injected if the estimate starts more than 0.25 m from truth. Its AMCL fixture spawns at blue's field start and publishes an
 explicit valid blue REF_SYS; it does not bypass the production team gate. Like `none`, it scores
 `map->root` against `/sim/raw_odom` in `noise_correction` and the
 cornering-loop scenarios; the rest watch `map->nav_odom` as under `slam`. Each

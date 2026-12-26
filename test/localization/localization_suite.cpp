@@ -163,8 +163,9 @@ public:
     truth_sub = create_subscription<nav_msgs::msg::Odometry>(
         "/sim/raw_odom", 10,
         [this](nav_msgs::msg::Odometry::ConstSharedPtr msg) {
-          // Blank-map backends boot at the spawn, so their frames start there.
-          const bool booted = options.backend == "none" || options.backend == "mapping";
+          // A blank map starts at the spawn. `none` reports field coordinates: its
+          // navigation pose adds the referee start, which the launch puts at the spawn.
+          const bool booted = options.backend == "mapping";
           truth = Point{msg->pose.pose.position.x - (booted ? options.spawn_x : 0.0),
                         msg->pose.pose.position.y - (booted ? options.spawn_y : 0.0)};
           const auto &q = msg->pose.pose.orientation;
@@ -706,14 +707,6 @@ bool ready(Scenario &sc, Helper &helper) {
   }
   return ok;
 }
-bool correction_ready(Scenario &sc, Helper &helper, std::optional<Pose> &p) {
-  p = helper.wait_correction(45.0);
-  if (!p) {
-    sc.result(false, helper.parent + "->" + helper.child +
-                         " never became available within 45s");
-  }
-  return p.has_value();
-}
 void reposition(Helper &helper) {
   helper.drive(0.0, options.speed, kLoopSide / 2 / options.speed);
   helper.drive(-options.speed, 0.0, kLoopSide / 2 / options.speed);
@@ -723,6 +716,27 @@ std::optional<double> truth_error(Helper &helper) {
   return root && helper.truth
              ? std::optional<double>(distance(*root, *helper.truth))
              : std::nullopt;
+}
+// Before any fault: an estimate already off truth means the two are in different frames.
+bool starts_on_truth(Scenario &sc, Helper &helper) {
+  constexpr double kMaxStartError = 0.25;
+  const auto error = truth_error(helper);
+  sc.log("truth error before driving = " + (error ? fixed(*error) + " m" : "unavailable"));
+  if (!error || *error > kMaxStartError) {
+    sc.result(false, "the estimate does not start on ground truth (limit " +
+                         fixed(kMaxStartError, 2) + " m): frame mismatch or failed startup");
+    return false;
+  }
+  return true;
+}
+bool correction_ready(Scenario &sc, Helper &helper, std::optional<Pose> &p) {
+  p = helper.wait_correction(45.0);
+  if (!p) {
+    sc.result(false, helper.parent + "->" + helper.child +
+                         " never became available within 45s");
+    return false;
+  }
+  return starts_on_truth(sc, helper);
 }
 bool truth_scored() {
   return options.backend == "none" || options.backend == "mapping";
@@ -1128,6 +1142,9 @@ void scan_degraded(Scenario &sc) {
   }
   if (!helper.wait_correction(45.0)) {
     sc.result(false, "correction TF never became available within 45s");
+    return;
+  }
+  if (!starts_on_truth(sc, helper)) {
     return;
   }
   std::string phase = "before";
