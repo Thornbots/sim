@@ -12,9 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Base tilt end to end: the hosted sentry firmware in Gazebo holds the pitch joint
-// while the chassis pitches under it, and still reports the barrel's world pitch
-// in POSE (README.md#chicken-mode-check).
+// Base tilt end to end: the hosted sentry firmware in Gazebo holds the barrel's
+// world pitch while the chassis pitches under it, and reports that pitch in POSE
+// (README.md#chicken-mode-check).
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -48,11 +48,10 @@ constexpr double kDeg = 3.14159265358979323846 / 180;
 constexpr double kTilt = 4 * kDeg;      // sim mcb_match braking reaches about 4 deg
 constexpr double kHoldS = 0.4;          // one braking or acceleration pitch
 constexpr double kSettleS = 0.15;       // tilt joint and firmware settle after a step
-// Bounds. Sentry chicken mode is off (MCBV3 #162), so the barrel follows the chassis;
-// with it on the peak was 0.93 deg. POSE keeps BaseTilt, whose 2 s high-pass leaks
-// a held tilt into the encoder frame (4 deg * 0.4 s / 2 s = 0.8 deg).
-constexpr double kFollowMin = 0.75 * kTilt;          // barrel world pitch, peak: not held
-constexpr double kFollowMax = kTilt + 0.5 * kDeg;    // ... nor driven past the tilt
+// Bounds. Sentry chicken mode is on (MCBV3 #179): the barrel holds world pitch, with a
+// 0.68 deg peak when it was merged and 4.01 deg with it switched off. BaseTilt leaks a
+// held tilt into the encoder frame over 2 s (4 deg * 0.4 s / 2 s = 0.8 deg).
+constexpr double kHoldMax = 1.2 * kDeg;     // barrel world pitch error, peak
 constexpr double kSetpointDrift = 0.1 * kDeg;  // desired_head_pitch, peak to peak
 constexpr double kPoseError = 1.0 * kDeg;   // POSE head_pitch vs barrel truth, settled holds, p95
 
@@ -253,8 +252,7 @@ protected:
     // The disturbance happened: both directions reached most of the commanded tilt.
     EXPECT_GT(tilt_max, 0.9 * kTilt);
     EXPECT_LT(tilt_min, -0.9 * kTilt);
-    EXPECT_GT(peak, kFollowMin);
-    EXPECT_LT(peak, kFollowMax);
+    EXPECT_LT(peak, kHoldMax);
     EXPECT_LT(*hi - *lo, kSetpointDrift);
     ASSERT_GT(run.pose_errors.size(), 20u);
     EXPECT_LT(percentile(run.pose_errors, 0.95), kPoseError);
@@ -275,13 +273,13 @@ protected:
 };
 
 // CV_TARGET look point: AutoAimAndFireCommand -> setAngles -> applyYawSetpoint.
-TEST_F(McbChicken, IdleLookHoldsJointAndReportsBaseTilt)
+TEST_F(McbChicken, IdleLookHoldsWorldPitch)
 {
   check(sim::mcb_protocol::frame(sim::mcb_protocol::CvTarget{0.0F, 3.0F, 0.2F, 0}), "CV_TARGET");
 }
 
 // TARGET_STATE model: AimPlanner -> setAnglesWithRates, the aim controller proper.
-TEST_F(McbChicken, PlannerHoldsJointAndReportsBaseTilt)
+TEST_F(McbChicken, PlannerHoldsWorldPitch)
 {
   sim::mcb_protocol::TargetState state;
   state.center[1] = 3.25F;
