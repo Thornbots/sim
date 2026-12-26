@@ -89,6 +89,10 @@
   no-MCB aim bench withholds the shots the firmware withholds. It used planner
   defaults, which leave the hold off. A test compares the tuning with the
   firmware source.
+- Diagnose low-hit E2E segments from fields the scorer writes: the match
+  breakdown's tracker error and the hosted gimbal's error off its setpoint. It
+  read two fields nothing wrote, so only head TF or no shots could be named.
+  `unmeasured_hops` lists hops without data, such as the gimbal under Renode.
 - Publish one run summary for every guarded integration suite. Use its verdict
   for the runner exit status and the recording banner.
 - Run the gz server as sim's `gz_server`, which takes SIGINT/SIGTERM off gz's

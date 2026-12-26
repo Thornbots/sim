@@ -832,9 +832,10 @@ shots or valid states exist. Parked shot rows are written after the window drain
 so they contain final counts. Time to first shot starts after settling; only
 the disappearance cell begins that window with fresh target acquisition.
 
-`shots.jsonl` in `log_dir` (`/tmp/e2e_test_logs`) splits every miss into
-the barrel's angle off the aim and the aim's distance from the panel, and
-each case prints TargetState's centre, velocity and spin error against
+`shots.jsonl` in `log_dir` (`/tmp/e2e_test_logs`) records each shot's miss, and
+with `backend:=hosted` the gimbal's error off its setpoint
+(`gimbal_yaw_error_deg`, `gimbal_pitch_error_deg`). `mcb_match` also
+[splits the miss](#shot-miss-breakdown). Each case prints TargetState's centre, velocity and spin error against
 truth. `pytest_args:='--e2e-spin 0'` holds the spin for every cell.
 Each shot record also has `panel_right_m` and `panel_up_m`: where it crossed
 the scored panel's plane, from the face centre, right as the shooter sees it
@@ -2457,10 +2458,11 @@ Referee stage is IN_GAME so the firmware can advance waypoints during approach.
 The real AMCL + rf2o + EKF stack remains in the loop.
 
 `segments.json` reports hit rates and the measured failing hop per segment,
-checked down the hit path: no shots, aim off the panel, head-TF stamps, then
-the barrel off the aim. Fused navigation and localization errors are
+checked down the hit path: no shots, tracked panel error (`mcb_match` only, from
+`miss_breakdown`), head-TF stamps, then the gimbal off its setpoint
+(`backend:=hosted` only). `unmeasured_hops` lists those without data. Fused navigation and localization errors are
 frame-specific diagnostics; raw `odom` remains the aiming frame. `shots.jsonl`
-records localization, head-TF and aim errors at fire time. `route.jsonl` also
+records head-TF and gimbal errors at fire time. `route.jsonl` also
 samples truth displacement, speed and spin when no shots fire. Stages measure
 firmware approach, driving, spinning and parked motion, not a scripted
 straight/corner route; there is no scripted route-error metric for firmware
