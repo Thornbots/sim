@@ -13,6 +13,11 @@ if [[ ! -f "$ROOT/firmware/MCBV3/MCB-project/src/hosted/main.cpp" ||
     echo 'Initialize firmware/MCBV3 and its taproot-scripts submodule first.' >&2
     exit 1
 fi
+# Only the hosted build is made here, so a board run needs its own ELF.
+if [[ " $* " == *" backend:=renode "* && " $* " != *" firmware_binary:="?* ]]; then
+    echo 'This script builds the hosted firmware; pass firmware_binary:=<board ELF> with backend:=renode.' >&2
+    exit 2
+fi
 if [[ "${1:-}" != --build-only ]]; then
     LIVE="$("$ROOT/isaac_ros_common/scripts/kill_launch.sh" -l)"
     if [[ $(printf '%s\n' "$LIVE" | wc -l) -gt 1 ]]; then
@@ -42,4 +47,5 @@ fi
     MCB_RUNTIME_ROOT="$1"; shift
     export PYTHONPATH="$MCB_RUNTIME_ROOT/sim:$PYTHONPATH"
     exec ros2 launch "$MCB_RUNTIME_ROOT/sim/launch/mcb.launch.py" "$@"
-' bash "$CACHE" "$@"
+' bash "$CACHE" backend:=hosted \
+    "firmware_binary:=$CACHE/firmware/MCBV3/MCB-project/build/sim/scons-release/MCB-project.elf" "$@"
