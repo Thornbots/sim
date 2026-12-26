@@ -47,6 +47,9 @@
   `game_stage` 16), with the allowed range as the reason. They were accepted and
   then ended Gazebo at the next referee frame; `game_type` above 15 changed the
   stage.
+- Fail `mcb_parked`'s disappearance cell when firing goes on more than 0.80 s
+  after the target is hidden, or never started. The hidden target stays in
+  place, so a robot that kept firing scored a high hit rate and passed.
 - `pose_consumed` names the input or TF that still holds a POSE after 5 s.
 - Release the boot hold only once the EKF answers a parameter request. It was
   released when the EKF's output appeared, which is before the EKF creates its

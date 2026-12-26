@@ -20,25 +20,46 @@
 #include <functional>
 #include <limits>
 #include <optional>
+#include <string>
 #include <vector>
 namespace sim::e2e {
 // Physical chamber-exit stamps, independent of whether a shot could be adjudicated.
 inline cv_bench::Json lifecycle_metrics(const std::vector<double> &shots,
                                       double window_start,
                                       std::optional<double> disappears) {
-  cv_bench::Json first = nullptr;
+  cv_bench::Json first = nullptr, last = nullptr;
   size_t count = 0, after = 0;
   for (double t : shots) {
     if (t < window_start) continue;
     ++count;
     const double delay = t - window_start;
     if (first.is_null() || delay < first.get<double>()) first = delay;
-    if (disappears && t >= *disappears) ++after;
+    if (disappears && t >= *disappears) {
+      ++after;
+      if (last.is_null() || t - *disappears > last.get<double>()) last = t - *disappears;
+    }
   }
   return {{"window_start_s", window_start},
           {"target_disappears_s", disappears ? cv_bench::Json(*disappears) : cv_bench::Json(nullptr)},
           {"time_to_first_shot_s", first}, {"shots_fired", count},
-          {"shots_after_disappearance", disappears ? cv_bench::Json(after) : cv_bench::Json(nullptr)}};
+          {"shots_after_disappearance", disappears ? cv_bench::Json(after) : cv_bench::Json(nullptr)},
+          {"last_shot_after_disappearance_s", last}};
+}
+// A lost target is cleared after 0.55 s at most (confidence_decay_tau_s 0.60 down to
+// clear_confidence 0.40; the tracker drops it at about 0.5 s). A round asked for by then
+// leaves the chamber within 0.25 s. The MCB's own 0.6 s receipt timeout backs this up, so
+// the cell sees a lost clear only when that fails too.
+constexpr double kMaxFiringAfterLossS = .80;
+// Why a disappearance cell fails; empty if firing started before the loss and stopped after it.
+// The hidden target stays in place, so shots that go on would still hit.
+inline std::string disappearance_failure(const cv_bench::Json &lifecycle) {
+  if (lifecycle.at("shots_fired") == lifecycle.at("shots_after_disappearance"))
+    return "no shot before the target disappeared";
+  const auto &last = lifecycle.at("last_shot_after_disappearance_s");
+  if (!last.is_null() && last.get<double>() > kMaxFiringAfterLossS)
+    return "still firing " + std::to_string(last.get<double>()) +
+           " s after the target disappeared";
+  return "";
 }
 inline cv_bench::Json localization_accuracy(
     const std::vector<cv_bench::Json> &records) {
