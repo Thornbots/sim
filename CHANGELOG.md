@@ -22,6 +22,9 @@
   Gazebo shows a role badge and live referee HP above each robot
   (`referee_hud:=false` hides the overlay). The chassis lights go dark
   at zero HP. See [team look](README.md#team-look).
+- Launch the firmware `run_mcb_firmware.sh` has just built. It built the hosted
+  ELF from the worktree, then launched the Renode backend or the container
+  workspace's older build. `backend:=renode` now needs `firmware_binary:=`.
 - Report "MCB firmware exited (code)" when the firmware has died between ticks.
   The next tick's write raised SIGPIPE, which killed the Gazebo server with no
   message.
