@@ -22,6 +22,8 @@ BLUE_START = (5.25, -3.0)
 # Localization drive loop centre: clear floor between the Central Wall and
 # blue's Side High Ground (sim README "Geometry and helpers").
 LOOP_CENTRE = (1.55, -1.0)
+# Blue start of each other selectable world; red mirrors x.
+OTHER_BLUE_STARTS = {'Spooky_Scrim_2v2.sdf': (3.692, 0.0)}
 
 
 def world_path(suffix):
@@ -35,6 +37,11 @@ def default_world(pkg_share):
     if not sdf:
         raise RuntimeError('world/model.config has no <sdf>')
     return os.path.join(pkg_share, 'world', sdf.strip())
+
+
+def blue_start(world):
+    """Return blue's (x, y) start on the field in this SDF file."""
+    return OTHER_BLUE_STARTS.get(os.path.basename(world), BLUE_START)
 
 
 def team_start_args():

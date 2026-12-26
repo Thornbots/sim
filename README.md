@@ -1058,7 +1058,10 @@ high ground, so routes cross square
 (`test_match_routes`).
 The 2026 ARCC field (`ARCC_Field_2026.sdf` and its Onshape export) is retired;
 E27 forbids reusing its geometry. `Spooky_Scrim_2v2.sdf` remains selectable with
-`world:=`.
+`world:=`; the robot then spawns on that field's blue pad, (3.692, 0), unless `x:=`
+and `y:=` say otherwise (`OTHER_BLUE_STARTS` in [`field.py`](sim/field.py)). The bringup's
+team starts are the Season 2 field's: pass `blue_start_x:=3.692 blue_start_y:=0.0` to
+`auto.launch.py` there.
 
 World-coordinate spawns, drift loops, actors and map-sweep grids keep their
 field-frame coordinates. Both teams boot facing +y (field yaw π/2,
