@@ -17,8 +17,10 @@
 #include "sim/mcb_firmware.hpp"
 #include <gtest/gtest.h>
 #include <cmath>
+#include <fstream>
 #include <optional>
 #include <limits>
+#include <thread>
 namespace {
 namespace hw = sim::mcb_firmware;
 namespace wire = sim::mcb_protocol;
@@ -101,6 +103,50 @@ constexpr double kFacingRadius = 0.25;
 const auto kSingleShotState = state_frame(3.0F, 1, 0.2F);
 const auto kClearState = state_frame(0, 0, 0, wire::kTargetStateFlagClear);
 using sim::mcb_aim_fixture::aligned_readings;
+// A process that answers one hardware tick and then ends as `last_words` says.
+// Unlike the McbFirmware tests, this needs no firmware build.
+class McbFirmwareExit : public testing::Test {
+protected:
+  void SetUp() override {
+    path_ = "/tmp/mcb_exit_" + std::to_string(getpid());
+    link_ = std::make_unique<hw::PtyLink>(path_ + "_pty");
+  }
+  void TearDown() override {
+    firmware_.reset();
+    std::filesystem::remove(path_);
+  }
+  // Returns what step() throws when the process has long gone between ticks.
+  std::string error_after(const std::string &last_words) {
+    std::ofstream(path_) << "#!/bin/sh\nprintf MCB3\nhead -c 168 > /dev/null\n"
+                            "head -c 48 /dev/zero\n" << last_words << "\n";
+    std::filesystem::permissions(path_, std::filesystem::perms::owner_all);
+    firmware_ = std::make_unique<hw::Firmware>(link_->master(), path_, "stop", true);
+    firmware_->step(1, {}, {});
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    try {
+      firmware_->step(1, {}, {});
+    } catch (const std::runtime_error &error) {
+      return error.what();
+    }
+    return "";
+  }
+  std::string path_;
+  std::unique_ptr<hw::PtyLink> link_;
+  std::unique_ptr<hw::Firmware> firmware_;
+};
+TEST_F(McbFirmwareExit, ACrashBetweenTicksIsReportedNotASigpipe) {
+  EXPECT_EQ(error_after("exit 3"), "MCB firmware exited (3)");
+  EXPECT_EQ(firmware_->exit_signal(), 0);
+  EXPECT_FALSE(firmware_->exited_cleanly());
+}
+TEST_F(McbFirmwareExit, AKillBetweenTicksKeepsItsSignal) {
+  EXPECT_EQ(error_after("kill -9 $$"), "MCB firmware exited (-9)");
+  EXPECT_EQ(firmware_->exit_signal(), SIGKILL);
+}
+TEST_F(McbFirmwareExit, ACleanExitBetweenTicksReadsAsAStop) {
+  EXPECT_EQ(error_after("exit 0"), "MCB firmware exited (0)");
+  EXPECT_TRUE(firmware_->exited_cleanly());
+}
 class McbFirmware : public testing::Test {
 protected:
   std::unique_ptr<hw::PtyLink> link;
