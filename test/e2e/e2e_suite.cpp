@@ -444,6 +444,7 @@ TEST_P(E2ESuite, MCB) {
         {"segment", segment},
         {"shots", records.size()},
         {"diagnosis", diagnosis},
+        {"unmeasured_hops", ee::unmeasured_hops(s->route_records, segment, records)},
         {"start_displacement_max_m", displacement.empty() ? cb::Json(nullptr)
                                       : cb::Json(*std::max_element(displacement.begin(), displacement.end()))},
         {"speed_p95_m_s", speed.empty() ? cb::Json(nullptr) : cb::Json(cb::percentile(speed, 95))},
@@ -482,7 +483,8 @@ TEST_P(E2ESuite, MCB) {
           << "firmware fired before every robot reached center";
     } else if (!rate.is_null()) {
       EXPECT_TRUE(rate.get<double>() >= .1 || !diagnosis.is_null())
-          << segment << ": low contact rate without measured diagnosis";
+          << segment << ": low contact rate without measured diagnosis; not measured: "
+          << summary.at("unmeasured_hops").dump();
     }
   }
   EXPECT_TRUE(s->center_time.has_value()) << "firmware auto-drive never brought every robot to center";

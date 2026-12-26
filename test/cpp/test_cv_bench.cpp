@@ -446,26 +446,31 @@ TEST(E2EClock, BackwardsClockFails) {
                    }),
                std::runtime_error);
 }
+namespace {
+// Keys as Scorer writes them; test_e2e_referee checks that it does.
+cb::Json scored_shot(double tracker_m, double gimbal_yaw_deg) {
+  return {{"miss_breakdown", {{"tracker", {tracker_m, .0, .3}}}},
+          {"gimbal_yaw_error_deg", gimbal_yaw_deg}, {"gimbal_pitch_error_deg", .1}};
+}
+const std::vector<cb::Json> kBadHead{{{"segment", "s"}, {"head_tf_error_deg", 5.}}};
+}  // namespace
 TEST(E2EDiagnostics, MapErrorNeverDiagnosed) {
   EXPECT_TRUE(sim::e2e::diagnosis(
-                  {{{"segment", "s"}, {"localization_error_m", 2.}}}, "s",
-                  {{{"aim_off_panel_m", .01}, {"barrel_off_aim_deg", .2}}})
+                  {{{"segment", "s"}, {"localization_error_m", 2.}}}, "s", {scored_shot(.01, .2)})
                   .is_null());
 }
-TEST(E2EDiagnostics, AimBeforeStampsAndBarrel) {
-  auto result = sim::e2e::diagnosis(
-      {{{"segment", "s"}, {"head_tf_error_deg", 5.}}}, "s",
-      {{{"aim_off_panel_m", .5}, {"barrel_off_aim_deg", 5.}}});
-  EXPECT_EQ(result.get<std::string>().find("target_tracker"), 0U);
+TEST(E2EDiagnostics, TrackerThenStampsThenGimbal) {
+  const auto blamed = [](const auto &route, const cb::Json &record) {
+    return sim::e2e::diagnosis(route, "s", {record}).template get<std::string>();
+  };
+  EXPECT_EQ(blamed(kBadHead, scored_shot(.5, 5)).find("target_tracker"), 0U);
+  EXPECT_EQ(blamed(kBadHead, scored_shot(.01, 5)).find("pose/TF"), 0U);
+  EXPECT_EQ(blamed(std::vector<cb::Json>{}, scored_shot(.01, 5)).find("MCB/gimbal"), 0U);
 }
-TEST(E2EDiagnostics, StampsBeforeBarrel) {
-  std::vector<cb::Json> shots{
-      {{"aim_off_panel_m", .01}, {"barrel_off_aim_deg", 5.}}};
-  EXPECT_EQ(sim::e2e::diagnosis({{{"segment", "s"}, {"head_tf_error_deg", 5.}}},
-                                "s", shots)
-                .get<std::string>()
-                .find("pose/TF"),
-            0U);
-  EXPECT_EQ(sim::e2e::diagnosis({}, "s", shots).get<std::string>().find("MCB"),
-            0U);
+TEST(E2EDiagnostics, NamesTheHopsItCouldNotMeasure) {
+  const std::vector<cb::Json> renode{{{"hit", false}, {"miss_breakdown", {{"none", "no target"}}}}};
+  EXPECT_TRUE(sim::e2e::diagnosis({}, "s", renode).is_null());
+  EXPECT_EQ(sim::e2e::unmeasured_hops({}, "s", renode),
+            (cb::Json{"tracker", "head TF", "gimbal"}));
+  EXPECT_EQ(sim::e2e::unmeasured_hops(kBadHead, "s", {scored_shot(.01, .2)}), cb::Json::array());
 }

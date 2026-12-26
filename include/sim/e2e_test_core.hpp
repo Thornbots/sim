@@ -99,6 +99,31 @@ inline void score_window(double seconds, const std::function<double()> &sim_now,
     previous = now;
   }
 }
+// Per-segment medians of what the scorer records for each hop of the hit path.
+struct Hops {
+  std::vector<double> tracker_m, head_deg, gimbal_deg;
+};
+inline Hops measured_hops(const std::vector<cv_bench::Json> &route_records,
+                          const std::string &segment,
+                          const std::vector<cv_bench::Json> &shots) {
+  Hops hops;
+  for (const auto &r : shots) {
+    // Match shots only, and absent when the breakdown could not be made ("none").
+    const auto breakdown = r.value("miss_breakdown", cv_bench::Json(nullptr));
+    if (breakdown.is_object() && breakdown.contains("tracker"))
+      hops.tracker_m.push_back(std::hypot(breakdown["tracker"][0].get<double>(),
+                                          breakdown["tracker"][1].get<double>()));
+    // Hosted backend only: it alone publishes ~/gimbal_setpoint.
+    if (r.contains("gimbal_yaw_error_deg") && r.contains("gimbal_pitch_error_deg"))
+      hops.gimbal_deg.push_back(std::hypot(r["gimbal_yaw_error_deg"].get<double>(),
+                                           r["gimbal_pitch_error_deg"].get<double>()));
+  }
+  for (const auto &r : route_records)
+    if (r.value("segment", std::string()) == segment &&
+        r.contains("head_tf_error_deg") && !r["head_tf_error_deg"].is_null())
+      hops.head_deg.push_back(r["head_tf_error_deg"]);
+  return hops;
+}
 inline cv_bench::Json
 diagnosis(const std::vector<cv_bench::Json> &route_records,
           const std::string &segment,
@@ -106,24 +131,25 @@ diagnosis(const std::vector<cv_bench::Json> &route_records,
   if (shots.empty())
     return "target_tracker/MCB aim planner: no firmware shots during this "
            "segment";
-  std::vector<double> aim, head, barrel;
-  for (const auto &r : shots) {
-    if (r.contains("aim_off_panel_m"))
-      aim.push_back(r["aim_off_panel_m"]);
-    if (r.contains("barrel_off_aim_deg"))
-      barrel.push_back(r["barrel_off_aim_deg"]);
-  }
-  for (const auto &r : route_records)
-    if (r.value("segment", std::string()) == segment &&
-        r.contains("head_tf_error_deg") && !r["head_tf_error_deg"].is_null())
-      head.push_back(r["head_tf_error_deg"]);
-  if (!aim.empty() && cv_bench::percentile(aim, 50) > .10)
-    return "target_tracker/MCB aim planner: median aim error exceeds 0.10 m";
-  if (!head.empty() && cv_bench::percentile(head, 95) > 1)
+  const auto hops = measured_hops(route_records, segment, shots);
+  if (!hops.tracker_m.empty() && cv_bench::percentile(hops.tracker_m, 50) > .10)
+    return "target_tracker: median tracked panel error exceeds 0.10 m";
+  if (!hops.head_deg.empty() && cv_bench::percentile(hops.head_deg, 95) > 1)
     return "pose/TF stamps: head_pitch p95 attitude error exceeds 1 degree";
-  if (!barrel.empty() && cv_bench::percentile(barrel, 50) > 1)
-    return "MCB/gimbal: median barrel error exceeds 1 degree";
+  if (!hops.gimbal_deg.empty() && cv_bench::percentile(hops.gimbal_deg, 50) > 1)
+    return "MCB/gimbal: median error off the setpoint exceeds 1 degree";
   return nullptr;
+}
+// Hops a null diagnosis says nothing about, because no shot carried their measurement.
+inline cv_bench::Json unmeasured_hops(const std::vector<cv_bench::Json> &route_records,
+                                      const std::string &segment,
+                                      const std::vector<cv_bench::Json> &shots) {
+  const auto hops = measured_hops(route_records, segment, shots);
+  auto out = cv_bench::Json::array();
+  if (hops.tracker_m.empty()) out.push_back("tracker");
+  if (hops.head_deg.empty()) out.push_back("head TF");
+  if (hops.gimbal_deg.empty()) out.push_back("gimbal");
+  return out;
 }
 } // namespace sim::e2e
 #endif
