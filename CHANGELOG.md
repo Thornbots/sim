@@ -10,6 +10,12 @@
   (`estimation.launch.py cv_source:=images`). The node now requires it, so the
   bench had stopped at its first frame. A test that needs no ONNX model checks
   that the node answers a frame with the bench's parameters.
+- Pass `firmware_binary`, `foxglove`, `referee_hud`, `mcb_device_link`,
+  `producer_chains` and `epoch_startup_timeout_s` to the stack an E2E suite
+  launches. They were dropped, so a suite scored the default firmware under the
+  requested ELF's name. Arguments the suite cannot honour, such as
+  `target_speed`, now fail the launch. `lifecycle_check.sh` no longer names the
+  hosted ELF for `BACKEND=renode`.
 - Stop `ros2 run` behind an `env NAME=value` prefix with a group SIGINT in
   `sim::LaunchTree`. It matched only a bare `ros2 run`, so `test_mcb_bridge_pty`
   waited out two 15 s timeouts and SIGKILLed the bridge (32 s to 2 s). The debug

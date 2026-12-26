@@ -11,7 +11,8 @@
 #         The signal follows the first test starting by AT seconds (default
 #         3); AT=bringup signals 12 s after the launch starts instead.
 # With no SUITE:ENDING the full matrix runs. Run it in the container with sim
-# built and sourced. BACKEND (hosted|renode) and FIRMWARE pick the MCB build;
+# built and sourced. BACKEND (hosted|renode) and FIRMWARE pick the MCB build
+# (FIRMWARE empty: that backend's own release build);
 # SUITE_ARGS_<suite> replaces a suite's launch arguments.
 #
 # Per run it asserts: run_suite.sh is gone within BOUND seconds of the signal
@@ -25,7 +26,7 @@ set -uo pipefail
 REPEAT=1; OUT=/tmp/lifecycle
 BOUND=${BOUND:-60}; GRACE=${GRACE:-10}; AT=${AT:-3}; COMPLETE_BOUND=${COMPLETE_BOUND:-1500}
 BACKEND=${BACKEND:-hosted}
-FIRMWARE=${FIRMWARE:-/workspaces/isaac_ros-dev/src/firmware/MCBV3/MCB-project/build/sim/scons-release/MCB-project.elf}
+FIRMWARE=${FIRMWARE:-}
 CASES=()
 while (( $# )); do
     case "$1" in
@@ -49,9 +50,10 @@ mkdir -p "$OUT"
 suite_args() {
     local var="SUITE_ARGS_$1"
     if [ -n "${!var:-}" ]; then echo "${!var}"; return; fi
+    local mcb="backend:=$BACKEND${FIRMWARE:+ firmware_binary:=$FIRMWARE} headless:=true"
     case "$1" in
-        mcb_parked) echo "backend:=$BACKEND firmware_binary:=$FIRMWARE speeds:=0 paths:=lateral duration:=10 headless:=true" ;;
-        mcb_drive|mcb_match) echo "backend:=$BACKEND firmware_binary:=$FIRMWARE headless:=true" ;;
+        mcb_parked) echo "$mcb speeds:=0 paths:=lateral duration:=10" ;;
+        mcb_drive|mcb_match) echo "$mcb" ;;
         tracking) echo "headless:=true foxglove:=false" ;;
     esac
 }
