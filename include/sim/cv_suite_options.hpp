@@ -24,7 +24,7 @@
 namespace sim::cv_bench {
 struct Options {
   double pose_latency_s = 0;
-  std::vector<double> speeds{.5, 1, 2, 4};
+  std::vector<double> speeds{kBenchSlow, 1, 2, kBenchFast};
   std::vector<std::string> paths{"lateral", "radial", "diagonal"};
   std::string layout = "both", path = "lateral", log_dir, stage = "mcb_parked",
               spin_mode = "firmware",
@@ -181,11 +181,7 @@ inline std::vector<Cell> cells(bool estimation) {
       c.spin = (!estimation && options.shot_spin)
                    ? *options.shot_spin
                    : speed == 0 ? 0
-                          : spin_hz(speed,
-                                    *std::min_element(options.speeds.begin(),
-                                                      options.speeds.end()),
-                                    *std::max_element(options.speeds.begin(),
-                                                      options.speeds.end()));
+                          : spin_hz(speed, kBenchSlow, kBenchFast);
       if (!estimation && options.shot_yaw)
         c.yaw = *options.shot_yaw;
       c.name = cell_id(layout, speed, options.path, options.shooter,

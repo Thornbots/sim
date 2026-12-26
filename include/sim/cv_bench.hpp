@@ -171,9 +171,13 @@ inline std::string cell_id(const std::string &layout, double speed,
     c += "-chassis" + number(chassis);
   return c;
 }
+// 2 Hz at the default sweep's slowest speed `lo`, 1 Hz at its fastest. Never pass the
+// requested sweep's bounds: cell names, and so recorded limits, carry only the speed.
 inline double spin_hz(double speed, double lo, double hi) {
-  return hi <= lo ? 2 : 2 - (speed - lo) / (hi - lo);
+  return 2 - (std::clamp(speed, lo, hi) - lo) / (hi - lo);
 }
+constexpr double kBenchSlow = .5, kBenchFast = 4;  // Options::speeds
+constexpr double kParkedSlow = 1, kParkedFast = 4;  // mcb_parked's moving speeds
 inline const std::array<std::string, 10> metrics{
     {"facing_panel_m", "panel_m", "center_m", "center_along_m",
      "center_across_m", "velocity_m_s", "yaw_rad", "yaw_rate_rad_s", "radius_m",

@@ -72,6 +72,10 @@
 - Let `OpponentMover`'s path callback outlive it. gz-transport can still be
   running a callback when its node is destroyed, so a path arriving as Gazebo
   stopped used freed samples and could crash the server.
+- Give a bench or `mcb_parked` cell the same target spin whatever `speeds:=`
+  selects. Spin came from the requested sweep's bounds, so `speeds:='0.5 1'`
+  ran speed 1 at 1.00 Hz against limits recorded at 1.86 Hz. Default sweeps are
+  unchanged. `estimation.jsonl` records `spin_hz`.
 - Hold AMCL to lockstep in every producer-chain E2E stage. AMCL answers every
   scan, `map_pose_publisher` uses an answer only 50 ms after its scan and waits
   for it, and AMCL starts from the spawn prior at 5 s with `amcl_seed`. AMCL's

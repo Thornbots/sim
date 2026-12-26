@@ -15,10 +15,12 @@
 #include "sim/cv_bench.hpp"
 #include "sim/cv_head_aim_core.hpp"
 #include "sim/cv_model_constants.hpp"
+#include "sim/cv_suite_options.hpp"
 #include "sim/e2e_test_core.hpp"
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <map>
 #include <optional>
 #include <regex>
 #include <tinyxml2.h>
@@ -337,6 +339,21 @@ TEST(UrdfConstants, BenchPanels) {
               .001);
   EXPECT_NEAR(value("\"panel_radius_x\", ([0-9.]+)"), radius[0], .001);
   EXPECT_NEAR(value("\"panel_radius_y\", ([0-9.]+)"), radius[1], .001);
+}
+
+TEST(CvBenchCells, SpinDependsOnlyOnTheSpeedInTheName) {
+  const auto saved = cb::options;
+  std::map<std::string, double> full;
+  for (const auto &c : cb::cells(true)) full[c.name] = c.spin;
+  EXPECT_NEAR(full.at("flat-speed1-lateral-shooter0"), 1.857, .001);
+  EXPECT_DOUBLE_EQ(full.at("flat-speed4-lateral-shooter0"), 1);
+  for (const auto &speeds : std::vector<std::vector<double>>{{.5, 1}, {2}, {4}, {4, 1}}) {
+    cb::options.speeds = speeds;
+    for (bool estimation : {true, false})
+      for (const auto &c : cb::cells(estimation))
+        if (c.speed > 0) EXPECT_DOUBLE_EQ(c.spin, full.at(c.name)) << c.name;
+  }
+  cb::options = saved;
 }
 
 TEST(E2ELifecycle, UsesExitStampAndIncludesTheDisappearanceBoundary) {
