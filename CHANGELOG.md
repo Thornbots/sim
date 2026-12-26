@@ -79,6 +79,9 @@
   It took the nearest 100 Hz sample, which moved detections by up to 11 cm at 3 m
   while the chassis spun at 3π rad/s. Only interactive `spawn_target:=true` runs
   use this node.
+- Keep every scenario's log with `restart_sim:=true` (`stack_N.log`). Each stack
+  overwrote `stack.log`, so an unclean teardown in any scenario but the last
+  was reported as a clean PASS.
 - Reject `compare_runs` comparisons with no shared records, malformed trace
   objects or missing object fields. Keep optional outputs optional and report
   which absent/empty files were not compared; require finite numeric tolerance.
