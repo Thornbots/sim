@@ -281,9 +281,11 @@ private:
   {
     std::vector<TargetSample> samples;
     if (root_hist_.empty() || root_joint_hist_.empty() || target_hist_.empty()) return samples;
+    // Outside either history the root and head poses would be from different instants.
+    const double from_t = std::max(root_hist_.front().t, root_joint_hist_.front().t);
     const double covered_t = std::min(root_hist_.back().t, root_joint_hist_.back().t);
     for (const auto & sample : target_hist_) {
-      if (sample.t <= covered_t &&
+      if (from_t <= sample.t && sample.t <= covered_t &&
         (!last_sample_t_ || sample.t >= *last_sample_t_ + min_frame_gap_s_))
       {
         samples.push_back(sample);
