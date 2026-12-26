@@ -651,6 +651,9 @@ if(BUILD_TESTING)
   ament_add_pytest_test(sim_image_estimation test/test_image_estimation.py TIMEOUT 1500
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     ENV "PYTEST_ADDOPTS=-p no:anyio")
+  ament_add_pytest_test(sim_image_bench_depth test/test_image_bench_depth.py TIMEOUT 90
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    ENV "PYTEST_ADDOPTS=-p no:anyio")
   ament_add_pytest_test(sim_onnx_armor test/test_onnx_armor_inference.py TIMEOUT 120
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     ENV "PYTEST_ADDOPTS=-p no:anyio")

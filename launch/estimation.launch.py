@@ -59,6 +59,22 @@ def cv_node(executable, package='thornbots_pkg', remappings=None, **params):
                 remappings=remappings)
 
 
+def roi_depth_params(cfg, network_size):
+    """
+    Return roi_depth_node's parameters for bench_world's rendered frames.
+
+    The node answers no frame until it has both extrinsics, and bench_world holds
+    the world for that answer. Its depth is already aligned to colour: identity.
+    """
+    return {'input_mode': 'armor_keypoints', 'exact_stamp_sync': True,
+            'depth_ns': '/depth', 'color_ns': '/color',
+            'network_width': network_size, 'network_height': network_size,
+            'color_width': int(cfg['image_width']), 'color_height': int(cfg['image_height']),
+            'plate.light_bar_spacing_m': 0.1258, 'plate.light_bar_length_m': 0.060,
+            'extrinsics.rotation': [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
+            'extrinsics.translation': [0.0, 0.0, 0.0]}
+
+
 def _require_aim_standin():
     # Built from the firmware checkout's AimPlanner; absent without it.
     exe = os.path.join(get_package_prefix('sim'), 'lib', 'sim', 'mcb_aim_standin')
@@ -161,14 +177,7 @@ def _stack(context):
             cv_node('onnx_armor_inference.py', package='sim', model_onnx=cfg['model_onnx'],
                     confidence_threshold=float(cfg['image_confidence_threshold'])),
             cv_node('roi_depth_node_exe', package='roi_depth_query',
-                    input_mode='armor_keypoints', exact_stamp_sync=True,
-                    depth_ns='/depth', color_ns='/color',
-                    network_width=network_size, network_height=network_size,
-                    color_width=int(cfg['image_width']), color_height=int(cfg['image_height']),
-                    **{'plate.light_bar_spacing_m': 0.1258,
-                       'plate.light_bar_length_m': 0.060,
-                       'extrinsics.rotation': [1.0, 0.0, 0.0, 0.0, 1.0, 0.0,
-                                               0.0, 0.0, 1.0]}),
+                    **roi_depth_params(cfg, network_size)),
         ]
     if not headless:
         actions.append(cv_node('target_state_markers', package='sim'))

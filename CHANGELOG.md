@@ -6,6 +6,10 @@
   retries them, and the run fails if the drive's scored shots do not equal its
   launcher exits. The drive drain is now 1 s, as for parked cells.
 
+- Pass `extrinsics.translation` to `roi_depth_node` in the image bench
+  (`estimation.launch.py cv_source:=images`). The node now requires it, so the
+  bench had stopped at its first frame. A test that needs no ONNX model checks
+  that the node answers a frame with the bench's parameters.
 - Stop `ros2 run` behind an `env NAME=value` prefix with a group SIGINT in
   `sim::LaunchTree`. It matched only a bare `ros2 run`, so `test_mcb_bridge_pty`
   waited out two 15 s timeouts and SIGKILLed the bridge (32 s to 2 s). The debug

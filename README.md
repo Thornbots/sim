@@ -228,8 +228,9 @@ state stamps (the lockstep arrival time), including the age of a held state.
 960×540 RGB and aligned millimetre depth from panel truth and publishes camera
 info and identity depth-to-colour extrinsics. `face_variant:=sticker` (default)
 or `dotmatrix` chooses the face; `class_id` selects both glyph and colour.
-Configure the rectifier with `color_ns:=/color`, `depth_ns:=/depth`,
-`input_mode:=armor_keypoints` and the extrinsics relay. Images mode requires
+`estimation.launch.py` gives the rectifier those topics,
+`input_mode:=armor_keypoints` and identity extrinsics as parameters, both rotation
+and translation; it runs no extrinsics relay. Images mode requires
 lockstep and at most one frame per clock step. It waits for each matching
 panel array and, when non-empty, the tracker acknowledgement. The rectifier
 uses matching capture stamps for depth and keypoints.
