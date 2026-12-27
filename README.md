@@ -728,6 +728,11 @@ cv_dropout_probability:=0.03  # per-sample detection drop, placeholder
 cv_publish_latency_s:=0.06    # placeholder, not measured
 ```
 
+`cv_camera_latency_s:=0.03` stamps detections 30 ms late. `mcb.launch.py` passes the
+same value to `target_tracker`; with `sim.launch.py` and `auto.launch.py` in two
+terminals, also give `auto.launch.py` `camera_latency_s:=0.03`, or the target's
+position is wrong by 30 ms of its motion.
+
 `e2e.launch.py` is the match test (`../docs/E2E_PLAN.md`). Every stage runs the
 MCB emulator: the compiled sentry firmware (see Notes "MCB emulator") on a
 pty, with `dji_serial_bridge` and `mcb_relay` on the other end, the real CV

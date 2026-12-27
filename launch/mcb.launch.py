@@ -52,7 +52,8 @@ def stack(context):
             get_package_share_directory('thornbots_pkg'), 'launch', 'auto.launch.py')),
         launch_arguments={**team_start_args(),
                           'real_hardware': 'false', 'localization_mode': 'none',
-                          'use_rf2o': 'false', 'idle_direction': 'hold'}.items())
+                          'use_rf2o': 'false', 'idle_direction': 'hold',
+                          'camera_latency_s': LaunchConfiguration('camera_latency_s')}.items())
     relay = Node(package='thornbots_pkg', executable='mcb_relay', output='screen',
                  parameters=[{'use_sim_time': True, 'absolute_pose': False,
                               'localization_odom_topic': '/localization/odom',
@@ -83,5 +84,12 @@ def generate_launch_description():
         DeclareLaunchArgument('device_link', default_value=default_mcb_link()),
         DeclareLaunchArgument('drive', default_value='stop', choices=['stop', 'simple', 'auto']),
         DeclareLaunchArgument('auto_fire', default_value='true'),
+        DeclareLaunchArgument('cv_camera_latency_s', default_value='0.0',
+                              description='With spawn_target:=true: how late detections are '
+                                          'stamped, seconds'),
+        DeclareLaunchArgument('camera_latency_s',
+                              default_value=LaunchConfiguration('cv_camera_latency_s'),
+                              description="target_tracker's correction for that lateness; "
+                                          'set it apart to leave an error in'),
         OpaqueFunction(function=stack),
     ])
