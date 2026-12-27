@@ -57,7 +57,8 @@ struct FakeParameter {
 // The plugin's parameter callback accepts exactly what the frames can carry.
 TEST(RefereeParameters, AcceptedValuesEncodeAndOthersAreRefused) {
   for (const std::string name : {"game_type", "game_stage", "stage_time_remaining", "robot_id",
-                                 "current_hp", "max_hp", "hurt_armor_id"}) {
+                                 "current_hp", "max_hp", "hurt_armor_id",
+                                 "chassis_power_limit"}) {
     SCOPED_TRACE(name);
     const auto max = hw::referee_max(name);
     ASSERT_TRUE(max);
@@ -73,6 +74,24 @@ TEST(RefereeParameters, AcceptedValuesEncodeAndOthersAreRefused) {
     }
   }
   EXPECT_EQ(hw::referee_error(FakeParameter{"auto_fire", 1}), "");
+}
+
+// Offset 10 of robot status 0x0201 is the chassis power limit in watts.
+TEST(RefereeParameters, ChassisPowerLimitIsSentInRobotStatus) {
+  const auto sent = [](const hw::Referee &ref) {
+    const auto bytes = hw::referee_frames(ref);
+    wire::DJISerial parser;
+    for (const auto &f : parser.feed(bytes.data(), bytes.size())) {
+      if (f.msg_type == 0x0201) return std::make_pair(f.payload.at(10), f.payload.at(11));
+    }
+    throw std::runtime_error("no robot status frame");
+  };
+  hw::Referee ref;
+  EXPECT_EQ(sent(ref), std::make_pair(uint8_t{80}, uint8_t{0}));
+  ref.apply(FakeParameter{"chassis_power_limit", 120});
+  EXPECT_EQ(sent(ref), std::make_pair(uint8_t{120}, uint8_t{0}));
+  ref.apply(FakeParameter{"chassis_power_limit", 0x1234});
+  EXPECT_EQ(sent(ref), std::make_pair(uint8_t{0x34}, uint8_t{0x12}));
 }
 
 TEST(RefereeParameters, AnOversizedGameTypeCannotChangeTheStage) {
