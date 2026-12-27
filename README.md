@@ -1826,6 +1826,16 @@ snapshot before track I; it does not establish board accuracy. Board boot,
 UART/CAN and gz validation are in the [Type C report](docs/mcb-type-c-2026-10-11.md)
 and [board auto-drive report](docs/mcb-auto-drive-2026-10-12.md).
 
+#### Chassis power limit
+
+Referee frame `0x0201` carries the sentry's chassis power limit from the
+`chassis_power_limit` parameter of `/mcb_emulator`, in watts (0..65535). It
+defaults to the
+[3v3 limit](../docs/ARCC_2026_SENTRY_CONTEXT.md#sentry-limits-autonomy-and-combat-3v3), 80.
+For the [Sentry Tournament](../docs/ARCC_2026_SENTRY_CONTEXT.md#sentry-tournament-new)
+run `ros2 param set /mcb_emulator chassis_power_limit 120`. The sim reports no
+power draw and a full buffer, so it does not model the overlimit cut.
+
 #### Launcher heat
 
 The hosted and Renode backends receive the sentry heat limit and cooling rate

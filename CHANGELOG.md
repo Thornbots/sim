@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The simulated referee sends the sentry an 80 W chassis power limit, the ARCC
+  Season 2 3v3 value, instead of 240 W. The `chassis_power_limit` parameter of
+  `/mcb_emulator` sets 120 W for the Sentry Tournament.
 - `mcb_chicken_suite` asserts that sentry chicken mode holds the barrel within
   1.2° of its world pitch on a ±4° chassis tilt. It asserted that the barrel
   followed the chassis while chicken mode was off. Needs firmware with MCBV3 #179.

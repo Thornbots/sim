@@ -130,6 +130,7 @@ struct Referee {
   bool restoration_zone = false, exchange_zone = false,
        central_buff_zone = false;
   bool shooter_power = true, chassis_power = true;
+  int64_t chassis_power_limit = 80;  // W: ARCC S2 sentry, 3v3; Sentry Tournament is 120
   uint16_t barrel_heat = 0;
   int64_t barrel_cooling = RefereeLauncher::kCoolingPerSecond;
   int64_t barrel_heat_limit = RefereeLauncher::kHeatLimit;
@@ -158,6 +159,8 @@ struct Referee {
       central_buff_zone = p.as_bool();
     } else if (n == "chassis_power") {
       chassis_power = p.as_bool();
+    } else if (n == "chassis_power_limit") {
+      chassis_power_limit = p.as_int();
     } else if (n == "shooter_power") {
       shooter_power = p.as_bool();
     }
@@ -170,7 +173,10 @@ inline std::optional<int64_t> referee_max(const std::string &name) {
   if (name == "game_type" || name == "game_stage") return 15;
   if (name == "hurt_armor_id") return 3;
   if (name == "robot_id") return 255;
-  if (name == "stage_time_remaining" || name == "current_hp" || name == "max_hp") return 65535;
+  if (name == "stage_time_remaining" || name == "current_hp" || name == "max_hp" ||
+      name == "chassis_power_limit") {
+    return 65535;
+  }
   return std::nullopt;
 }
 
@@ -199,7 +205,7 @@ inline std::vector<uint8_t> referee_frames(const Referee &ref) {
   frame(0x0206, {static_cast<uint8_t>(ref.hurt_armor_id & 3)});
   std::vector<uint8_t> robot{referee_u8(ref.robot_id), 1};
   for (const auto value : {ref.current_hp, ref.max_hp, ref.barrel_cooling,
-                           ref.barrel_heat_limit, int64_t{240}}) {
+                           ref.barrel_heat_limit, ref.chassis_power_limit}) {
     append_u16(robot, referee_u16(value));
   }
   robot.push_back(1 | static_cast<uint8_t>(ref.chassis_power) << 1 |
