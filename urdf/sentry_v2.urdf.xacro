@@ -32,9 +32,11 @@
   <xacro:include filename="$(find sim)/urdf/sentry_v2/sentry_v2.urdf"/>
 
   <!-- Colour (gz only; the generated URDF has no materials, so rviz draws it
-       grey), and hidden from the lidar: visibility_mask 0x01 below renders
-       none of the robot, and lidar_self_filter models the blind sector
-       instead, as on hardware. -->
+       grey). Our own model is hidden from the lidar (visibility_mask 0x01
+       below); lidar_self_filter models its blind sector instead, as on
+       hardware. Opponent and ally copies keep the field's flags and are seen. -->
+  <xacro:property name="lidar_visibility"
+    value="${'0xFFFFFFFF' if '$(arg opponent)' == 'true' else '0xFFFFFFFE'}"/>
   <xacro:macro name="body_visual" params="link rgb specular:='0.3 0.3 0.3'">
     <gazebo reference="${link}">
       <visual>
@@ -43,7 +45,7 @@
           <diffuse>${rgb} 1</diffuse>
           <specular>${specular} 1</specular>
         </material>
-        <visibility_flags>0xFFFFFFFE</visibility_flags>
+        <visibility_flags>${lidar_visibility}</visibility_flags>
       </visual>
     </gazebo>
   </xacro:macro>
@@ -86,7 +88,7 @@
             <specular>0 0 0 1</specular>
             <emissive>${rgb} 1</emissive>
           </material>
-          <visibility_flags>0xFFFFFFFE</visibility_flags>
+          <visibility_flags>${lidar_visibility}</visibility_flags>
         </visual>
       </gazebo>
     </xacro:macro>
@@ -123,7 +125,7 @@
               </metal>
             </pbr>
           </material>
-          <visibility_flags>0xFFFFFFFE</visibility_flags>
+          <visibility_flags>${lidar_visibility}</visibility_flags>
         </visual>
       </gazebo>
       <xacro:strip i="${i}" side="l" y="0.0735"/>

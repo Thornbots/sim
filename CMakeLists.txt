@@ -666,6 +666,10 @@ if(BUILD_TESTING)
     SIM_TEXTURE_DIR="${CMAKE_CURRENT_BINARY_DIR}/textures"
     SIM_ARMOR_FACE_TEXTURE="$<TARGET_FILE:armor_face_texture>")
   target_link_libraries(test_team_look suite_support tinyxml2::tinyxml2)
+  ament_add_gtest(test_lidar_visibility test/cpp/test_lidar_visibility.cpp TIMEOUT 60)
+  target_compile_definitions(test_lidar_visibility PRIVATE
+    SIM_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(test_lidar_visibility suite_support combat tinyxml2::tinyxml2)
   ament_add_gtest(test_cv_target_emulator test/cpp/test_cv_target_emulator.cpp TIMEOUT 60)
   add_dependencies(test_cv_target_emulator cv_target_emulator)
   target_compile_definitions(test_cv_target_emulator PRIVATE

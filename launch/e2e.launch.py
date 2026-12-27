@@ -272,7 +272,8 @@ SUITE_OPTIONS = {
     'duration', 'log_dir', 'headless', 'projectile_balls', 'armor_hit_blinks', 'firmware_fixes',
     'lockstep', 'pytest_args'}
 STACK_ARGS = {
-    'amcl_seed', 'red_delay_s', 'detector_seed', 'detector_noise', 'firmware_binary', 'foxglove',
+    'amcl_seed', 'red_delay_s', 'detector_seed', 'detector_noise', 'enable_lidar_tracker',
+    'lidar_looks', 'firmware_binary', 'foxglove',
     'referee_hud', 'mcb_device_link', 'producer_chains', 'epoch_startup_timeout_s'}
 REFUSED_ARGS = {
     # Transport fixtures and startup diagnostics: the scores assume neither.
@@ -414,6 +415,8 @@ def generate_launch_description():
         launch_arguments={**team_start_args(),
                           'real_hardware': 'false', 'localization_mode': 'amcl',
                           'enable_target_manager': 'true',
+                          'enable_lidar_tracker': LaunchConfiguration('enable_lidar_tracker'),
+                          'lidar_looks': LaunchConfiguration('lidar_looks'),
                           'allow_latest_tf': PythonExpression([
                               "'false' if '", LaunchConfiguration('deterministic_epoch_zero'),
                               "' == 'true' else 'true'"]),
@@ -712,6 +715,12 @@ def generate_launch_description():
                               description="detector_standin's detection-noise seed"),
         DeclareLaunchArgument('detector_noise', default_value='false',
                               description='Add the D435-shaped ray noise to detections'),
+        DeclareLaunchArgument('enable_lidar_tracker', default_value='false',
+                              description='Publish lidar robot tracks; they do not hold '
+                                          'lockstep'),
+        DeclareLaunchArgument('lidar_looks', default_value='false',
+                              description='Idle head looks at lidar tracks, so equal seeds '
+                                          'can give different runs'),
         DeclareLaunchArgument('red_delay_s', default_value='0.0',
                               description='mcb_drive/mcb_match: start the red robots '
                               'this much later, to vary the encounter'),

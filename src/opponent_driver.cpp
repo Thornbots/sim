@@ -103,10 +103,19 @@ void visit_elements(tinyxml2::XMLElement * element,
   }
 }
 
-// Keep the collision-shape view used by the other E2E stages.
+// Keep the collision-shape view used by the other E2E stages. The chassis hull
+// bridges up to the lidar plane, which the CAD chassis stays 4 cm under, so it
+// is hidden from the lidar (README.md#which-robots-the-lidar-sees).
 void use_collision_visuals(tinyxml2::XMLDocument & document)
 {
   visit_elements(document.RootElement(), [&document](tinyxml2::XMLElement * element) {
+    if (std::strcmp(element->Name(), "gazebo") == 0 && element->Attribute("reference", "root")) {
+      auto * visual = element->FirstChildElement("visual");
+      if (auto * flags = visual ? visual->FirstChildElement("visibility_flags") : nullptr) {
+        flags->SetText("0xFFFFFFFE");
+      }
+      return;
+    }
     if (std::strcmp(element->Name(), "link") != 0 || !element->FirstChildElement("collision")) {
       return;
     }

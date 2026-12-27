@@ -1167,7 +1167,8 @@ BS27 visuals ([game context](../docs/ARCC_2026_SENTRY_CONTEXT.md#armor-geometry-
 
 At 0 HP, the armor, strips and Light Indicator go dark. The strips and
 indicator add fixed visual-only links. Masses, inertias and collisions are
-unchanged, and the lidar cannot see the new visuals.
+unchanged. The lidar scans above the new visuals except where
+[noted](#which-robots-the-lidar-sees).
 
 ### sentry_v2.urdf.xacro: motion model
 
@@ -1192,13 +1193,23 @@ instant 4 m/s velocity steps gets past the yaw lock. The real robot is expected
 to drift 1-5 deg in yaw as well; for now the whole stack assumes a fixed
 heading.
 
-### Both robot models: the lidar does not scan its own model
+### Which robots the lidar sees
 
-Both of sim's models, `urdf/sentry.urdf.xacro` and `urdf/sentry_v2.urdf.xacro`,
-do this. Every robot visual carries `visibility_flags=0xFFFFFFFE` against the
-`gpu_lidar`'s `visibility_mask=0x01`, so `(mask & flags) == 0` and the sensor
-renders none of the sentry. Nothing else in the world sets the flags, so the
-field keeps sdformat's default `0xFFFFFFFF` and stays visible.
+The lidar sees opponents and allies, not our own model. The `gpu_lidar` has
+`visibility_mask=0x01` and renders a visual only when `mask & visibility_flags`
+is nonzero:
+
+- **Our own model** (`sentry.urdf.xacro`, and `sentry_v2.urdf.xacro` with
+  `opponent:=false`): every visual has `0xFFFFFFFE`, so it is hidden.
+- **Opponents and allies** (`sentry_v2.urdf.xacro opponent:=true`): `0xFFFFFFFF`,
+  as sdformat gives the field by default. The scan plane is 0.369 m up and cuts
+  their heads, 0.18-0.39 m wide by direction. The chassis CAD stays 4 cm below it.
+- **Opponents drawn with collision shapes** (every stage but `mcb_match`): the head
+  hull is 0.19-0.39 m wide there. The chassis hull reaches within 1 cm of the plane,
+  so `opponent_driver` hides it from the lidar rather than let a tilt show it.
+
+`test_lidar_visibility` checks the flags and the section. The cameras have no
+mask and see every robot.
 
 Both models use the angle-compensated A2M8 grid [below](#lidar-format-and-model-limits).
 The [self-visibility trial](docs/simulation-history-2026-11-02.md#lidar-self-visibility-trial) records why self-rendering is excluded.
