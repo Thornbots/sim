@@ -416,6 +416,36 @@ TEST_F(Lockstep, CountedGroupWaitsForOneMessagePerTick) {
   ASSERT_TRUE(wait([&] {return held_ == 15000000;}, 2)) << coordinator_->read_log();
 }
 
+// A sensor's samples, 12.5 ms apart on 1 ms steps: each tick follows the last ack's stamp, and
+// an ack that skips a sample fails the run instead of releasing it.
+TEST_F(Lockstep, FollowedSamplesMoveWithTheirStampsAndALostOneIsFatal) {
+  send_acks_ = false;
+  auto scan = node_->create_publisher<std_msgs::msg::Header>("/lockstep_test/scan", 100);
+  start(true, true);
+  ASSERT_TRUE(wait([&] {return held_ >= 0;}, 15));
+  coordinator(true, {"-p", "chains:=[extra]", "-p", "extra.period_s:=0.0125",
+    "-p", "extra.lag_s:=0.004", "-p", "extra.follow_acks:=true",
+    "-p", "extra.acks:=[/lockstep_test/scan]"}, 10.0);
+  ASSERT_TRUE(wait([&] {return scan->get_subscription_count() > 0;}, 5));
+  const auto answer = [&](int64_t ns) {
+    std_msgs::msg::Header h;
+    h.stamp = rclcpp::Time(ns);
+    scan->publish(h);
+  };
+  // The hold is the earliest possible stamp plus the lag; 13 then 25, 38, 50 and one 12 step.
+  int64_t earliest = 13000000;
+  for (const int64_t stamp : {13000000, 25000000, 38000000, 50000000, 62000000}) {
+    ASSERT_TRUE(wait([&] {return held_ == earliest + 4000000;}, 5)) << coordinator_->read_log();
+    answer(stamp);
+    earliest = stamp + 12000000;
+  }
+  ASSERT_TRUE(wait([&] {return held_ == 78000000;}, 5)) << coordinator_->read_log();
+  answer(87000000);  // the sample at 74 or 75 ms is missing
+  ASSERT_TRUE(wait([&] {return exited();}, 5)) << coordinator_->read_log();
+  EXPECT_TRUE(log_has("a scan was lost")) << coordinator_->read_log();
+  EXPECT_EQ(held_, 78000000);
+}
+
 TEST_F(Lockstep, StrictMissingInitialAckStopsWithoutFreeAdvance) {
   start(true, true);
   ASSERT_TRUE(wait([&] {return held_ >= 0;}, 15));

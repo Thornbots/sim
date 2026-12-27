@@ -24,7 +24,9 @@
 // mark (or the previous tick's ack) must not release this one. A topic is a std_msgs/Header, or `topic#pkg/msg/Type` for
 // any message whose first field is a Header. A chain may hold `lag_s` after its tick and
 // round that hold up to `align_s`; `start_s` skips earlier ticks (data that is only complete a few steps later); the
-// acks still need the tick's own stamp. At each hold it waits for every group, however long a
+// acks still need the tick's own stamp. With `follow_acks` the ticks are a gz sensor's samples
+// (scan_schedule.hpp): each follows the stamp the last one was acked with, and an ack stamped outside
+// the expected step fails the run. At each hold it waits for every group, however long a
 // live producer takes. A timeout is a dead or stuck producer: a missing group's publisher gone
 // (immediate), or no answer within max_wait_s wall (a deadlock guard, not a speed limit). While it
 // waits it repeats the release so the gate knows it is alive. Publishes counts and per-chain wall
@@ -49,6 +51,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -60,6 +63,8 @@
 #include <gz/transport/Node.hh>
 #include <rclcpp/rclcpp.hpp>
 #include <std_msgs/msg/header.hpp>
+
+#include "sim/scan_schedule.hpp"
 
 namespace sim
 {
@@ -171,6 +176,20 @@ public:
       if (c.acks.empty()) {
         throw std::invalid_argument("lockstep chain " + name + " needs an ack topic");
       }
+      if (declare_parameter(name + ".follow_acks", false)) {
+        if (!strict_startup_ || c.origin_ns != 0 || c.lag_ns + step_ns_ >= c.period_ns) {
+          throw std::invalid_argument("lockstep chain " + name +
+              ": follow_acks needs strict_startup, no phase_s and lag_s under the period");
+        }
+        for (const auto & group : c.acks) {
+          for (size_t i : group) {
+            if (acks_[i]->counted || acks_[i]->match != Ack::Match::Newest) {
+              throw std::invalid_argument("lockstep chain " + name + ": follow_acks needs plain stamps");
+            }
+          }
+        }
+        c.samples.emplace(c.period_ns, c.start_ns, step_ns_);
+      }
       chains_.push_back(c);
     }
     if (strict_startup_ && chains_.empty()) {
@@ -273,6 +292,7 @@ private:
     int holds = 0, timeouts = 0;
     int64_t ticks = 0;  // ticks completed
     double wait_s = 0.0, longest_s = 0.0;  // total and longest single hold, wall
+    std::optional<ScanSchedule> samples;  // follow_acks: the tick is its earliest stamp
   };
 
   struct Readiness
@@ -299,6 +319,11 @@ private:
 
   void set_next(Chain & c)
   {
+    if (c.samples) {
+      c.want_ns = c.samples->earliest_ns();
+      c.next_ns = hold_of(c, c.want_ns);
+      return;
+    }
     c.want_ns = due(c, c.k);
     while (c.want_ns < c.start_ns) {c.want_ns = due(c, ++c.k);}
     c.next_ns = hold_of(c, c.want_ns);
@@ -312,6 +337,26 @@ private:
       ++c.k;
       set_next(c);
     }
+  }
+
+  // Caller holds mutex_ and the tick is acked. Every group must name the same sample, inside
+  // its window; the next tick then follows it. Throws otherwise.
+  void follow(Chain & c)
+  {
+    std::set<int64_t> stamps;
+    for (const auto & group : c.acks) {
+      int64_t newest = kNever;
+      for (size_t i : group) {newest = std::max(newest, acks_[i]->newest_ns);}
+      stamps.insert(newest);
+    }
+    for (const int64_t stamp : stamps) {
+      if (stamp != *stamps.begin()) {
+        throw std::runtime_error("acks name different scans, " + std::to_string(*stamps.begin()) +
+                " and " + std::to_string(stamp) + " ns");
+      }
+    }
+    c.samples->accept(*stamps.begin());
+    set_next(c);
   }
 
   void subscribe()
@@ -713,7 +758,19 @@ private:
           if (strict_startup_) {fail(); return;}
         }
         ++c.ticks;
-        schedule(c, at);
+        if (c.samples) {
+          try {
+            follow(c);
+          } catch (const std::exception & error) {
+            ++c.timeouts;
+            RCLCPP_ERROR(get_logger(), "lockstep timeout: %s at %.3f s: %s", c.name.c_str(),
+              tick * 1e-9, error.what());
+            fail();
+            return;
+          }
+        } else {
+          schedule(c, at);
+        }
       }
       if (flush_pub_) {
         std_msgs::msg::Header flush;

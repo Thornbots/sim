@@ -73,3 +73,10 @@ def test_stack_arguments_reach_the_suites_stack(e2e, name, value):
 def test_arguments_the_suite_cannot_honour_are_refused(e2e, name, value):
     with pytest.raises(RuntimeError, match=name):
         suite_command(e2e, **{name: value})
+
+
+def test_the_scan_chain_follows_the_lidar_the_model_defines(e2e):
+    assert e2e.LIDAR_PERIOD_S == pytest.approx(1.0 / 11.2)
+    chain = e2e.PRODUCER_CHAINS['scan']
+    assert chain['period_s'] == e2e.LIDAR_PERIOD_S
+    assert chain['follow_acks']

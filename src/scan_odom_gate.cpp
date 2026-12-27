@@ -10,14 +10,18 @@
 // Odometry; republishes those in stamp order; then publishes the hold time on `mark_topic`
 // for the coordinator's chain once the navigation adapter's output (`forward_topic`, the
 // EKF's input) carries every stamp released, and, with `queued_topic` (the EKF's
-// `~/queued_stamps`), once the EKF has queued each of them. Scans are the lidar grid `first_scan_s` + n * `scan_period_s`.
+// `~/queued_stamps`), once the EKF has queued each of them. Scans are expected from
+// `scan_start_s` at the lidar's `scan_period_s`, each following the last one's stamp
+// (scan_schedule.hpp); a scan stamped outside that window ends the node, which fails the run.
 // It reads only stamps and the node clock, which the chain keeps at the hold.
 
-#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <exception>
 #include <map>
+#include <memory>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -26,6 +30,8 @@
 #include <nav_msgs/msg/odometry.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <std_msgs/msg/header.hpp>
+
+#include "sim/scan_schedule.hpp"
 
 namespace
 {
@@ -41,11 +47,13 @@ public:
     period_ns_ = to_ns(declare_parameter("period_s", 0.034));
     const int64_t phase_ns = to_ns(declare_parameter("phase_s", 0.0));
     const int64_t start_ns = to_ns(declare_parameter("start_s", 0.1));
-    scan_period_ns_ = to_ns(declare_parameter("scan_period_s", 0.089));
-    next_scan_ns_ = to_ns(declare_parameter("first_scan_s", 0.179));
+    // The lidar's update period has no default: the launch reads it from the URDF.
+    schedule_.emplace(
+      to_ns(declare_parameter("scan_period_s", 0.0)), to_ns(declare_parameter("scan_start_s", 0.17)),
+      to_ns(declare_parameter("step_s", 0.001)));
     lag_ns_ = to_ns(declare_parameter("ready_lag_s", 0.03));
-    if (period_ns_ <= 0 || scan_period_ns_ <= 0 || lag_ns_ < 0) {
-      throw std::invalid_argument("scan_odom_gate needs positive periods");
+    if (period_ns_ <= 0 || lag_ns_ < 0) {
+      throw std::invalid_argument("scan_odom_gate needs a positive period_s and ready_lag_s >= 0");
     }
     next_hold_ns_ = phase_ns;
     while (next_hold_ns_ < start_ns) {next_hold_ns_ += period_ns_;}
@@ -103,26 +111,27 @@ private:
       }
       if (now().nanoseconds() < next_hold_ns_) {return;}
       // Every scan whose result is due at this hold must have answered.
-      std::map<int64_t, bool> due;
-      for (int64_t s = next_scan_ns_; s + lag_ns_ <= next_hold_ns_; s += scan_period_ns_) {
-        const auto q = qualities_.find(s);
-        if (q == qualities_.end() || (q->second && odoms_.find(s) == odoms_.end())) {return;}
-        due[s] = q->second;
+      sim::ScanSchedule schedule = *schedule_;
+      const auto due = schedule.take_due(qualities_, next_hold_ns_, lag_ns_);
+      if (!due) {return;}
+      for (const auto & [stamp, increment] : *due) {
+        if (increment && odoms_.count(stamp) == 0) {return;}
       }
-      for (const auto & entry : due) {
-        if (entry.second) {
-          out_->publish(odoms_.at(entry.first));
-          awaited_.insert(entry.first);
+      schedule_ = schedule;
+      for (const auto & [stamp, increment] : *due) {
+        if (increment) {
+          out_->publish(odoms_.at(stamp));
+          awaited_.insert(stamp);
         }
-        odoms_.erase(entry.first);
-        qualities_.erase(entry.first);
-        next_scan_ns_ = entry.first + scan_period_ns_;
+        odoms_.erase(stamp);
+        qualities_.erase(stamp);
       }
       releasing_ = true;
     }
   }
 
-  int64_t period_ns_, scan_period_ns_, next_scan_ns_, lag_ns_, next_hold_ns_;
+  int64_t period_ns_, lag_ns_, next_hold_ns_;
+  std::optional<sim::ScanSchedule> schedule_;
   std::map<int64_t, nav_msgs::msg::Odometry> odoms_;
   std::map<int64_t, bool> qualities_;
   std::set<int64_t> awaited_, forwarded_, queued_;
@@ -140,7 +149,13 @@ private:
 int main(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);
-  rclcpp::spin(std::make_shared<ScanOdomGate>());
+  try {
+    rclcpp::spin(std::make_shared<ScanOdomGate>());
+  } catch (const std::exception & error) {
+    RCLCPP_ERROR(rclcpp::get_logger("scan_odom_gate"), "lockstep: %s", error.what());
+    rclcpp::shutdown();
+    return 1;
+  }
   rclcpp::shutdown();
   return 0;
 }

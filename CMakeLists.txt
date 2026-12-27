@@ -322,6 +322,7 @@ install(TARGETS startup_barrier DESTINATION lib/${PROJECT_NAME})
 
 add_executable(scan_odom_gate src/scan_odom_gate.cpp)
 target_compile_features(scan_odom_gate PUBLIC cxx_std_17)
+target_include_directories(scan_odom_gate PRIVATE include)
 ament_target_dependencies(scan_odom_gate rclcpp std_msgs nav_msgs diagnostic_msgs)
 install(TARGETS scan_odom_gate DESTINATION lib/${PROJECT_NAME})
 
@@ -481,6 +482,7 @@ target_link_libraries(FollowCamera gz-gui::gz-gui gz-rendering::gz-rendering
 install(TARGETS FollowCamera LIBRARY DESTINATION lib/${PROJECT_NAME}/gui)
 add_executable(lockstep_coordinator src/lockstep_coordinator.cpp)
 target_compile_features(lockstep_coordinator PUBLIC cxx_std_17)
+target_include_directories(lockstep_coordinator PRIVATE include)
 target_link_libraries(lockstep_coordinator gz-transport::core gz-msgs::core)
 ament_target_dependencies(lockstep_coordinator rclcpp diagnostic_msgs std_msgs)
 install(TARGETS lockstep_coordinator DESTINATION lib/${PROJECT_NAME})
@@ -620,6 +622,13 @@ if(BUILD_TESTING)
   target_link_libraries(test_pose_consumed_boot suite_support)
   ament_target_dependencies(test_pose_consumed_boot
     rclcpp nav_msgs rosgraph_msgs std_msgs dji_serial_bridge)
+  ament_add_gtest(test_scan_schedule test/cpp/test_scan_schedule.cpp TIMEOUT 90)
+  add_dependencies(test_scan_schedule scan_odom_gate)
+  target_compile_definitions(test_scan_schedule PRIVATE
+    SCAN_ODOM_GATE_EXE="$<TARGET_FILE:scan_odom_gate>")
+  target_link_libraries(test_scan_schedule suite_support)
+  ament_target_dependencies(test_scan_schedule
+    rclcpp diagnostic_msgs nav_msgs rosgraph_msgs std_msgs)
   ament_add_gtest(test_clock_bridge test/cpp/test_clock_bridge.cpp TIMEOUT 90)
   target_link_libraries(test_clock_bridge suite_support gz-transport::core gz-msgs::core)
   ament_target_dependencies(test_clock_bridge rclcpp rosgraph_msgs)

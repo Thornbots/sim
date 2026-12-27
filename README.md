@@ -1949,7 +1949,7 @@ per tick, including a none-mark for invalid map results when stamped TF or
 fresh backend covariance is unavailable; the stock EKF's period is set to 34 ms, a whole number of ms, and it takes its
 phase from the first non-zero clock, which `boot_hold_s` fixes; `pose_consumed` ends that
 hold only when the EKF answers a request, so its tick timer exists) and `scan` (rf2o's quality
-diagnostic per lidar scan, 89 ms apart on gz's whole-ms grid). MCB POSE frames are not a
+diagnostic per lidar scan, [following the scan stamps](#lidar-scan-schedule)). MCB POSE frames are not a
 chain: the plugin holds at a delivered POSE until `pose_consumed` reports `/odom`, the EKF
 input, the relay and TF `odom<-camera/muzzle` at its stamp. The bridge queues frames
 (`sim_tx_queue`) and the coordinator flushes the queue after each hold's chains answer, so
@@ -2027,6 +2027,18 @@ ticks.
 The harness requires fresh status, at least one hold, and zero timeouts;
 the native log checker also rejects gate/coordinator timeout messages.
 `lockstep:=false` retains the ungated control run.
+
+##### Lidar scan schedule
+
+The period of the lidar is `update_rate` in the URDF (11.2 Hz, 89.29 ms); `e2e.launch.py`
+reads it from there. gz stamps on whole milliseconds, and how it rounds depends on
+`gz-sensors-vendor`: 0.0.6 repeats 89 ms steps (179, 268, 357 ms), 0.0.8 rounds each multiple
+of the true period up (179, 268, 358 ms). So the `scan` chain (`follow_acks`) and
+`scan_odom_gate` share [`ScanSchedule`](include/sim/scan_schedule.hpp): the next scan is due
+one period, rounded down or up to a step, after the stamp of the last one. Physics holds from
+the earlier of the two, so nothing depends on wall time. A lost scan leaves the hold
+unanswered until the `max_wait_s` guard, and an answer stamped outside that window fails the
+run at once.
 
 #### Coordinated UART fixtures
 
