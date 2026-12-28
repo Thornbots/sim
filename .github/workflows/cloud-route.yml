@@ -1,0 +1,53 @@
+name: cloud-route
+
+on:
+  push:
+    branches: [cloud/route-t40]
+
+permissions:
+  contents: read
+
+jobs:
+  route:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        include:
+          - {name: carry-renode, team: blue, power: 80, backend: renode, parked: 0}
+          - {name: carry-hosted, team: blue, power: 80, backend: hosted, parked: 0}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: Thornbots/thornbots_workspace
+          ref: ccb3b672e37a8bb9eec359be21f43b9b49c6ccf7
+          path: ws/src
+          persist-credentials: false
+      - working-directory: ws/src
+        run: |
+          git submodule update --init --checkout --depth 1 --jobs 9 -- \
+            thornbots_pkg sim sentry_localization rf2o_laser_odometry ros2_dji_serial_bridge \
+            Realsense_ROI_Depth_Rectifier sllidar_ros2 nav_pkg robot_localization \
+            isaac_ros_common firmware/MCBV3
+          git -C firmware/MCBV3 submodule update --init --checkout --depth 1 -- taproot-scripts
+      - uses: actions/checkout@v7
+        with:
+          path: ws/src/sim
+          persist-credentials: false
+      - name: Image
+        run: |
+          mkdir img && cp ws/src/sim/.github/cloud/Dockerfile img/
+          docker build -t route img
+      - name: Run
+        run: |
+          docker run --rm -e TEAM=${{ matrix.team }} -e POWER=${{ matrix.power }} \
+            -e BACKEND=${{ matrix.backend }} -e PARKED=${{ matrix.parked }} -v "$PWD/ws:/workspaces/isaac_ros-dev" \
+            route bash /workspaces/isaac_ros-dev/src/sim/.github/cloud/run.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: ws/evidence
+          retention-days: 14
