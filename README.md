@@ -602,7 +602,9 @@ The on-demand EKF ground-truth tier runs after an `ekf.yaml` or rf2o change:
 `ros2 launch sim localization_tests.launch.py suite:=ekf`.
 
 An integration run ends with a `suite timing` table: wall seconds per case
-in sim start, bring-up, reset, settle, scored and teardown, and the RTF.
+in sim start, bring-up, reset, settle, scored and teardown, and the RTF. A phase
+only some suites have, such as E2E's `ingress` drive to centre, gets its own
+column there. A phase timed inside another is not counted in the outer one.
 Foxglove on port 8765 is off by default (`foxglove:=true`, or
 `THORNBOTS_FOXGLOVE=true`, to serve it; benches run from `run_suite.sh` pass
 their own). A GUI
