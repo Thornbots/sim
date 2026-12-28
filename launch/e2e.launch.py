@@ -304,6 +304,10 @@ def _tests(context, defaults):
         raise RuntimeError(f"{', '.join(refused)} would not reach the suite's own stack; "
                            'use run_tests:=false')
     route = config['stage'] == 'mcb_route'
+    ignored = _changed(context, defaults, {'lockstep', 'pose_latency_s', 'speeds', 'paths',
+                                           'duration'}) if route else []
+    if ignored:
+        raise RuntimeError(f"stage:=mcb_route does not support {', '.join(ignored)}")
     cmd = [*suite_command('route_suite' if route else 'e2e_suite'), '--stage', config['stage'],
            '--backend', config['backend']]
     if route:

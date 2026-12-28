@@ -41,6 +41,11 @@ constexpr double kSample = 0.05;
 constexpr double kLegTimeout = 120.0;
 // The relay's proposed held-position p95 gate: how far truth may sit past a tolerance.
 constexpr double kEstimateAllowance = 0.35;
+// Closer than this counts as contact: physics holds touching bodies near zero overlap, and a
+// brief hit between samples still leaves the footprint this close at one of them.
+constexpr double kContactMargin = 0.01;
+// Drift allowed from home before a game; runs stay within 14 mm.
+constexpr double kHoldDrift = 0.05;
 
 double cross(const Point & a, const Point & b) {return a.x() * b.y() - a.y() * b.x();}
 
@@ -109,8 +114,8 @@ double footprint_distance(const std::vector<Point> & hull, const std::array<Poin
 }
 
 // The gimbal's collision meshes stay inside this disc about the yaw axis at any yaw and
-// pitch; its top is the pitch link's.
-constexpr double kHeadRadius = 0.265, kTop = 0.52;
+// pitch; its top is the raised pitch link's (0.561 above root) plus the root's height.
+constexpr double kHeadRadius = 0.265, kTop = 0.60;
 
 // Collision points of the gz model in root: wheels and chassis at zero joints, gimbal disc.
 struct Footprint
@@ -289,6 +294,7 @@ public:
           }
         }
         goal_ = -2;
+        ++route_breaks_;
       });
     odom_ = control_->create_subscription<nav_msgs::msg::Odometry>(
       "/mcb/navigation_odom", 10,
@@ -306,6 +312,8 @@ public:
     if (launch_) {
       launch_->stop(75.0);
       EXPECT_TRUE(launch_->clean()) << "stack shutdown needed SIGKILL";
+      // tools/suite_summary.py excuses slow node shutdown only after this line.
+      if (launch_->clean()) {std::cout << "E2E stack process group reaped" << std::endl;}
     }
   }
 
@@ -437,6 +445,9 @@ public:
     report_["max_navigation_error"] = max_error_;
     report_["max_map_error"] = max_map_error_;
     report_["contact_samples"] = contacts_;
+    report_["samples"] = samples_;
+    report_["missing_samples"] = missing_;
+    report_["route_breaks"] = route_breaks_;
     report_["arrivals"] = arrivals_;
     report_["first_4m_s"] = four_m_ ? cb::Json(*four_m_) : cb::Json(nullptr);
     std::ofstream(cb::options.log_dir + "/route_report.jsonl") << report_.dump() << '\n';
@@ -446,7 +457,10 @@ public:
   void check()
   {
     scorer_->check_lockstep();
+    EXPECT_GT(samples_, 0);
+    EXPECT_LE(missing_ * 100, samples_) << team << ": truth poses were missing";
     EXPECT_EQ(contacts_, 0) << team << ": the chassis footprint touched the field";
+    EXPECT_EQ(route_breaks_, 0) << team << ": a goal was off the route or skipped a waypoint";
     for (const auto & a : arrivals_) {
       const int i = a.at("waypoint");
       EXPECT_LE(a.at("truth_closest_m").get<double>(), route_.tolerance[i] + kEstimateAllowance)
@@ -473,7 +487,11 @@ private:
     const double t = scorer_->tick_s() - 0.02;
     const auto pose = scorer_->histories.at("sentry")->at(t);
     const auto before = scorer_->histories.at("sentry")->at(t - 0.1);
-    if (!pose || !before) {return;}
+    const auto middle = scorer_->histories.at("sentry")->at(t - kSample / 2);
+    if (!pose || !before || !middle) {
+      ++missing_;
+      return;
+    }
     const Point xy = pose->root.block<2, 1>(0, 3);
     const Point velocity = (xy - Point(before->root.block<2, 1>(0, 3))) / 0.1;
     speed_ = velocity.norm();
@@ -518,7 +536,10 @@ private:
         {"m", clear.distance}, {"truth_xy", {xy.x(), xy.y()}},
         {"wall_xy", {clear.wall.x(), clear.wall.y()}}, {"phase", phase_}};
     }
-    if (clear.distance <= 0) {++contacts_;}
+    ++samples_;
+    if (std::min(clear.distance, field_.clearance(*middle).distance) < kContactMargin) {
+      ++contacts_;
+    }
     const double yaw_rate = std::abs(
       std::remainder(yaw_of(pose->root) - yaw_of(before->root), 2 * M_PI)) / 0.1;
     record_leg(xy, clear.distance, yaw_rate, row);
@@ -558,19 +579,22 @@ private:
   {
     if (goal_ < 0) {return;}
     if (goal_ != last_goal_) {
-      if (last_goal_ >= 0 && std::abs(goal_ - last_goal_) == 1 && closest_reached_) {
+      const bool adjacent = std::abs(goal_ - last_goal_) == 1;
+      // Only a new game may jump, and only home; only the midway retreat may turn back early.
+      if (last_goal_ >= 0 && !adjacent && !(phase_ == "between-games" && goal_ == 0)) {
+        ++route_breaks_;
+      }
+      const bool abandoned = phase_ == "game2-retreat-midway" && last_goal_ == 2;
+      if (last_goal_ >= 0 && adjacent && !abandoned) {
         arrivals_.push_back(
           {{"phase", phase_}, {"waypoint", last_goal_}, {"t", scorer_->tick_s()},
             {"truth_closest_m", closest_truth_}, {"estimate_closest_m", closest_estimate_}});
       }
       last_goal_ = goal_;
       closest_truth_ = closest_estimate_ = INFINITY;
-      closest_reached_ = false;
     }
     closest_truth_ = std::min(closest_truth_, (xy - route_.points[goal_]).norm());
     closest_estimate_ = std::min(closest_estimate_, (estimate_ - route_.points[goal_]).norm());
-    // A goal abandoned by an HP flip far from its waypoint is not an arrival.
-    closest_reached_ = closest_estimate_ <= route_.tolerance[goal_] + 0.1;
   }
 
   std::string share_;
@@ -585,8 +609,8 @@ private:
   std::deque<std::pair<double, Point>> estimates_;
   Point position_ = Point::Zero(), estimate_ = Point::Zero();
   double speed_ = 0, travelled_ = 0, closest_truth_ = 0, closest_estimate_ = 0;
-  bool closest_reached_ = false, carried_ = false;
-  int goal_ = -1, last_goal_ = -1, contacts_ = 0;
+  bool carried_ = false;
+  int goal_ = -1, last_goal_ = -1, contacts_ = 0, samples_ = 0, missing_ = 0, route_breaks_ = 0;
   std::string phase_ = "bringup";
   std::optional<double> armed_at_, four_m_;
   cb::Json report_, min_clearance_ = cb::Json::object(), max_error_ = cb::Json::object(),
@@ -627,7 +651,7 @@ TEST(FieldRoute, TwoGamesWithRetreats)
     run.run_for(3.0);
   }
   EXPECT_EQ(run.goal(), 0) << "a new game must restart the route at home";
-  EXPECT_LT((run.position() - run.route().points[0]).norm(), run.route().tolerance[0])
+  EXPECT_LT((run.position() - run.route().points[0]).norm(), kHoldDrift)
     << "the robot must hold still before the game starts";
 
   run.phase("game2-advance");
