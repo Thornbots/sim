@@ -1,0 +1,74 @@
+name: cloud-t23
+
+on:
+  push:
+    branches: [cloud/t23-lidar]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        include:
+          - {variant: old, sim: 2b89a77f152e73466b31ad538df8566f7b93d37d, pkg: 941056b459f06d35189e7835c041f1b499a99c61}
+          - {variant: new, sim: 1790504bbaa39cdf792b6916708c82c29520940a, pkg: c91d7b9d5ce08a47dd25f7479fe3fa5280d93c8c}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: Thornbots/thornbots_workspace
+          ref: cc4eed96f2537245cc524e116cc384dfbaba6dd1
+          path: ws/src
+          persist-credentials: false
+      - working-directory: ws/src
+        run: |
+          git submodule update --init --checkout --depth 1 --jobs 9 -- \
+            thornbots_pkg sim sentry_localization rf2o_laser_odometry ros2_dji_serial_bridge \
+            Realsense_ROI_Depth_Rectifier sllidar_ros2 nav_pkg robot_localization \
+            isaac_ros_common firmware/MCBV3
+          git -C firmware/MCBV3 submodule update --init --checkout --depth 1 -- taproot-scripts
+          for r in sim:${{ matrix.sim }} thornbots_pkg:${{ matrix.pkg }}; do
+            git -C ${r%%:*} fetch --depth 1 origin ${r#*:}
+            git -C ${r%%:*} checkout FETCH_HEAD
+          done
+      - uses: actions/checkout@v7
+        with:
+          path: cloud
+          persist-credentials: false
+      - run: |
+          mkdir -p ws/src/sim/.github/cloud img
+          cp cloud/.github/cloud/* ws/src/sim/.github/cloud/
+          cp cloud/.github/cloud/Dockerfile img/
+          docker build -t t23 img
+          docker run --rm --network none -v "$PWD/ws:/workspaces/isaac_ros-dev" \
+            t23 bash /workspaces/isaac_ros-dev/src/sim/.github/cloud/build.sh
+          sudo tar --exclude=.git --exclude=ws/build --exclude=ws/log -czf ws.tgz ws
+      - uses: actions/upload-artifact@v7
+        with: {name: 'ws-${{ matrix.variant }}', path: ws.tgz, retention-days: 3, compression-level: 0}
+  run:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: [{"name": "match-old-2", "variant": "old", "args": "mcb_match amcl_seed:=2 detector_seed:=2 detector_noise:=true red_delay_s:=0.4", "record": ""}, {"name": "match-new-2", "variant": "new", "args": "mcb_match amcl_seed:=2 detector_seed:=2 detector_noise:=true red_delay_s:=0.4", "record": "1"}, {"name": "match-looks-2", "variant": "new", "args": "mcb_match amcl_seed:=2 detector_seed:=2 detector_noise:=true red_delay_s:=0.4 lidar_looks:=true", "record": "1"}, {"name": "match-old-3", "variant": "old", "args": "mcb_match amcl_seed:=3 detector_seed:=3 detector_noise:=true red_delay_s:=0.8", "record": ""}, {"name": "match-new-3", "variant": "new", "args": "mcb_match amcl_seed:=3 detector_seed:=3 detector_noise:=true red_delay_s:=0.8", "record": "1"}, {"name": "match-looks-3", "variant": "new", "args": "mcb_match amcl_seed:=3 detector_seed:=3 detector_noise:=true red_delay_s:=0.8 lidar_looks:=true", "record": "1"}, {"name": "match-old-4", "variant": "old", "args": "mcb_match amcl_seed:=4 detector_seed:=4 detector_noise:=true red_delay_s:=1.2", "record": ""}, {"name": "match-new-4", "variant": "new", "args": "mcb_match amcl_seed:=4 detector_seed:=4 detector_noise:=true red_delay_s:=1.2", "record": "1"}, {"name": "match-looks-4", "variant": "new", "args": "mcb_match amcl_seed:=4 detector_seed:=4 detector_noise:=true red_delay_s:=1.2 lidar_looks:=true", "record": "1"}, {"name": "match-old-5", "variant": "old", "args": "mcb_match amcl_seed:=5 detector_seed:=5 detector_noise:=true red_delay_s:=1.6", "record": ""}, {"name": "match-new-5", "variant": "new", "args": "mcb_match amcl_seed:=5 detector_seed:=5 detector_noise:=true red_delay_s:=1.6", "record": "1"}, {"name": "match-looks-5", "variant": "new", "args": "mcb_match amcl_seed:=5 detector_seed:=5 detector_noise:=true red_delay_s:=1.6 lidar_looks:=true", "record": "1"}, {"name": "match-old-6", "variant": "old", "args": "mcb_match amcl_seed:=6 detector_seed:=6 detector_noise:=true red_delay_s:=2.0", "record": ""}, {"name": "match-new-6", "variant": "new", "args": "mcb_match amcl_seed:=6 detector_seed:=6 detector_noise:=true red_delay_s:=2.0", "record": "1"}, {"name": "match-looks-6", "variant": "new", "args": "mcb_match amcl_seed:=6 detector_seed:=6 detector_noise:=true red_delay_s:=2.0 lidar_looks:=true", "record": "1"}, {"name": "drift-old-1", "variant": "old", "args": "localization_drift", "record": ""}, {"name": "drift-new-1", "variant": "new", "args": "localization_drift", "record": ""}, {"name": "drift-old-2", "variant": "old", "args": "localization_drift", "record": ""}, {"name": "drift-new-2", "variant": "new", "args": "localization_drift", "record": ""}, {"name": "drive-old-1", "variant": "old", "args": "mcb_drive amcl_seed:=1", "record": ""}, {"name": "drive-looks-1", "variant": "new", "args": "mcb_drive amcl_seed:=1 lidar_looks:=true", "record": ""}]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: cloud, persist-credentials: false}
+      - uses: actions/download-artifact@v7
+        with: {name: 'ws-${{ matrix.variant }}'}
+      - run: |
+          sudo tar xzf ws.tgz && rm ws.tgz
+          sudo cp cloud/.github/cloud/* ws/src/sim/.github/cloud/
+          docker build -t t23 cloud/.github/cloud
+          docker run --rm --network none -e RECORD=${{ matrix.record }} -e ARGS='${{ matrix.args }}' \
+            -v "$PWD/ws:/workspaces/isaac_ros-dev" \
+            t23 bash /workspaces/isaac_ros-dev/src/sim/.github/cloud/run.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: '${{ matrix.name }}', path: ws/evidence, retention-days: 7}
