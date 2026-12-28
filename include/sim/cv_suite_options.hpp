@@ -175,7 +175,7 @@ inline std::vector<Cell> cells(bool estimation) {
     auto add = [&](double speed, double yaw) {
       Cell c;
       c.layout = layout;
-      c.speed = speed;
+      c.speed = named_exactly(speed);
       c.yaw = yaw;
       c.stagger = layout == "flat" ? 0 : kStagger;
       c.spin = (!estimation && options.shot_spin)
