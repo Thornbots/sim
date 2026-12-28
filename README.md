@@ -2519,6 +2519,10 @@ and the field mesh. More than 1% missing truth samples also fails.
 `map->root` errors, spin and stall time on the doorway leg, and
 `first_4m_s`; `route_trace.jsonl` holds the 20 Hz samples.
 
+The board backend isn't validated over both games. On code from before this
+branch was rebased, game 1 passed on Renode, game 2 failed after the carry
+between games, and the run was cut off at 240 minutes.
+
 ### Driving and combat diagnostics (`mcb_drive`)
 
 ```bash
