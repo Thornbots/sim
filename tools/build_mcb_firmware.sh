@@ -5,6 +5,10 @@ if [[ "$(uname -s)" != Linux ]] || ! command -v scons >/dev/null || ! command -v
     echo 'Build in the Linux ROS container with scons and g++-14 installed.' >&2
     exit 1
 fi
+if ! python3 -c 'import jinja2' 2>/dev/null; then
+    echo "Install the firmware build's Python template package: apt-get install -y python3-jinja2" >&2
+    exit 1
+fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 MCB_PROJECT="${MCB_PROJECT:-$ROOT/firmware/MCBV3/MCB-project}"
 if [[ ! -f "$MCB_PROJECT/SConstruct" ]]; then
