@@ -451,7 +451,7 @@ def generate_launch_description():
         output='screen',
         arguments=['/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan'],
         remappings=[('/scan', '/sim/scan')],
-        parameters=[{'use_sim_time': True}],
+        parameters=[{'use_sim_time': False}],
     )
 
     lidar_scan = Node(
@@ -480,7 +480,7 @@ def generate_launch_description():
         output='screen',
         arguments=[gz_joint_state_topic + ['@sensor_msgs/msg/JointState[gz.msgs.Model']],
         remappings=[(gz_joint_state_topic, '/sim/raw_joint_states')],
-        parameters=[{'use_sim_time': True}],
+        parameters=[{'use_sim_time': False}],
     )
 
     # --- Bridge the OdometryPublisher gazebo plugin's output into ROS 2, as
@@ -497,7 +497,7 @@ def generate_launch_description():
         output='screen',
         arguments=[gz_odom_topic + ['@nav_msgs/msg/Odometry[gz.msgs.Odometry']],
         remappings=[(gz_odom_topic, '/sim/raw_odom')],
-        parameters=[{'use_sim_time': True}],
+        parameters=[{'use_sim_time': False}],
     )
 
     # --- Repackage /sim/raw_odom + /sim/raw_joint_states into the same
@@ -566,7 +566,7 @@ def generate_launch_description():
         output='screen',
         arguments=[gz_cmd_vel_topic + ['@geometry_msgs/msg/Twist]gz.msgs.Twist']],
         remappings=[(gz_cmd_vel_topic, '/cmd_vel')],
-        parameters=[{'use_sim_time': True}],
+        parameters=[{'use_sim_time': False}],
     )
 
     # --- Teleport the chassis in sim via auto_explore's grid sweep.
@@ -582,7 +582,7 @@ def generate_launch_description():
         name='set_pose_bridge',
         output='screen',
         arguments=[world_path('set_pose') + '@ros_gz_interfaces/srv/SetEntityPose'],
-        parameters=[{'use_sim_time': True}],
+        parameters=[{'use_sim_time': False}],
     )
 
     # --- Bridge for the head pan (see the model xacro's
@@ -599,7 +599,7 @@ def generate_launch_description():
         output='screen',
         arguments=[gz_headlink_topic + ['@std_msgs/msg/Float64]gz.msgs.Double']],
         remappings=[(gz_headlink_topic, '/head_pan_cmd')],
-        parameters=[{'use_sim_time': True}],
+        parameters=[{'use_sim_time': False}],
     )
 
     # --- Bridge for the head-mounted camera's pitch (see the model xacro's
@@ -613,7 +613,7 @@ def generate_launch_description():
         output='screen',
         arguments=[gz_headpitch_topic + ['@std_msgs/msg/Float64]gz.msgs.Double']],
         remappings=[(gz_headpitch_topic, '/head_pitch_cmd')],
-        parameters=[{'use_sim_time': True}],
+        parameters=[{'use_sim_time': False}],
     )
 
     # --- Bridge the camera (the model xacro's: depth only on sentry_v2, RGB-D
@@ -630,7 +630,7 @@ def generate_launch_description():
         output='screen',
         arguments=['/camera/image@sensor_msgs/msg/Image[gz.msgs.Image'],
         remappings=[('/camera/image', '/color/image_raw')],
-        parameters=[{'use_sim_time': True}],
+        parameters=[{'use_sim_time': False}],
     )
     # Depth rides one component container, the gz bridge beside
     # depth_camera_emulator (32FC1 metres to the D435's 16UC1 millimetres on
@@ -683,7 +683,7 @@ def generate_launch_description():
         output='screen',
         arguments=['/camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo'],
         remappings=[('/camera/camera_info', '/color/camera_info')],
-        parameters=[{'use_sim_time': True}],
+        parameters=[{'use_sim_time': False}],
     )
     camera_depth_info_bridge = Node(
         package='sim',
@@ -693,7 +693,7 @@ def generate_launch_description():
         output='screen',
         arguments=['/camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo'],
         remappings=[('/camera/camera_info', '/depth/camera_info')],
-        parameters=[{'use_sim_time': True}],
+        parameters=[{'use_sim_time': False}],
     )
 
     # --- Fast-moving-target CV simulation, gated behind spawn_target

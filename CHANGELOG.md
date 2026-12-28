@@ -11,6 +11,10 @@
 - Show every timed phase in the `suite timing` table. E2E's `ingress` had no
   column, and its time was counted twice in the total and the RTF because it
   runs inside bring-up.
+- Launch every `gz_bridge` with `use_sim_time` off. The bridges never read the
+  ROS clock, but each one received the 1 kHz `/clock`. `pose_consumed` also
+  answers as soon as its inputs arrive, not on its next 1 ms poll. Both cut the
+  time Gazebo waits in the lockstep `mcb_*` stages.
 - The simulated referee sends the sentry an 80 W chassis power limit, the ARCC
   Season 2 3v3 value, instead of 240 W. The `chassis_power_limit` parameter of
   `/mcb_emulator` sets 120 W for the Sentry Tournament.

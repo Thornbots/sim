@@ -372,7 +372,7 @@ def generate_launch_description():
         output='screen',
         arguments=[f'/model/{OPPONENT}/path@nav_msgs/msg/Odometry]gz.msgs.Odometry'],
         remappings=[(f'/model/{OPPONENT}/path', path_topic)],
-        parameters=[{'use_sim_time': True}])
+        parameters=[{'use_sim_time': False}])
     # The hosted firmware parked (DrivetrainStopCommand) on a pty, as
     # auto.launch.py starts the bridge and relay with real_hardware:=true.
     marks = LaunchConfiguration('producer_chains')
@@ -583,7 +583,7 @@ def generate_launch_description():
                     name=f'path_bridge_{name}', output='screen',
                     arguments=[f'/model/{name}/path@nav_msgs/msg/Odometry]gz.msgs.Odometry'],
                     remappings=[(f'/model/{name}/path', topic)],
-                    parameters=[{'use_sim_time': True}])]
+                    parameters=[{'use_sim_time': False}])]
         robot_bringup = robot
         producers = _is_true(context, 'producer_chains')
         robot_params = {}
