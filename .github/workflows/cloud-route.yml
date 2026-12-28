@@ -2,7 +2,7 @@ name: cloud-route
 
 on:
   push:
-    branches: [cloud/route-t40]
+    branches: [test/route-carry-board]
 
 permissions:
   contents: read
@@ -16,6 +16,7 @@ jobs:
       max-parallel: 10
       matrix:
         include:
+          - {name: carry-renode, team: blue, power: 80, backend: renode, parked: 0}
           - {name: carry-hosted, team: blue, power: 80, backend: hosted, parked: 0}
     steps:
       - uses: actions/checkout@v7
