@@ -251,9 +251,9 @@ stamp, so a late stamp scores as error. Detection noise is drawn per
 (`seed`, `case_seed`, frame, panel), not from one stream, so a cell sees
 the same noise on every run whatever ran before it or where the head
 pointed; `seed:=` samples another draw. At `real_time_factor:=0` the loop
-waits on the nodes under test. Moving cells can still vary with the
-same seed: zero timeouts alone does not prove repeatability. `/clock` holds at 0 until
-`mcb_aim_standin` and `target_tracker` are up, so its 40 Hz
+waits on the nodes under test, and the same seed gives byte-identical
+logs. `/clock` holds at 0 until
+`mcb_aim_standin` and `target_tracker` are up, so its 1 ms
 timer starts at 0 and each case starts on a 0.1 s boundary (`case_align_s`).
 A step's detections go out only once the tracker's `/cv/tracker/clock_ack`
 shows it reads the last `/clock`, since it stamps `TargetState` with `now()`;
@@ -575,7 +575,7 @@ without it the test skips, like the other hosted-firmware tests.
 [Verification](docs/mcb-debug-bag-2026-11-01.md) records the topic/bag bytes and control rates. The Renode
 adapter already forwards arbitrary UART bytes; DEBUG requires no board hook.
 
-`colcon test` runs C++ unit tests and the ament lint checks for launch Python.
+`colcon test` runs C++ unit tests, Python launch and tool tests, and ament lint checks.
 Integration executables are installed but are invoked only through launch.
 
 | Tier | Files | Needs |
@@ -591,8 +591,10 @@ Integration executables are installed but are invoked only through launch.
 | integration: `tracking` | `cv/estimation_suite.cpp` | a launch tree, no gz |
 | on demand: `ekf` | `localization/localization_suite.cpp` | gz-sim and a launch tree |
 
-The integration suites are separate executables, so a plain `colcon test`
-does not start Gazebo or a bench stack:
+The scored suites are separate executables that a plain `colcon test` does not
+run. It does start a gz server (`test_opponent_startup`, and `mcb_chicken_suite`
+with hosted firmware) and, when its ONNX model is present, the images estimation
+bench (`sim_image_estimation`), so stop other stacks first:
 
 ```bash
 colcon test --packages-select sim
@@ -773,9 +775,9 @@ state is fresh (they never fire; aiming and firing are the MCB's, from the
 relayed `TargetState`). Neither the state's confidence nor its detection age stops
 the MCB firing: it holds a state until a clear, or for 0.6 s after the last one it
 received (`AimControl` in the firmware). The MCB fixture
-(`mcb.launch.py`) and both aiming benches (`shot_hit.launch.py` and
-`estimation.launch.py`) use `idle_direction=hold` for their controlled setups.
-Reacquisition and moving hit rates still vary (ROADMAP T17). The
+(`mcb.launch.py`) uses `idle_direction=hold`; the aiming benches do not run
+`point_to_cv_target`. Reacquisition and moving hit rates still vary (ROADMAP T17).
+The
 [2026-10-11 hosted-firmware run](docs/match-check-2026-10-11.md) records all
 cells/segments, checker verdicts and comparison with the previous status.
 
@@ -901,10 +903,10 @@ message comes first. A window has no total wall budget, so deliberately slow
 controls still score in full.
 
 - `opponent_driver` spawns `opponent_0`, a `sentry_v2` with no sensors,
-  gravity or contacts, drawn with the CAD visuals and its
-  [team look](#team-look). The MCB stages run no depth camera; with one on,
-  the CAD visuals once cost RTF 1.10 to 0.61, which is why opponents used to
-  be drawn from their collision shapes.
+  gravity or contacts. `mcb_match` draws it with the CAD visuals and its
+  [team look](#team-look); the other stages draw its collision shapes. The MCB
+  stages run no depth camera; with one on, the CAD visuals once cost RTF 1.10
+  to 0.61.
 - Its `OpponentMover` gz system (`src/opponent_mover.cpp`) sets its pose
   every physics step from `target_driver`'s path, bridged to
   `/model/opponent_0/path`. VelocityControl moved only the robot
@@ -1223,7 +1225,7 @@ Both robot models match the sentry's RPLIDAR A2M8 with
 `angle_compensate:=true`: 720 fixed samples, inclusive -pi/+pi endpoints
 (2pi/719 = 0.5007 degrees), 11.2 Hz, 0.05–12 m and frame `lidar`.
 Keep the symmetric endpoints: rf2o derives bearings from the FOV around
-zero, ignoring `angle_min`; a 0–2pi grid would rotate its interpretation by pi.
+zero, ignoring `angle_min`, and refuses an off-centre 0–2pi grid.
 The Gazebo bridge feeds `/sim/scan`; sim's `lidar_scan` adapter supplies
 `/scan_raw`, then the shared `thornbots_pkg` self-filter publishes `/scan`.
 The adapter preserves the capture stamp, grid and intensities. It fills
@@ -1241,8 +1243,7 @@ calibrated RPLIDAR quality. Gaussian noise remains constant 0.01 m rather
 than a measured range/material-dependent error model. Visual geometry and
 the shared head blind sector determine no-return coverage; the real field's
 38–44% infinity fraction includes material/geometry losses that Gazebo does
-not model. No random dropout is added to force that fraction. Live model work is in
-[ROADMAP SIM-returns](../docs/ROADMAP.md#j-lidar-and-camera).
+not model. No random dropout is added to force that fraction.
 
 ### Localization drift suite
 
@@ -1281,11 +1282,11 @@ alone. The [historical measurements](docs/simulation-history-2026-11-02.md#mappi
 `mapping` starts slam_toolbox on a blank map (`load_map:=false`) at map (0, 0).
 This suite spawns mapping/none at the loop centre. It subtracts that spawn from
 `/sim/raw_odom` truth for mapping only: `none` reports field coordinates, since
-the launch makes the loop centre its team start. A scenario fails before any
-fault is injected if the estimate starts more than 0.25 m from truth. Its AMCL fixture spawns at blue's field start and publishes an
-explicit valid blue REF_SYS; it does not bypass the production team gate. Like `none`, it scores
-`map->root` against `/sim/raw_odom` in `noise_correction` and the
-cornering-loop scenarios; the rest watch `map->nav_odom` as under `slam`. Each
+the launch makes the loop centre its team start. Every scenario but
+`jerk_with_motion` fails if the estimate starts more than 0.25 m from truth. Its AMCL fixture spawns at blue's field start and publishes an
+explicit valid blue REF_SYS; it does not bypass the production team gate. `baseline` and
+`odom_stuck` watch `map->nav_odom`; the others also gate `map->root` against
+`/sim/raw_odom`. Each
 scenario's stack builds a fresh map: nothing carries between scenarios.
 `odom_stuck` drives two mapping laps first.
 
@@ -1300,7 +1301,7 @@ geometry and acceptance thresholds still apply. This setup also runs with
 `restart_sim:=true`.
 
 Under `none`, `nav_odom->root` is the robot's own position, so its change says
-nothing about error. `noise_correction` and the three cornering-loop scenarios
+nothing about error. `noise_correction` and the four cornering-loop scenarios
 score `nav_odom->root`'s distance from `/sim/raw_odom` there instead, against the
 same thresholds. `jerk_with_motion` is skipped for `none`: `ekf_node` fuses
 `/odom` velocity only (`odom0_config`), with no travel gate, so neither
@@ -1335,13 +1336,12 @@ The suite runs them in this order.
 5. `moving_obstacles` drives the same square while `actor_driver` walks three
    unmapped boxes across its -x, +y and +x edges at 1.0, 2.0 and 0.5
    m/s. It scores like `drift_correction`. It also fails if
-   `actor_driver` dies mid-loop. The unfinished actor-cell check is tracked in
-   [ROADMAP T3](../docs/ROADMAP.md#short-todos).
+   `actor_driver` dies mid-loop. The actor-cell check was never finished.
 6. `real_accel` drives the `drift_correction` square with every leg ramped
    at 1.2 m/s^2 (close to the real chassis) instead of `--drive-accel`
-   (default 20), so a 3 m side peaks near 1.9 m/s. Same metric and
+   (default 20), so a 2 m side peaks near 1.5 m/s. Same metric and
    threshold as `drift_correction`.
-7. `jerk_with_motion` (slam/amcl) models a collision impulse. Each trial fires
+7. `jerk_with_motion` (mapping/amcl) models a collision impulse. Each trial fires
    `trigger_jerk`, drives one leg to the next corner, dwells 1.0 s, then requires
    `map->root` within 0.7x the applied jerk of ground truth (at least 0.22 m,
    at most `kMaxDelta`; `jerk_limit()`), so 0.3 of it is corrected. Jerks (stddev 0.24) are biased toward
@@ -1355,7 +1355,7 @@ The suite runs them in this order.
    publishing poses and pairwise TF spread exceeds 1cm.
    Passing this liveness check does not establish recovered localization.
    See [frozen-odometry measurements](docs/simulation-history-2026-11-02.md#frozen-odometry-measurements) for the failures and rejected treatment.
-   The scenario logs truth and estimated yaw ranges at the end.
+   The scenario logs true chassis and head yaw ranges at the end.
 
 9. `scan_degraded` is the one scenario that breaks rf2o instead of `/odom`.
    After one lap of the cornering loop at 0.15 slip it sets
@@ -1370,8 +1370,8 @@ The suite runs them in this order.
    wheel odometry, then sets `odom_slip_ratio` 1, so `/odom` reads still
    whatever the chassis does: a robot shoved with its wheels held. This
    fixes the small-motion fixture to a straight section of the Season 2
-   field's loop; centimetre-scale scan drift at the loop centre remains the
-   [T39 limitation](../docs/ROADMAP.md#h-slam-at-amcls-level). After 20 s
+   field's loop; centimetre-scale scan drift at the loop centre remains a
+   known limitation. After 20 s
    parked it commands 1 cm/s for 4 s, then holds 5 s. It passes when truth
    moved 0.025-0.05 m and `parent->root` moved within 0.015 m of it.
    With rf2o enabled, `/scan_odom` must also track the displacement within
@@ -1538,11 +1538,11 @@ values arriving mid-publish.
 
 ### Auto explore: teleport
 
-Teleport writes the gz world pose through `/world/<world>/set_pose` via
-`gz service`; ROS has no equivalent. It works because root is a free 6DOF body
+Teleport writes the gz world pose through `/world/<world>/set_pose` over
+gz-transport. It works because root is a free 6DOF body
 with no parent joint. gz only honours a pose write on a link its `FreeGroup`
 API sees as free (an older URDF with a prismatic chain ignored it). Each
-teleport sets orientation to identity. On the old model nothing has collision,
+teleport sets the spawn heading, level. On the old model nothing has collision,
 so nothing the robot passes through can spin it up; on `sentry_v2`,
 `VelocityControl` zeroes root's angular velocity every step.
 
@@ -1554,8 +1554,8 @@ inertia damps its own angular velocity.
 
 ### actor_driver: moving boxes
 
-`actor_driver` spawns `count` boxes (0.3 x 0.3 x 0.8 m) with
-`ros_gz_sim create` and walks each back and forth along a segment
+`actor_driver` spawns `count` boxes (0.3 x 0.3 x 0.8 m) through
+gz's `create` service and walks each back and forth along a segment
 (`paths`, four numbers per actor) at `speeds` m/s, calling `set_pose` on
 every box each tick. Ticks run on a sim-time timer (`rate_hz`, 10), and each
 advances the box by speed times the sim time since the last tick, so a slow
@@ -1570,7 +1570,7 @@ driver reads `/sim/raw_odom` and keeps every box `robot_radius`
 (0.3 m) from wherever the robot can be within `lookahead_s` (1 s, or three
 tick times if that is longer). That is its velocity swept ahead, plus
 `route` ahead of it at `route_speed`: the harness passes the loop's corners
-and `DRIVE_SPEED`, because the robot dwells stopped at each corner and its
+and the suite's `speed`, because the robot dwells stopped at each corner and its
 velocity alone says nothing about the next leg. A blocked box steps to the
 nearest clear spot on its path, forward or back.
 
@@ -1628,15 +1628,19 @@ and holds messages in a queue for `publish_latency_s` (at least the camera
 latency), so downstream `now - header.stamp` shows the delay. A late stamp is
 the camera latency `target_tracker`'s own `camera_latency_s` has to undo.
 
-The default path runs laterally at `x=3.0m`, `y in [-2.4, 2.4]`, `z=0.3m`.
+With `origin_yaw` 0 (the node default) the path runs laterally at `x=3.0m`,
+`y in [-2.4, 2.4]`, `z=0.3m`. `sim.launch.py` turns it about the field origin
+by the spawn yaw, so from the default blue start it is field `y=3m`, 25-52 deg
+left of the gun.
 `path_angle_deg` turns it about `(center_x, center_y)`: 90 runs along x, down
-the camera ray, and the bench's `TARGET_PATHS` sets a centre and half-width
+the camera ray, and the bench's `path_params()` sets a centre and half-width
 per path that keeps the near panel past ~1.2 m. Path params are read every
 tick. The twist is expressed in the `target` child frame, as ROS Odometry
 requires; consumers rotate it by the pose quaternion for world-frame
 velocity. `bench_world` publishes the same convention.
 Visible half-width at 3m is `3.0*tan(1.5184/2)` ~ 2.85m, so the outer panels
-(0.3m out) keep ~0.15m margin with the head straight ahead. `max_accel`
+(0.3m out) keep ~0.15m margin with `origin_yaw` 0, the robot at the origin and
+the head straight ahead. `max_accel`
 (6 m/s^2) brakes the target to a stop at each end and ramps any change of
 `target_speed`, and `max_spin_accel` (20 rad/s^2) does the same for `spin_hz`;
 both are estimates. It used to reverse and change speed instantly.
@@ -1709,7 +1713,7 @@ carries the stagger, `[+stagger/2, -stagger/2]` (front/back above, left/right
 below). `acceleration` is the velocity change over the last sample step: exact
 on `target_driver`'s constant-acceleration stretches, one step late at each
 switch. `valid` is always true, `confidence` 1, `robot_track_id` 1, `variance`
-zero. `panel_stagger_m` follows the case's layout (`CvStack.set_target`).
+zero. `panel_stagger_m` follows the case's layout.
 
 ### MCB aim stand-in
 
@@ -1810,12 +1814,12 @@ Head yaw is the azimuth, because `headlink` turns about +z, CCW like the MCB's
 Current firmware coordination is maintained in the [bridge README](../ros2_dji_serial_bridge/README.md#where-the-firmware-stands); the [earlier suspicion](docs/simulation-history-2026-11-02.md#firmware-solve-suspicion) was not verification.
 
 Every `control_rate_hz` (30) tick it commands `current + gain *
-wrapped_error`. A timer, not aim arrival (40Hz), drives it;
+wrapped_error`. A timer, not aim arrival, drives it;
 per-message updates let the setpoint race ahead of the joint in early tuning.
 `gain` is 1.0, the IK angle itself, leaving tracking to gz's joint PID. The [head controller tuning](docs/simulation-history-2026-11-02.md#head-controller-tuning) records the earlier lag and removed sign parameters.
 
-With no aim it stops publishing and holds position, without
-re-homing, since a lost target is usually a brief FOV gap. Every aim message is
+With no new aim it keeps commanding the last aim point (fixed in `odom`),
+without re-homing, since a lost target is usually a brief FOV gap. Every aim message is
 a point to follow, planned or idle.
 
 ### MCB emulator
@@ -1869,7 +1873,8 @@ in `PostUpdate` at each 5 ms MCB acknowledgment deadline. The gz MCB system publ
 outputs. `lockstep_coordinator` waits for that stamped
 `std_msgs/Header` before releasing the next deadline. Its schedule is anchored
 at sim zero; delayed acknowledgment
-arrival never sets the phase. Startup runs free until the first acknowledgment.
+arrival never sets the phase. Without strict startup, physics runs free until
+the first acknowledgment.
 
 The coordinator's opt-in `strict_startup:=true` must be paired with the gate's
 SDF `<strict_startup>true</strict_startup>`. The gate starts held and the
@@ -1900,8 +1905,8 @@ barrier, gate failure or missing readiness stops the coordinator without a
 positive release. `startup_timeout_s` bounds this wait independently of
 `max_wait_s`, the deadlock guard on each subsequent tick. Set the strict gate's
 timeout longer than both waits to preserve coordinator diagnostics. Status
-includes the missing topics and startup failure reason. These primitives are
-not yet wired into the e2e launch or the remaining robot readiness gates.
+includes the missing topics and startup failure reason. Lockstep E2E
+launches use them by default ([startup](#coordinated-uart-fixtures)).
 The [startup investigation](docs/lockstep-startup-2026-11-04.md) records the
 real Gazebo validation and remaining integration limits.
 
@@ -2252,9 +2257,8 @@ connection suite checks this register invariant as well as reconnects.
 The motor device exposes generated-feedback counts separately from commands;
 counts alone do not prove firmware reception.
 
-The E2E harness allows 120 wall seconds per scored sim second for this backend,
-versus 20 for hosted execution. Its clock-stall guard and lockstep timeout
-rejection remain active; a slow emulator is not a passed test.
+The E2E harness sets no wall-time budget per scored sim second on either
+backend. Its clock-stall guard and lockstep timeout rejection remain active; a slow emulator is not a passed test.
 Board lockstep learns a hold one firmware batch ahead, rather than using the
 hosted look-ahead. A long simulated look-ahead can exceed the coordinator's
 wall deadline on a slow board emulator; reducing that startup distance keeps
@@ -2303,7 +2307,8 @@ Sim's Jetson launch fixtures explicitly pass `red_start_x`, `red_start_y`,
 pose, twist and gimbal joints from the ECM, runs one firmware cycle per 1 ms
 physics step, then applies motor outputs as joint torques and a chassis wrench.
 `mcb_physics:=true` removes both JointPositionControllers and VelocityControl.
-The UART bridge starts after `mcb_ready` observes a CRC-valid POSE on the PTY.
+The UART bridge starts after `mcb_ready` observes a CRC-valid POSE on the PTY,
+or with coordinated UART once the PTY exists.
 The PTY link defaults to `/tmp/mcb_emulator_pty-<GZ_PARTITION>-<ROS_DOMAIN_ID>`
 (`mcb_device_link:=` overrides), so concurrent stacks keep separate UARTs. The
 plugin refuses a link whose pty a live stack still owns and removes only a link
@@ -2657,7 +2662,7 @@ by the MCB's model, against truth at the stamp carried the same way), `predictio
 model), which sum to `miss`. It also records the state's age, flight time, centre,
 velocity, spin and phase error against truth at the stamp.
 
-Detector occlusion, non-chassis appendage blockers, heat, ammo and respawn
+Detector occlusion, non-chassis appendage blockers, ghost launcher heat, ammo and respawn
 are not modeled; live commitments are in [A-model](../docs/ROADMAP.md#a-acceptance-details). Hurt-panel feedback is supplied, but the firmware's
 `delta_angle_got_hit_in` response has separate
 [hosted/Renode injected-hit verification](docs/t31-hit-contract-2026-10-14.md#targeted-validation).

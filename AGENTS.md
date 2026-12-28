@@ -8,7 +8,7 @@ Read [tests](README.md#run-the-tests), [build](README.md#build) and
 ## Standing rules
 
 - [Run approval and live-session rules](../AGENTS.md#containers-and-runs)
-  cover integration suites and benches; registered unit/lint tests launch no stack.
+  cover integration suites and benches; registered tests can start gz or the images bench ([tests](README.md#more-on-the-tests)).
 - Keep GUI enabled unless headless was requested; Foxglove is the main viewer but off by default (`foxglove:=true`).
   Launch long runs through `dexec.sh -d`; use `kill_launch.sh`, never `pkill`.
 - Also check for orphaned installed nodes (`ps -eo pid,ppid,cmd | grep install/`).
@@ -41,7 +41,7 @@ Canonical commitments: [software](../docs/ROADMAP.md), [physical validation](../
 The links below are execution rules and reference contracts, not a second backlog.
 
 - Current failures and repeatability work: [ROADMAP status](../docs/ROADMAP.md#where-we-actually-are),
-  [match track](../docs/ROADMAP.md#a-the-match-test), [tracker track](../docs/ROADMAP.md#g-estimation-accuracy).
+  [paused sim work](../docs/ROADMAP.md#paused-sim-work).
   Repeat accuracy changes three times; reject lockstep timeouts.
 - Driving/match passes establish diagnostic completion; combat accuracy needs
   repeated calibrated floors: [drive](README.md#driving-and-combat-diagnostics-mcb_drive),
