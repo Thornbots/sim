@@ -139,7 +139,9 @@ the Jetson planner's numbers.
 before advancing time. It steps sim time by up to 2 ms and paces on
 `/cv/manager/input_ack`,
 `/dji_serial_bridge/pose`, the stand-in's `/cv/target/tick` and the
-scorer's `/bench/progress`. If a reader misses a held clock tick, the clock
+scorer's `/bench/progress`. The scorer reports a tick there once it has handled
+that tick's aim or a later one, so a slow scorer slows the clock instead of losing aims;
+an aim lost anyway stays missing from the score. If a reader misses a held clock tick, the clock
 publishes it again. A topic with no publisher left (the scorer between cases)
 stops holding it. A fixed
 `real_time_factor` above 0 does not wait. Use `:=1` as the control;

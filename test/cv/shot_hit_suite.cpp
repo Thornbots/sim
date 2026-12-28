@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include "sim/aim_progress.hpp"
 #include "sim/cv_suite_options.hpp"
 #include "sim/process.hpp"
 #include "sim/shot_floors_data.hpp"
@@ -178,15 +179,28 @@ public:
             last_selected_panel_ = selected;
             ++scored_aims;
           }
+          report(aim_progress_.on_aim(rclcpp::Time(m.header.stamp).nanoseconds()));
         });
     progress_ = create_publisher<std_msgs::msg::Header>("/bench/progress", 10);
     tick_sub_ = create_subscription<std_msgs::msg::Header>(
         "/cv/target/tick", rclcpp::SensorDataQoS(),
-        [this](const std_msgs::msg::Header &m) { progress_->publish(m); });
+        [this](const std_msgs::msg::Header &m) {
+          // The stand-in names a frame only on a tick that sent an aim.
+          report(aim_progress_.on_tick(rclcpp::Time(m.stamp).nanoseconds(),
+                                       !m.frame_id.empty()));
+        });
     markers_ = create_publisher<visualization_msgs::msg::MarkerArray>(
         "/shot_markers", 10);
     marker_timer_ = create_wall_timer(std::chrono::duration<double>(1. / 30),
                                       [this]() { publish_markers(); });
+  }
+  // Tell sim_clock which tick this scorer has handled.
+  void report(std::optional<int64_t> tick_ns) {
+    if (!tick_ns)
+      return;
+    std_msgs::msg::Header done;
+    done.stamp = rclcpp::Time(*tick_ns);
+    progress_->publish(done);
   }
   void score_window(uint32_t start_ms, uint32_t stop_ms, bool gating) {
     start_ns_ = int64_t{start_ms} * 1'000'000;
@@ -367,6 +381,7 @@ public:
   }
 
 private:
+  sim::AimProgress aim_progress_;
   int64_t start_ns_ = 0, stop_ns_ = 0;
   std::optional<uint32_t> last_request_ms_;
   RefereeLauncher launcher_;
