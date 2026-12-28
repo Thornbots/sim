@@ -622,6 +622,13 @@ if(BUILD_TESTING)
   target_link_libraries(test_pose_consumed_boot suite_support)
   ament_target_dependencies(test_pose_consumed_boot
     rclcpp nav_msgs rosgraph_msgs std_msgs dji_serial_bridge)
+  ament_add_gtest(test_bench_world_pacing test/cpp/test_bench_world_pacing.cpp TIMEOUT 90)
+  add_dependencies(test_bench_world_pacing bench_world)
+  target_compile_definitions(test_bench_world_pacing PRIVATE
+    BENCH_WORLD_EXE="$<TARGET_FILE:bench_world>")
+  target_link_libraries(test_bench_world_pacing suite_support)
+  ament_target_dependencies(test_bench_world_pacing
+    rclcpp rosgraph_msgs std_msgs std_srvs)
   ament_add_gtest(test_scan_schedule test/cpp/test_scan_schedule.cpp TIMEOUT 90)
   add_dependencies(test_scan_schedule scan_odom_gate)
   target_compile_definitions(test_scan_schedule PRIVATE
@@ -731,6 +738,11 @@ if(BUILD_TESTING)
   ament_add_pytest_test(sim_mcb_launch_args test/test_mcb_launch_args.py TIMEOUT 60
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     ENV "PYTEST_ADDOPTS=-p no:anyio")
+  if(TARGET mcb_aim_standin)
+    ament_add_pytest_test(sim_estimation_interrupt test/test_estimation_interrupt.py TIMEOUT 60
+      WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+      ENV "PYTEST_ADDOPTS=-p no:anyio")
+  endif()
   ament_add_pytest_test(sim_dds_switch test/test_dds_switch.py TIMEOUT 60
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     ENV "PYTEST_ADDOPTS=-p no:anyio")
