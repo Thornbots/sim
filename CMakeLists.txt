@@ -227,7 +227,7 @@ foreach(suite shot_hit estimation e2e)
   endif()
   ament_target_dependencies(${suite}_suite
     rclcpp rcl_interfaces nav_msgs std_msgs std_srvs visualization_msgs dji_serial_bridge
-    diagnostic_msgs geometry_msgs tf2_ros ament_index_cpp)
+    diagnostic_msgs geometry_msgs sensor_msgs tf2_ros ament_index_cpp)
   install(TARGETS ${suite}_suite DESTINATION lib/${PROJECT_NAME})
 endforeach()
 
@@ -239,7 +239,7 @@ target_link_libraries(route_suite suite_support combat cv_head_aim_core pose_his
   gz-transport::core gz-msgs::core yaml-cpp)
 ament_target_dependencies(route_suite
   rclcpp rcl_interfaces nav_msgs std_msgs std_srvs visualization_msgs dji_serial_bridge
-  diagnostic_msgs geometry_msgs tf2_ros ament_index_cpp)
+  diagnostic_msgs geometry_msgs sensor_msgs tf2_ros ament_index_cpp)
 install(TARGETS route_suite DESTINATION lib/${PROJECT_NAME})
 
 foreach(node target_driver point_shooter target_state_truth target_state_markers e2e_map_view head_slider_relay sim_clock)
