@@ -2147,7 +2147,7 @@ From the workspace root, in the ROS container:
 ```sh
 git -C src submodule update --init --checkout firmware/MCBV3
 git -C src/firmware/MCBV3 submodule update --init taproot-scripts
-apt-get install -y scons g++-14
+apt-get install -y scons g++-14 python3-jinja2
 src/sim/tools/build_mcb_firmware.sh
 colcon build --packages-select sim --symlink-install
 ros2 launch sim mcb.launch.py backend:=hosted
