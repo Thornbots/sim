@@ -2486,6 +2486,27 @@ score (paths under `MCB-project/src/`):
 
 [October 3 parked results](docs/mcb-parked-results-2026-10-03.md) record the earlier experiments.
 
+### Field route (`mcb_route`)
+
+```bash
+tools/run_suite.sh mcb_route headless:=true backend:=hosted route_team:=red
+```
+
+The firmware drives [nav_pkg's route](../nav_pkg/README.md) alone on the field:
+the opponent waits outside it, hidden from the detector. Two games without a
+restart cover the advance, an HP retreat, the retreat/advance hysteresis, and a
+retreat from inside the doorway. Between games the harness carries the robot
+home with `set_pose` while the drive is stopped. `route_team:=` picks the start
+(default `blue`), `pytest_args:="--chassis-power 240"` replaces the 80 W referee
+limit.
+
+The suite requires lockstep, settling at both route ends, each passed waypoint
+within its tolerance plus 0.35 m in truth, and no overlap between the chassis
+footprint (collision meshes, gimbal as a 0.265 m disc) and the field mesh.
+`route_report.jsonl` holds the minimum clearance, the largest navigation and
+`map->root` errors, spin and stall time on the doorway leg, and
+`first_4m_s`; `route_trace.jsonl` holds the 20 Hz samples.
+
 ### Driving and combat diagnostics (`mcb_drive`)
 
 ```bash

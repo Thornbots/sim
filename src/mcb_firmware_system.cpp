@@ -81,7 +81,8 @@ public:
     sync_node_ = std::make_shared<rclcpp::Node>("mcb_emulator_sync", options);
     for (const auto &entry : std::vector<std::pair<std::string, int64_t>>{
              {"game_type", 4}, {"game_stage", sdf->Get<int>("game_stage", 4).first},
-             {"stage_time_remaining", 300}, {"robot_id", 107}, {"current_hp", 400},
+             {"stage_time_remaining", 300}, {"robot_id", sdf->Get<int>("robot_id", 107).first},
+             {"current_hp", 400},
              {"max_hp", 400}, {"hurt_armor_id", 0},
              {"chassis_power_limit", referee_.chassis_power_limit}}) {
       node_->declare_parameter<int64_t>(entry.first, entry.second);

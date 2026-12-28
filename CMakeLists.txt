@@ -231,6 +231,17 @@ foreach(suite shot_hit estimation e2e)
   install(TARGETS ${suite}_suite DESTINATION lib/${PROJECT_NAME})
 endforeach()
 
+add_executable(route_suite test/e2e/route_suite.cpp test/e2e/e2e_harness.cpp)
+target_compile_features(route_suite PUBLIC cxx_std_17)
+target_include_directories(route_suite PRIVATE include)
+target_link_libraries(route_suite suite_support combat cv_head_aim_core pose_history
+  combat_visuals GTest::gtest Eigen3::Eigen nlohmann_json::nlohmann_json tinyxml2::tinyxml2
+  gz-transport::core gz-msgs::core yaml-cpp)
+ament_target_dependencies(route_suite
+  rclcpp rcl_interfaces nav_msgs std_msgs std_srvs visualization_msgs dji_serial_bridge
+  diagnostic_msgs geometry_msgs tf2_ros ament_index_cpp)
+install(TARGETS route_suite DESTINATION lib/${PROJECT_NAME})
+
 foreach(node target_driver point_shooter target_state_truth target_state_markers e2e_map_view head_slider_relay sim_clock)
   add_executable(${node} src/${node}.cpp)
   target_compile_features(${node} PUBLIC cxx_std_17)

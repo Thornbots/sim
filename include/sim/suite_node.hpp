@@ -39,6 +39,8 @@ public:
   }
   double now_s() { return get_clock()->now().seconds(); }
   void spin_once() { executor_.spin_once(std::chrono::milliseconds(100)); }
+  // Handles whatever has already arrived, without waiting.
+  void spin_once_some() { executor_.spin_some(); }
   virtual ~SimTimeNode() = default;
   virtual bool wait_until(const std::function<bool()> &predicate, double timeout,
                           const std::string &description) {
