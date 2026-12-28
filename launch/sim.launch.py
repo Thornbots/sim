@@ -299,7 +299,9 @@ def generate_launch_description():
     cv_camera_latency_s_arg = DeclareLaunchArgument(
         'cv_camera_latency_s', default_value='0.0',
         description='How much later than its sample cv_target_emulator stamps a '
-        "detection: camera latency for target_tracker's camera_latency_s to undo"
+        "detection: camera latency for target_tracker's camera_latency_s to undo. "
+        'mcb.launch.py sets both; give a separate auto.launch.py '
+        'camera_latency_s:=<same value>'
     )
     robot_name = LaunchConfiguration('robot_name')
 
