@@ -80,3 +80,9 @@ def test_the_scan_chain_follows_the_lidar_the_model_defines(e2e):
     chain = e2e.PRODUCER_CHAINS['scan']
     assert chain['period_s'] == e2e.LIDAR_PERIOD_S
     assert chain['follow_acks']
+
+
+def test_the_nav2_planner_reaches_the_route_suite_only(e2e):
+    command = suite_command(e2e, stage='mcb_route', nav_planner='nav2')
+    assert command[command.index('--planner') + 1] == 'nav2'
+    assert '--planner' not in suite_command(e2e, nav_planner='nav2')
