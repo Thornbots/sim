@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Run the lockstep `mcb_*` stages with either gz lidar timing. `gz-sensors-vendor` 0.0.8
+  stamps scans at the true 1/11.2 s period; `scan_odom_gate` and the `scan` chain expected
+  a fixed 89 ms grid and stalled at 0.408 s. Both now follow the scan stamps at the URDF's
+  rate, and a lost scan fails the run. See [scan schedule](README.md#lidar-scan-schedule).
 - The simulated referee sends the sentry an 80 W chassis power limit, the ARCC
   Season 2 3v3 value, instead of 240 W. The `chassis_power_limit` parameter of
   `/mcb_emulator` sets 120 W for the Sentry Tournament.

@@ -28,6 +28,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from xml.etree import ElementTree
 
 from ament_index_python.packages import get_package_share_directory
 
@@ -69,6 +70,19 @@ OPPONENT_CLASS = 6  # red; we are blue
 RELIABLE_CLOCK = {'qos_overrides./clock.subscription.reliability': 'reliable',
                   'qos_overrides./clock.subscription.durability': 'transient_local'}
 POSE_BOOT_READY = '/sim/e2e/pose_boot_ready'
+
+
+def lidar_period_s(xacro_file):
+    """Return the period of the model's gz lidar, whose `update_rate` is its one definition."""
+    for sensor in ElementTree.parse(xacro_file).iter('sensor'):
+        if sensor.get('name') == 'lidar':
+            return 1.0 / float(sensor.findtext('update_rate'))
+    raise RuntimeError(f'no lidar sensor in {xacro_file}')
+
+
+SENTRY_XACRO = os.path.join(
+    get_package_share_directory('sim'), 'urdf', 'sentry_v2.urdf.xacro')
+LIDAR_PERIOD_S = lidar_period_s(SENTRY_XACRO)
 
 
 def startup_wait_s(config):
@@ -133,6 +147,7 @@ def _is_true(context, name):
 # whose first field is a Header. Rates are the nodes' own timers and sources.
 ODOM = 'nav_msgs/msg/Odometry'
 EKF_PERIOD_S = 0.034  # simulation only: 29.4 Hz for the stock 30 Hz, a whole number of ms
+SCAN_START_S = 0.17
 MANAGER_FRAME_ACK = '/target_manager/frame_ack'
 MANAGER_TICK_ACK = '/target_manager/tick_ack'
 # Simulation only: AMCL's modelled latency. It needs nav_odom TF past the scan, which comes
@@ -141,14 +156,16 @@ AMCL_DELAY_S = 0.05
 MANAGER_FRAME_ACK_PARAMETER = 'state_ack_topic'
 PRODUCER_CHAINS = {
     # rf2o's verdict on a lidar scan: its quality diagnostic, one per scan even when the
-    # match fails (no odometry then). gz runs the 11.2 Hz lidar on whole milliseconds, 89 ms
-    # apart from 1 ms past a whole step, and rf2o grades from the second scan. It needs /odom
-    # and TF past the scan stamp, and POSE skips every 100th slot, so wait 30 ms.
+    # match fails (no odometry then). gz stamps the lidar on whole milliseconds, 89 or 90 ms
+    # apart by gz-sensors version, so each tick follows the last scan's stamp (follow_acks);
+    # rf2o grades from the second scan, the first after SCAN_START_S. It needs /odom and TF
+    # past the scan stamp, and POSE skips every 100th slot, so wait 30 ms.
     # map_pose_publisher has seen the scan too, so EKF ticks from AMCL_DELAY_S after it wait
     # for AMCL's answer; otherwise AMCL's compute time picked the tick that used it.
-    'scan': {'period_s': 0.089, 'phase_s': 0.001, 'start_s': 0.17, 'lag_s': 0.03, 'acks': [
-        '/scan_odom/quality#diagnostic_msgs/msg/DiagnosticArray',
-        '/map_pose_publisher/scan_seen']},
+    'scan': {'period_s': LIDAR_PERIOD_S, 'phase_s': 0.0, 'start_s': SCAN_START_S, 'lag_s': 0.03,
+             'follow_acks': True,
+             'acks': ['/scan_odom/quality#diagnostic_msgs/msg/DiagnosticArray',
+                      '/map_pose_publisher/scan_seen']},
     # Releases rf2o's results to the EKF one step before the tick that may use them
     # (scan_odom_gate): the first such hold at least 30 ms after the scan, which is when
     # the scan chain has held for the match. Without it a result reached either tick.
@@ -309,9 +326,7 @@ def generate_launch_description():
         ['ros2', 'run', 'sim', 'e2e_suite', '--print-launch-constants'],
         check=True, capture_output=True, text=True).stdout
     parked_paths = json.loads(constants)
-    share = get_package_share_directory('sim')
     coordinated = LaunchConfiguration('uart_deterministic')  # resolved by _resolve_modes
-    xacro_file = os.path.join(share, 'urdf', 'sentry_v2.urdf.xacro')
 
     def detector(opponents, match_referee):
         detector_noise = PythonExpression(
@@ -324,7 +339,7 @@ def generate_launch_description():
                 'deterministic_epoch_zero': ParameterValue(
                     LaunchConfiguration('deterministic_epoch_zero'), value_type=bool),
                 'robot_description': ParameterValue(
-                    Command(['xacro ', xacro_file]), value_type=str),
+                    Command(['xacro ', SENTRY_XACRO]), value_type=str),
                 'opponents': opponents,
                 'seed': ParameterValue(LaunchConfiguration('detector_seed'), value_type=int),
                 # The estimation bench's D435-shaped ray noise; see README.md's target driver.
@@ -481,6 +496,7 @@ def generate_launch_description():
                 params[f'{name}.lag_s'] = chain['lag_s']
                 params[f'{name}.align_s'] = chain.get('align_s', 0.0)
                 params[f'{name}.start_s'] = chain.get('start_s', 0.0)
+                params[f'{name}.follow_acks'] = chain.get('follow_acks', False)
                 params[f'{name}.acks'] = chain['acks']
         if deterministic:
             params.update(strict_startup=True, readiness_topics=[
@@ -650,6 +666,8 @@ def generate_launch_description():
                                             **RELIABLE_CLOCK}]))
             extras.append(Node(package='sim', executable='scan_odom_gate', output='screen',
                                parameters=[{'period_s': EKF_PERIOD_S,
+                                            'scan_period_s': LIDAR_PERIOD_S,
+                                            'scan_start_s': SCAN_START_S,
                                             'queued_topic': '/ekf_filter_node/queued_stamps'}]))
         return (shutdown_handler
                 + [failure, coordinator_action, detector(opponents, stage == 'mcb_match'),
