@@ -738,6 +738,11 @@ if(BUILD_TESTING)
   ament_add_pytest_test(sim_mcb_launch_args test/test_mcb_launch_args.py TIMEOUT 60
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     ENV "PYTEST_ADDOPTS=-p no:anyio")
+  if(TARGET mcb_aim_standin)
+    ament_add_pytest_test(sim_estimation_interrupt test/test_estimation_interrupt.py TIMEOUT 60
+      WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+      ENV "PYTEST_ADDOPTS=-p no:anyio")
+  endif()
   ament_add_pytest_test(sim_dds_switch test/test_dds_switch.py TIMEOUT 60
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     ENV "PYTEST_ADDOPTS=-p no:anyio")

@@ -24,6 +24,9 @@
   retries them, and the run fails if the drive's scored shots do not equal its
   launcher exits. The drive drain is now 1 s, as for parked cells.
 
+- Stop an estimation bench interrupted while it starts from hanging or orphaning its
+  nodes. Python's `KeyboardInterrupt` killed the launch task starting them, so the
+  bench needed SIGKILL in 25 of 200 early interrupts; now 0 of 200.
 - Pass `extrinsics.translation` to `roi_depth_node` in the image bench
   (`estimation.launch.py cv_source:=images`). The node now requires it, so the
   bench had stopped at its first frame. A test that needs no ONNX model checks
