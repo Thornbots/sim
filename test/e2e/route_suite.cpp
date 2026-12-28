@@ -467,6 +467,36 @@ public:
     push(points);
   }
 
+  // The launch does not restart it here, unlike the robot's.
+  void kill_planner()
+  {
+    holds_before_kill_ = holds();
+    // Only this stack's process group; throws if there is no planner to kill.
+    const std::string group = std::to_string(launch_->pid());
+    sim::capture({"pkill", "-KILL", "-g", group, "-f", "lib/thornbots_nav/nav2_planner_host"});
+  }
+
+  // With no planner and no way onto the fixed route the robot must stop and stay there.
+  void expect_holds()
+  {
+    const Point start = position_;
+    EXPECT_TRUE(
+      run_until([&] {return holds() > holds_before_kill_ && speed_ < 0.1;}, 10.0))
+      << "the robot did not stop; goal (" << goal_xy_.x() << ", " << goal_xy_.y() << ")";
+    const Point goal = goal_xy_;
+    double farthest = 0, fastest = 0;
+    for (int i = 0; i < 100; ++i) {
+      sample();
+      farthest = std::max(farthest, (position_ - goal).norm());
+      fastest = std::max(fastest, speed_);
+      EXPECT_LT((goal_xy_ - goal).norm(), 1e-6) << "the hold moved";
+    }
+    EXPECT_LT(farthest, 0.3);
+    report_["planner_killed"] = {
+      {"driven_m", (position_ - start).norm()}, {"hold_xy", {goal.x(), goal.y()}},
+      {"farthest_from_hold_m", farthest}, {"fastest_while_held", fastest}};
+  }
+
   void push(const std::vector<Point> & via)
   {
     drive("stop");
@@ -531,6 +561,7 @@ public:
       std::sort(times.begin(), times.end());
       EXPECT_LT(times[(times.size() * 95 + 99) / 100 - 1], 100.0) << "p95 planning time, ms";
       EXPECT_EQ(fixed_goals_, 0) << "it fell back to the fixed route";
+      EXPECT_EQ(holds_before_kill_, 0) << "it held position with the planner running";
     }
     for (const auto & a : arrivals_) {
       const int i = a.at("waypoint");
@@ -550,6 +581,16 @@ public:
   }
 
 private:
+  static int holds()
+  {
+    std::ifstream log(cb::options.log_dir + "/stack.log");
+    int out = 0;
+    for (std::string line; std::getline(log, line); ) {
+      out += line.find("HOLDING POSITION") != std::string::npos;
+    }
+    return out;
+  }
+
   // waypoint_nav logs each accepted plan's planning time.
   static std::vector<double> plan_ms()
   {
@@ -700,7 +741,7 @@ private:
   double speed_ = 0, travelled_ = 0, closest_truth_ = 0, closest_estimate_ = 0;
   bool carried_ = false;
   int goal_ = -1, last_goal_ = -1, contacts_ = 0, samples_ = 0, missing_ = 0, route_breaks_ = 0,
-    zone_samples_ = 0, fixed_goals_ = 0;
+    zone_samples_ = 0, fixed_goals_ = 0, holds_before_kill_ = 0;
   Point goal_xy_ = Point::Zero();
   std::pair<double, std::chrono::steady_clock::time_point> started_;
   cb::Json trips_ = cb::Json::array();
@@ -774,6 +815,16 @@ TEST(FieldRoute, TwoGamesWithRetreats)
     run.push({{side * 1.6, -1.6}, {side * 1.6, 0.8}});
     run.drive("simple");
     run.expect_settles(3);
+
+    // The retreat needs a new plan, and no leg of the fixed route is near.
+    run.phase("planner-killed");
+    run.push({{side * 1.6, -1.6}, {side * 1.6, 0.8}, {side * 3.5, 1.2}});
+    run.drive("simple");
+    const Point begin = run.position();
+    EXPECT_TRUE(run.run_until([&] {return (run.position() - begin).norm() > 0.5;}, 10.0));
+    run.kill_planner();
+    run.referee("current_hp", 200);
+    run.expect_holds();
   }
 
   run.report();

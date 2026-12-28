@@ -2514,7 +2514,8 @@ limit.
 `nav_planner:=nav2` drives the same games on Nav2's plans instead
 ([nav_pkg](../nav_pkg/README.md#nav2-planner)), then once more from mid-field, where the
 fixed route gives no goal. It also fails if the robot falls back to the fixed route or
-the 95th percentile planning time reaches 100 ms. To compare the planners, repeat each
+the 95th percentile planning time reaches 100 ms. Last it kills the planner on the move
+and orders a retreat the fixed route cannot join: the robot must stop and hold position. To compare the planners, repeat each
 with the same `amcl_seed:=` values and compare `trips` in the reports.
 
 The suite requires lockstep, settling at both route ends, on the fixed route no skipped
