@@ -284,12 +284,15 @@ so `/clock` holds at 0 until the first cell. Each cell's progress stops at the
 last truth before its end, and pacing off holds the world at the last step that
 progress allows; latched `/bench/paused` carries that progress, so the scorer
 knows the hold has taken it. The hold, and so the next case's start, is a
-function of sim stamps alone, not of when the request arrived. With the world
+function of sim stamps alone, not of when the request arrived. A
+`real_time_factor` above 0 holds between cells too, but at whatever step the
+request finds it past that progress, then resumes at the rate; it waits on no
+node, so its runs do not repeat. With the world
 held, the scorer sends the next cell's parameters, then enables pacing. Active samples keep their carried truth stamp
 on `/bench/progress`. The handoff does not disable tracker/aim gates or change
 the scored watchdog. Missing or rejected handoffs fail the run.
 See the [harness investigation](docs/de-harness-2026-11-02.md) for validation status.
-The 12 cells take ~30 s on the Mac (`real_time_factor:=1` for real time):
+The 12 cells take ~30 s on the Mac, or ~7 min in real time (`real_time_factor:=1`):
 
 ```bash
 source /workspaces/isaac_ros-dev/install/setup.bash

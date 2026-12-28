@@ -622,6 +622,13 @@ if(BUILD_TESTING)
   target_link_libraries(test_pose_consumed_boot suite_support)
   ament_target_dependencies(test_pose_consumed_boot
     rclcpp nav_msgs rosgraph_msgs std_msgs dji_serial_bridge)
+  ament_add_gtest(test_bench_world_pacing test/cpp/test_bench_world_pacing.cpp TIMEOUT 90)
+  add_dependencies(test_bench_world_pacing bench_world)
+  target_compile_definitions(test_bench_world_pacing PRIVATE
+    BENCH_WORLD_EXE="$<TARGET_FILE:bench_world>")
+  target_link_libraries(test_bench_world_pacing suite_support)
+  ament_target_dependencies(test_bench_world_pacing
+    rclcpp rosgraph_msgs std_msgs std_srvs)
   ament_add_gtest(test_scan_schedule test/cpp/test_scan_schedule.cpp TIMEOUT 90)
   add_dependencies(test_scan_schedule scan_odom_gate)
   target_compile_definitions(test_scan_schedule PRIVATE

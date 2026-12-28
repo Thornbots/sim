@@ -5,6 +5,9 @@
 - Refuse a CV bench speed that does not print exactly in its cell name
   (`speeds:=4.0000001` ran as `speed4` against speed 4's limits). Tests check
   that the cell filters only select cells; the default sweep is unchanged.
+- Score the estimation bench at `real_time_factor:=1`. `bench_world` honoured the
+  `/bench/pacing` hold only in lockstep, so at a fixed rate every cell failed with
+  `bench_world failed to hold` after 60 s.
 - `build_mcb_firmware.sh` checks for `jinja2` before it builds and names the
   package to install. Without it the build stopped partway with a traceback.
 - Run the lockstep `mcb_*` stages with either gz lidar timing. `gz-sensors-vendor` 0.0.8
