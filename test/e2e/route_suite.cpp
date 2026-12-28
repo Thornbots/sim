@@ -19,6 +19,7 @@
 #include "sim/e2e_harness.hpp"
 #include "sim/field.hpp"
 #include "sim/gazebo_helpers.hpp"
+#include "sim/planned_goals.hpp"
 #include "sim/process.hpp"
 
 #include <ament_index_cpp/get_package_share_directory.hpp>
@@ -27,7 +28,10 @@
 #include <tinyxml2.h>
 #include <yaml-cpp/yaml.h>
 
+#include <signal.h>
+
 #include <fstream>
+#include <iterator>
 
 namespace cb = sim::cv_bench;
 namespace ee = sim::e2e;
@@ -48,6 +52,9 @@ constexpr double kEstimateAllowance = 0.35;
 constexpr double kContactMargin = 0.01;
 // Drift allowed from home before a game; runs stay within 14 mm.
 constexpr double kHoldDrift = 0.05;
+// Without a planner it drives to its last checked goal for fallback_delay_s (1 s) and at most
+// two 0.1 s ticks more, at 1.7 m/s, then brakes and spins at the hold.
+constexpr double kStopDistance = 2.2, kStopTime = 4.0, kHoldRadius = 0.3;
 
 double cross(const Point & a, const Point & b) {return a.x() * b.y() - a.y() * b.x();}
 
@@ -219,7 +226,7 @@ public:
       }
     }
     if (walls_.empty()) {throw std::runtime_error("field has no walls");}
-    load_zones();
+    load_added();
   }
 
   Clearance clearance(const ee::Pose & pose) const
@@ -263,20 +270,34 @@ public:
   }
 
 private:
-  void load_zones()
+  // What the planning map has and sim's field does not: the zones and the bucket.
+  void load_added()
   {
     const auto config = YAML::LoadFile(
       ament_index_cpp::get_package_share_directory("sentry_localization") +
       "/map/planning_map.yaml");
+    int discs = 0;
     for (const auto & shape : config["added"]) {
       const auto blocks = shape["blocks"].as<std::string>();
+      if (shape["disc"]) {
+        // A wall like any other, though gz lets the robot through.
+        const auto d = shape["disc"].as<std::vector<double>>();
+        const Point centre(d[0], d[1]);
+        const auto rim = [&](int i) -> Point {
+            return centre + d[2] * Point(std::cos(i * M_PI / 12), std::sin(i * M_PI / 12));
+          };
+        for (int i = 0; i < 24; ++i) {walls_.push_back({centre, rim(i), rim(i + 1)});}
+        ++discs;
+      }
       if (!shape["rectangle"] || (blocks != "both" && blocks != team)) {continue;}
       const auto r = shape["rectangle"].as<std::vector<double>>();
       const Point a(r[0], r[1]), b(r[2], r[1]), c(r[2], r[3]), d(r[0], r[3]);
       zones_.push_back({a, b, c});
       zones_.push_back({a, c, d});
     }
-    if (zones_.empty()) {throw std::runtime_error("planning_map.yaml has no zones");}
+    if (zones_.empty() || discs != 1) {
+      throw std::runtime_error("planning_map.yaml needs zones and one bucket");
+    }
   }
 
   Footprint footprint_;
@@ -319,6 +340,10 @@ public:
       "/dji_serial_bridge/nav_goal", 10,
       [this](const geometry_msgs::msg::PointStamped & m) {
         const Point p(m.point.x, m.point.y);
+        if (armed_at_ && (sent_goals_.empty() || p != goal_xy_)) {
+          const auto now = std::chrono::system_clock::now().time_since_epoch();
+          sent_goals_.push_back({std::chrono::duration<double>(now).count(), p, position_});
+        }
         goal_xy_ = p;
         for (size_t i = 0; i < route_.points.size(); ++i) {
           if ((p - route_.points[i]).norm() < 1e-3) {
@@ -327,7 +352,7 @@ public:
           }
         }
         goal_ = -2;
-        // Nav2 picks its own corners.
+        // Nav2 picks its own corners; nav2_breaks() checks those.
         if (!nav2) {++route_breaks_;}
       });
     odom_ = control_->create_subscription<nav_msgs::msg::Odometry>(
@@ -471,30 +496,54 @@ public:
   void kill_planner()
   {
     holds_before_kill_ = holds();
-    // Only this stack's process group; throws if there is no planner to kill.
-    const std::string group = std::to_string(launch_->pid());
-    sim::capture({"pkill", "-KILL", "-g", group, "-f", "lib/thornbots_nav/nav2_planner_host"});
+    route_breaks_ = nav2_breaks();  // expect_stops() checks the goals after the kill
+    // Only in this stack's process group; capture() throws if there is none.
+    std::istringstream found(sim::capture(
+        {"pgrep", "-g", std::to_string(launch_->pid()), "-f",
+          "lib/thornbots_nav/nav2_planner_host"}));
+    const std::vector<pid_t> pids{std::istream_iterator<pid_t>(found), {}};
+    if (pids.size() != 1 || ::kill(pids[0], SIGKILL) != 0) {
+      throw std::runtime_error("could not kill exactly one planner");
+    }
+    // tools/suite_summary.py excuses the exit of this process alone.
+    std::cout << "E2E killed nav2_planner_host pid " << pids[0] << std::endl;
   }
 
-  // With no planner and no way onto the fixed route the robot must stop and stay there.
-  void expect_holds()
+  // With no planner and the fixed route out of reach, it must stop near here and stay there.
+  void expect_stops()
   {
     const Point start = position_;
-    EXPECT_TRUE(
-      run_until([&] {return holds() > holds_before_kill_ && speed_ < 0.1;}, 10.0))
-      << "the robot did not stop; goal (" << goal_xy_.x() << ", " << goal_xy_.y() << ")";
-    const Point goal = goal_xy_;
-    double farthest = 0, fastest = 0;
-    for (int i = 0; i < 100; ++i) {
+    const double begin = scorer_->tick_s();
+    double driven = 0;
+    const bool stopped = run_until(
+      [&] {
+        driven = std::max(driven, (position_ - start).norm());
+        return holds() > holds_before_kill_ && speed_ < 0.1 &&
+               (position_ - goal_xy_).norm() < kHoldRadius;
+      }, kStopTime);
+    const double took = scorer_->tick_s() - begin;
+    const Point hold = goal_xy_;
+    EXPECT_TRUE(stopped) << team << ": still moving " << kStopTime << " s after the planner died; "
+                         << "goal (" << hold.x() << ", " << hold.y() << ")";
+    EXPECT_LT((hold - start).norm(), kStopDistance);
+    double farthest = 0;
+    for (int i = 0; i < 200; ++i) {
       sample();
-      farthest = std::max(farthest, (position_ - goal).norm());
-      fastest = std::max(fastest, speed_);
-      EXPECT_LT((goal_xy_ - goal).norm(), 1e-6) << "the hold moved";
+      farthest = std::max(farthest, (position_ - hold).norm());
+      driven = std::max(driven, (position_ - start).norm());
+      EXPECT_LT((goal_xy_ - hold).norm(), 1e-6) << "the hold moved";
     }
-    EXPECT_LT(farthest, 0.3);
+    EXPECT_LT(farthest, kHoldRadius) << "it left the hold";
+    EXPECT_LT(driven, kStopDistance + kHoldRadius);
+    double route = INFINITY;
+    for (size_t i = 0; i + 1 < route_.points.size(); ++i) {
+      route = std::min(route, point_segment(position_, route_.points[i], route_.points[i + 1]));
+    }
+    EXPECT_GT(route, 1.0) << "too near the fixed route to show a hold";
     report_["planner_killed"] = {
-      {"driven_m", (position_ - start).norm()}, {"hold_xy", {goal.x(), goal.y()}},
-      {"farthest_from_hold_m", farthest}, {"fastest_while_held", fastest}};
+      {"killed_xy", {start.x(), start.y()}}, {"hold_xy", {hold.x(), hold.y()}},
+      {"stopped_after_s", took}, {"driven_m", driven}, {"farthest_from_hold_m", farthest},
+      {"from_fixed_route_m", route}};
   }
 
   void push(const std::vector<Point> & via)
@@ -553,13 +602,14 @@ public:
     EXPECT_GT(samples_, 0);
     EXPECT_LE(missing_ * 100, samples_) << team << ": truth poses were missing";
     EXPECT_EQ(contacts_, 0) << team << ": the chassis footprint touched the field";
-    EXPECT_EQ(route_breaks_, 0) << team << ": a goal was off the route or skipped a waypoint";
+    EXPECT_EQ(route_breaks_, 0) << team
+                                << ": a goal was off the route or plan, or skipped a waypoint";
     EXPECT_EQ(zone_samples_, 0) << team << ": the chassis entered a zone it must stay out of";
     if (nav2) {
       auto times = plan_ms();
       ASSERT_FALSE(times.empty()) << "Nav2 planned nothing";
       std::sort(times.begin(), times.end());
-      EXPECT_LT(times[(times.size() * 95 + 99) / 100 - 1], 100.0) << "p95 planning time, ms";
+      EXPECT_LT(times[(times.size() * 95 + 99) / 100 - 1], 100.0) << "p95 planning time, wall ms";
       EXPECT_EQ(fixed_goals_, 0) << "it fell back to the fixed route";
       EXPECT_EQ(holds_before_kill_, 0) << "it held position with the planner running";
     }
@@ -591,7 +641,7 @@ private:
     return out;
   }
 
-  // waypoint_nav logs each accepted plan's planning time.
+  // Wall time from request to reply, from waypoint_nav's log of each accepted plan.
   static std::vector<double> plan_ms()
   {
     std::ifstream log(cb::options.log_dir + "/stack.log");
@@ -602,6 +652,17 @@ private:
       if (at != std::string::npos) {out.push_back(std::stod(line.substr(at + mark.size())));}
     }
     return out;
+  }
+
+  // The fixed route's break and arrival checks, against the plans waypoint_nav logged.
+  int nav2_breaks() const
+  {
+    const auto yaml = YAML::LoadFile(
+      ament_index_cpp::get_package_share_directory("thornbots_nav") + "/config/nav2.yaml");
+    const auto tolerance =
+      yaml["waypoint_nav"]["ros__parameters"]["corner_tolerance_m"].as<double>();
+    std::ifstream log(cb::options.log_dir + "/stack.log");
+    return sim::plan_breaks(sim::read_plans(log), sent_goals_, tolerance + kEstimateAllowance);
   }
 
   void sample()
@@ -743,6 +804,7 @@ private:
   int goal_ = -1, last_goal_ = -1, contacts_ = 0, samples_ = 0, missing_ = 0, route_breaks_ = 0,
     zone_samples_ = 0, fixed_goals_ = 0, holds_before_kill_ = 0;
   Point goal_xy_ = Point::Zero();
+  std::vector<sim::SentGoal> sent_goals_;
   std::pair<double, std::chrono::steady_clock::time_point> started_;
   cb::Json trips_ = cb::Json::array();
   std::string phase_ = "bringup";
@@ -816,15 +878,16 @@ TEST(FieldRoute, TwoGamesWithRetreats)
     run.drive("simple");
     run.expect_settles(3);
 
-    // The retreat needs a new plan, and no leg of the fixed route is near.
+    // The retreat needs a new plan. In the far half the way to the route's end stays metres
+    // from the fixed route, so it cannot be joined either.
     run.phase("planner-killed");
-    run.push({{side * 1.6, -1.6}, {side * 1.6, 0.8}, {side * 3.5, 1.2}});
+    run.push({{side * -1.6, -1.6}, {side * -1.6, 0.8}, {side * -3.0, 0.8}, {side * -3.0, 3.0}});
     run.drive("simple");
     const Point begin = run.position();
     EXPECT_TRUE(run.run_until([&] {return (run.position() - begin).norm() > 0.5;}, 10.0));
     run.kill_planner();
     run.referee("current_hp", 200);
-    run.expect_holds();
+    run.expect_stops();
   }
 
   run.report();

@@ -310,6 +310,9 @@ def _tests(context, defaults):
                                            'duration'}) if route else []
     if ignored:
         raise RuntimeError(f"stage:=mcb_route does not support {', '.join(ignored)}")
+    route_only = [] if route else _changed(context, defaults, {'route_team', 'nav_planner'})
+    if route_only:
+        raise RuntimeError(f"only stage:=mcb_route supports {', '.join(route_only)}")
     cmd = [*suite_command('route_suite' if route else 'e2e_suite'), '--stage', config['stage'],
            '--backend', config['backend']]
     if route:
