@@ -10,8 +10,8 @@ case "$SUITE" in
     ekf) LAUNCH=(localization_tests.launch.py suite:=ekf) ;;
     aim) LAUNCH=(shot_hit.launch.py) ;;
     tracking) LAUNCH=(estimation.launch.py) ;;
-    mcb_parked|mcb_drive|mcb_match) LAUNCH=(e2e.launch.py "stage:=$SUITE") ;;
-    *) echo "usage: $0 localization_drift|ekf|aim|tracking|mcb_parked|mcb_drive|mcb_match [launch args...]" >&2; exit 2 ;;
+    mcb_parked|mcb_drive|mcb_match|mcb_route) LAUNCH=(e2e.launch.py "stage:=$SUITE") ;;
+    *) echo "usage: $0 localization_drift|ekf|aim|tracking|mcb_parked|mcb_drive|mcb_match|mcb_route [launch args...]" >&2; exit 2 ;;
 esac
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

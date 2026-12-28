@@ -12,6 +12,7 @@
   <xacro:arg name="firmware_binary" default=""/>
   <xacro:arg name="mcb_backend" default="hosted"/>
   <xacro:arg name="mcb_game_stage" default="4"/>
+  <xacro:arg name="mcb_robot_id" default="107"/>
   <xacro:arg name="mcb_device_link" default="/tmp/mcb_emulator_pty"/>
   <xacro:arg name="uart_relay_fixture" default="false"/>
   <xacro:arg name="uart_deterministic" default="false"/>
@@ -345,6 +346,7 @@
         <firmware_binary>$(arg firmware_binary)</firmware_binary>
         <backend>$(arg mcb_backend)</backend>
         <game_stage>$(arg mcb_game_stage)</game_stage>
+        <robot_id>$(arg mcb_robot_id)</robot_id>
         <device_link>$(arg mcb_device_link)</device_link>
         <uart_relay_fixture>$(arg uart_relay_fixture)</uart_relay_fixture>
         <uart_deterministic>$(arg uart_deterministic)</uart_deterministic>

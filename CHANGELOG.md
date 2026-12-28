@@ -10,6 +10,9 @@
   `bench_world failed to hold` after 60 s.
 - `build_mcb_firmware.sh` checks for `jinja2` before it builds and names the
   package to install. Without it the build stopped partway with a traceback.
+- Add the `mcb_route` stage: the firmware drives `nav_pkg`'s current route from
+  either team's start over two games, with HP retreats, and fails within
+  10 mm of the field. See [field route](README.md#field-route-mcb_route).
 - Run the lockstep `mcb_*` stages with either gz lidar timing. `gz-sensors-vendor` 0.0.8
   stamps scans at the true 1/11.2 s period; `scan_odom_gate` and the `scan` chain expected
   a fixed 89 ms grid and stalled at 0.408 s. Both now follow the scan stamps at the URDF's

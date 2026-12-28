@@ -379,7 +379,7 @@ cell's target or path position; on the tracking bench that moved two of twelve
 summaries by at most 0.0002. `headless:=true` drops the gz GUI and rviz from
 either. `--show-args` on either launch lists the rest.
 
-`tools/run_suite.sh localization_drift|ekf|aim|tracking|mcb_parked|mcb_drive|mcb_match [args]` wraps
+`tools/run_suite.sh localization_drift|ekf|aim|tracking|mcb_parked|mcb_drive|mcb_match|mcb_route [args]` wraps
 these launches. It refuses to start over a running stack and needs `sim`
 built and sourced. The localization and MCB E2E suites also need `gz`.
 Each run writes `launch.log`, suite telemetry and `summary.json` to a new
@@ -793,6 +793,7 @@ cells/segments, checker verdicts and comparison with the previous status.
 | `mcb_parked` (default) | `test/e2e/e2e_suite.cpp` | firmware ingress from team start, then our robot parked against `target_driver`; one test per speed and path, plus detection disappearance |
 | `mcb_drive` | `test/e2e/e2e_suite.cpp` | our robot drives spawn to center against one red sentry |
 | `mcb_match` | `test/e2e/e2e_suite.cpp` | the 2v2 center fight with ballistic shots and HP |
+| `mcb_route` | `test/e2e/route_suite.cpp` | [nav_pkg's route](#field-route-mcb_route) alone over two games |
 
 `mcb_parked`'s field-safe paths are separate from the gz-free aiming bench:
 relative to the settled shooter (near (0.6, -1.8)), lateral at y=-1.3 with
@@ -2502,6 +2503,32 @@ score (paths under `MCB-project/src/`):
   controls the surrounding ghosts and referee inputs.
 
 [October 3 parked results](docs/mcb-parked-results-2026-10-03.md) record the earlier experiments.
+
+### Field route (`mcb_route`)
+
+```bash
+tools/run_suite.sh mcb_route headless:=true backend:=hosted route_team:=red
+```
+
+The firmware drives [nav_pkg's route](../nav_pkg/README.md) alone on the field:
+the opponent waits outside it, hidden from the detector. Two games without a
+restart cover the advance, an HP retreat, the retreat/advance hysteresis, and a
+retreat from inside the doorway. Between games the harness carries the robot
+home with `set_pose` while the drive is stopped. `route_team:=` picks the start
+(default `blue`), `pytest_args:="--chassis-power 240"` replaces the 80 W referee
+limit.
+
+The suite requires lockstep, settling at both route ends, no skipped waypoint,
+each passed waypoint within its tolerance plus 0.35 m in truth, and at least
+10 mm between the chassis footprint (collision meshes, gimbal as a 0.265 m disc)
+and the field mesh. More than 1% missing truth samples also fails.
+`route_report.jsonl` holds the minimum clearance, the largest navigation and
+`map->root` errors, spin and stall time on the doorway leg, and
+`first_4m_s`; `route_trace.jsonl` holds the 20 Hz samples.
+
+The board backend isn't validated over both games. On code from before this
+branch was rebased, game 1 passed on Renode, game 2 failed after the carry
+between games, and the run was cut off at 240 minutes.
 
 ### Driving and combat diagnostics (`mcb_drive`)
 
