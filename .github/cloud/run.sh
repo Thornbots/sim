@@ -13,6 +13,7 @@ if [ "$BACKEND" = renode ]; then
   (cd src/firmware/MCBV3/MCB-project && scons build robot=sentry profile=release -j4)
   args=(--cmake-args -DSIM_RENODE_ROOT=/opt/mcb-renode/renode_1.17.0-portable)
 else
+  apt-get update >/dev/null && apt-get install -y --no-install-recommends python3-jinja2 >/dev/null
   src/sim/tools/build_mcb_firmware.sh
 fi
 colcon build --packages-up-to sim --parallel-workers 4 "${args[@]}"
