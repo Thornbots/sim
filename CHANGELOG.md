@@ -19,8 +19,9 @@
 - `sim.launch.py` and the localization and e2e suites ignore an inherited `ROS_LOCALHOST_ONLY`;
   `estimation.launch.py` and `shot_hit.launch.py` don't do so themselves. With `remote_dds` on,
   setting it no longer keeps traffic on the machine. With it set to 1, rcl put shared memory
-  back on the nodes pinned to UDP; the 2 of 190 stack startups that timed out both logged
-  shared-memory port errors ([#201](https://github.com/Thornbots/sim/issues/201)).
+  back on the nodes pinned to UDP. We don't know that this caused the 2 of 190 stack startups
+  that timed out: neither side failed when we tried it again
+  ([#201](https://github.com/Thornbots/sim/issues/201)).
 - `build_mcb_firmware.sh` checks for `jinja2` before it builds and names the
   package to install. Without it the build stopped partway with a traceback.
 - Add the `mcb_route` stage: the firmware drives `nav_pkg`'s current route from
