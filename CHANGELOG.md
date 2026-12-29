@@ -10,8 +10,9 @@
   (`speeds:=4.0000001` ran as `speed4` against speed 4's limits). Tests check
   that the cell filters only select cells; the default sweep is unchanged.
 - Report a tick on the shot bench's `/bench/progress` only once the scorer has handled
-  that tick's aim. It forwarded ticks at once, so `sim_clock` could outrun a slow scorer,
-  whose full queue then dropped aims. See [scoring bench](README.md#run-the-tests).
+  that tick's aim, target truth and shooter truth, hold `sim_clock` on `/bench/ready`
+  alongside `/mcb_aim_standin/pacing_ready`, and re-engage pacing when a cell's scorer
+  reconnects behind. See [scoring bench](README.md#run-the-tests).
 - Score the estimation bench at `real_time_factor:=1`. `bench_world` honoured the
   `/bench/pacing` hold only in lockstep, so at a fixed rate every cell failed with
   `bench_world failed to hold` after 60 s.
