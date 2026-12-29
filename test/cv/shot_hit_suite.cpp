@@ -108,6 +108,7 @@ public:
           measure_crossings();
           launch_due(t);
           resolve(t);
+          report(aim_progress_.on_truth(rclcpp::Time(m.header.stamp).nanoseconds()));
         });
     shooter_sub_ = create_subscription<nav_msgs::msg::Odometry>(
         "/shooter/ground_truth_odom", 10,
@@ -125,6 +126,7 @@ public:
           while (t - shooter.front().t > 1)
             shooter.pop_front();
           measure_crossings();
+          report(aim_progress_.on_shooter(rclcpp::Time(m.header.stamp).nanoseconds()));
         });
     // An indexer request: shot_hit's exit is the request plus the firmware's
     // request-to-exit latency (x); y is plan time to exit, for the log.

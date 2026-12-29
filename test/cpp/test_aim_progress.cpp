@@ -20,6 +20,8 @@ using sim::AimProgress;
 
 TEST(AimProgress, TickWaitsForItsAim) {
   AimProgress p;
+  p.on_truth(2);
+  p.on_shooter(2);
   EXPECT_FALSE(p.on_tick(1, true));
   EXPECT_FALSE(p.on_tick(2, true));
   EXPECT_EQ(p.on_aim(1), 1);
@@ -28,6 +30,8 @@ TEST(AimProgress, TickWaitsForItsAim) {
 
 TEST(AimProgress, AimMayArriveBeforeItsTick) {
   AimProgress p;
+  p.on_truth(2);
+  p.on_shooter(2);
   EXPECT_FALSE(p.on_aim(1));
   EXPECT_FALSE(p.on_aim(2));
   EXPECT_EQ(p.on_tick(1, true), 1);
@@ -36,6 +40,8 @@ TEST(AimProgress, AimMayArriveBeforeItsTick) {
 
 TEST(AimProgress, TickWithoutAnAimCountsAtOnce) {
   AimProgress p;
+  p.on_truth(2);
+  p.on_shooter(2);
   EXPECT_EQ(p.on_tick(1, false), 1);
   EXPECT_EQ(p.on_tick(2, false), 2);
 }
@@ -43,6 +49,8 @@ TEST(AimProgress, TickWithoutAnAimCountsAtOnce) {
 // Such a tick still can't be reported ahead of one whose aim is outstanding.
 TEST(AimProgress, TicksCompleteInOrder) {
   AimProgress p;
+  p.on_truth(2);
+  p.on_shooter(2);
   EXPECT_FALSE(p.on_tick(1, true));
   EXPECT_FALSE(p.on_tick(2, false));
   EXPECT_EQ(p.on_aim(1), 2);
@@ -50,6 +58,8 @@ TEST(AimProgress, TicksCompleteInOrder) {
 
 TEST(AimProgress, LostAimDoesNotHoldTheClock) {
   AimProgress p;
+  p.on_truth(2);
+  p.on_shooter(2);
   EXPECT_FALSE(p.on_tick(1, true));
   EXPECT_FALSE(p.on_tick(2, true));
   EXPECT_EQ(p.on_aim(2), 2);
@@ -57,7 +67,26 @@ TEST(AimProgress, LostAimDoesNotHoldTheClock) {
 
 TEST(AimProgress, LostTickDoesNotHoldTheClock) {
   AimProgress p;
+  p.on_truth(2);
+  p.on_shooter(2);
   EXPECT_FALSE(p.on_aim(1));
   EXPECT_FALSE(p.on_aim(2));
   EXPECT_EQ(p.on_tick(2, true), 2);
+}
+
+TEST(AimProgress, TickWaitsForTruthAndShooter) {
+  AimProgress p;
+  EXPECT_FALSE(p.on_tick(1, true));
+  EXPECT_FALSE(p.on_aim(1));
+  EXPECT_FALSE(p.on_truth(1));
+  EXPECT_EQ(p.on_shooter(1), 1);
+}
+
+TEST(AimProgress, LostTruthOrShooterDoesNotHoldTheClock) {
+  AimProgress p;
+  EXPECT_FALSE(p.on_tick(1, true));
+  EXPECT_FALSE(p.on_tick(2, true));
+  EXPECT_FALSE(p.on_aim(2));
+  EXPECT_FALSE(p.on_truth(2));
+  EXPECT_EQ(p.on_shooter(2), 2);
 }

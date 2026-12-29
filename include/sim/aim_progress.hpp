@@ -14,16 +14,16 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <deque>
 #include <limits>
 #include <optional>
 
 namespace sim {
-// How far a reader of the aim stand-in has got, for sim_clock to pace on. A tick that sent
-// an aim counts once that aim, or a later one, has been handled; a tick without one counts
-// at once. The two topics arrive in either order. DDS drops the oldest of a full queue, so
-// a lost aim always has a later one behind it: it can't hold the clock, and stays missing.
+// How far the bench scorer has got, for sim_clock to pace on. A tick counts once its
+// target truth, shooter truth, and (if one was sent) aim up to that stamp are handled.
+// Topics arrive in any order; a later message releases earlier ticks so drops can't stall.
 class AimProgress {
 public:
   // Each returns the newest tick now complete, if that moved.
@@ -32,7 +32,15 @@ public:
     return complete();
   }
   std::optional<int64_t> on_aim(int64_t stamp_ns) {
-    aim_ns_ = stamp_ns;
+    aim_ns_ = std::max(aim_ns_, stamp_ns);
+    return complete();
+  }
+  std::optional<int64_t> on_truth(int64_t stamp_ns) {
+    truth_ns_ = std::max(truth_ns_, stamp_ns);
+    return complete();
+  }
+  std::optional<int64_t> on_shooter(int64_t stamp_ns) {
+    shooter_ns_ = std::max(shooter_ns_, stamp_ns);
     return complete();
   }
 
@@ -43,13 +51,20 @@ private:
   };
   std::optional<int64_t> complete() {
     std::optional<int64_t> done;
-    while (!ticks_.empty() && (!ticks_.front().aim_sent || aim_ns_ >= ticks_.front().stamp_ns)) {
-      done = ticks_.front().stamp_ns;
+    while (!ticks_.empty()) {
+      const auto &front = ticks_.front();
+      if (truth_ns_ < front.stamp_ns || shooter_ns_ < front.stamp_ns ||
+          (front.aim_sent && aim_ns_ < front.stamp_ns)) {
+        break;
+      }
+      done = front.stamp_ns;
       ticks_.pop_front();
     }
     return done;
   }
   std::deque<Tick> ticks_;
   int64_t aim_ns_ = std::numeric_limits<int64_t>::min();
+  int64_t truth_ns_ = std::numeric_limits<int64_t>::min();
+  int64_t shooter_ns_ = std::numeric_limits<int64_t>::min();
 };
 }  // namespace sim
