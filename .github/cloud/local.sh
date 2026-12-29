@@ -10,10 +10,10 @@ cmd=$1; dir=$(realpath -m "$2"); variant=${3:-}
 tree=$dir/$variant
 scripts=/workspaces/isaac_ros-dev/src/sim/.github/cloud
 
-name=isaac-agent-t23-$variant
+container=isaac-agent-t23-$variant
 
 in_container() {  # in_container [VAR=value...] command...
-  docker exec -i "$name" env "$@"
+  docker exec -i "$container" env "$@"
 }
 
 case $cmd in
@@ -41,7 +41,7 @@ case $cmd in
     # agent_container.sh needs an image with an admin user, which this one lacks; keep its
     # labels and isolation. No network: everything a run needs is in the image or tree.
     case $variant in old) domain=131 ;; new) domain=132 ;; looks) domain=133 ;; esac
-    docker run -d --pull never --init --name "$name" --network none --ipc private --shm-size 2g \
+    docker run -d --pull never --init --name "$container" --network none --ipc private --shm-size 2g \
       --memory 10g --label "thornbots.agent=t23-$variant" --label "thornbots.src=$tree" \
       --label "thornbots.domain=$domain" --label "thornbots.partition=agent-t23-$variant-$domain" \
       -e ROS_DOMAIN_ID=$domain -e "GZ_PARTITION=agent-t23-$variant-$domain" \
