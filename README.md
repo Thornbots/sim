@@ -362,8 +362,9 @@ a failure ends that case without restarting the robot. Startup diagnostics name
 the raw `odom->root`, navigation `nav_odom->odom` and backend `map->nav_odom`
 links separately. E2E bring-up failures also report which links are missing.
 
-The drift suite caps gz at 2x real time. Uncapped, a fast machine ran it above
-3x, where AMCL fell up to 0.27 s behind and 5 of 5 `jerk_with_motion` runs failed
+The drift suite caps gz at 2x real time. Uncapped, a fast machine ran it at
+3.8x and passed about as often, but `jerk_with_motion`'s typical error doubled,
+and all 5 runs failed once a bag recorder shared the machine
 ([#212](https://github.com/Thornbots/sim/issues/212)). `real_time_factor:=0`
 removes the cap. The ekf suite and the aiming bench default to 0, as fast as
 the machine allows. Every test times itself in sim seconds, so sim speed

@@ -50,8 +50,8 @@ SIM_PASSTHROUGH = ('odom_noise_enabled', 'odom_drift_stddev', 'odom_jitter_stdde
 # Head start for gz and the robot spawn before localization subscribes, so
 # its early "waiting for transform" noise stays out of the scanned logs.
 LOCALIZATION_DELAY_S = 8.0
-# Uncapped, a fast host ran the drift suite above 3x with AMCL up to 0.27 s
-# behind; at 2.2x it stayed within 14 ms (#212).
+# Uncapped, a fast host ran jerk_with_motion at 3.8x with twice the typical
+# error, and failed every run with a bag recorder alongside (#212).
 DRIFT_REAL_TIME_FACTOR = '2'
 
 

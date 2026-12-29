@@ -3,8 +3,9 @@
 ## Unreleased
 
 - The drift suite caps the sim at 2x real time by default. Uncapped, a fast machine ran it
-  above 3x, where AMCL fell up to 0.27 s behind and 5 of 5 `jerk_with_motion` runs failed. Pass
-  `real_time_factor:=0` for the old behaviour; the ekf suite still runs uncapped
+  at 3.8x, where `jerk_with_motion`'s typical error doubled, and all 5 runs failed once a bag
+  recorder shared the machine. Pass `real_time_factor:=0` for the old behaviour; the ekf suite
+  still runs uncapped
   ([#212](https://github.com/Thornbots/sim/issues/212)).
 - Add moving-shooter cells to `shot_hit_suite` (strafe at 0.5, 1, and 2 m/s, moving
   target while strafing, radial at 1 m/s, spinning chassis at 1.5 Hz, and
