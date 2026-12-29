@@ -525,18 +525,16 @@ public:
   }
 };
 ShotEnvironment *environment = nullptr;
-class ShotSuite : public testing::TestWithParam<cb::Cell> {};
-TEST_P(ShotSuite, ShotHit) {
+namespace {
+void run_shot_cell(const cb::Cell &c, double shooter_speed,
+                   double shooter_path_deg, double shooter_spin_hz,
+                   bool shooter_vel_lead, bool check_floor = true,
+                   double *out_score = nullptr) {
   ASSERT_TRUE(environment->error.empty()) << environment->error;
   // After SIGINT every remaining cell fails at once, so TearDown stops the stack
   // within the launch's SIGINT window.
   ASSERT_TRUE(rclcpp::ok()) << "interrupted: ROS shut down";
-  auto c = GetParam();
-  timing::Case timing_case("test_shot_hit[" + c.layout + "-" +
-                           (c.speed == 0
-                                ? std::string("stationary")
-                                : "speed" + cb::python_float(c.speed)) +
-                           "]");
+  timing::Case timing_case("test_shot_hit[" + c.name + "]");
   double duration = cb::options.duration ? cb::options.duration : 30;
   std::string label =
       c.layout +
@@ -546,8 +544,12 @@ TEST_P(ShotSuite, ShotHit) {
   std::ostringstream formatted;
   formatted << std::fixed << std::setprecision(2) << c.spin;
   label += formatted.str() + " Hz, " + cb::options.path + " path";
-  if (cb::options.shooter > 0)
-    label += ", shooter " + cb::python_float(cb::options.shooter) + " m/s";
+  if (shooter_speed > 0 || shooter_spin_hz != 0)
+    label += ", shooter " + cb::python_float(shooter_speed) + " m/s";
+  if (shooter_spin_hz != 0)
+    label += " spin " + cb::python_float(shooter_spin_hz) + " Hz";
+  if (!shooter_vel_lead)
+    label += " (lead off)";
   std::cout << "\n=== " << label << " ===\n";
   std::shared_ptr<ShotSampler> s;
   {
@@ -557,6 +559,14 @@ TEST_P(ShotSuite, ShotHit) {
     params.push_back(rclcpp::Parameter("spin_hz", c.spin));
     params.push_back(rclcpp::Parameter("yaw_offset", c.yaw * cb::kPi / 180));
     environment->control->set_params("target_driver", params);
+    environment->control->set_params(
+        "shooter_driver",
+        {rclcpp::Parameter("target_speed", shooter_speed),
+         rclcpp::Parameter("path_angle_deg", shooter_path_deg),
+         rclcpp::Parameter("spin_hz", shooter_spin_hz)});
+    environment->control->set_params(
+        "mcb_aim_standin",
+        {rclcpp::Parameter("shooter_vel_lead", shooter_vel_lead)});
     environment->control->set_params(
         "target_state_truth",
         {rclcpp::Parameter("panel_stagger_m", c.stagger),
@@ -601,7 +611,7 @@ TEST_P(ShotSuite, ShotHit) {
                       {"spin_hz", cb::rounded(c.spin, 3)},
                       {"panel_stagger_m", c.stagger},
                       {"target_path", cb::options.path},
-                      {"shooter_speed", cb::options.shooter},
+                      {"shooter_speed", shooter_speed},
                       {"target_yaw_deg", c.yaw},
                       {"model_yaw_jitter_rad", cb::options.model_yaw_jitter_rad},
                       {"panel_switch_margin_rad",
@@ -703,7 +713,51 @@ TEST_P(ShotSuite, ShotHit) {
                                : "MOVING_MIN_HIT_RATE")
               << '\n';
   ASSERT_GT(s->fired, 0) << "no shots observed in " << label;
-  EXPECT_GE(total, floor) << c.name << ": score below floor";
+  if (check_floor) {
+    EXPECT_GE(total, floor) << c.name << ": score below floor";
+  }
+  if (out_score)
+    *out_score = total;
+}
+}  // namespace
+class ShotSuite : public testing::TestWithParam<cb::Cell> {};
+TEST_P(ShotSuite, ShotHit) {
+  run_shot_cell(GetParam(), cb::options.shooter, 0.0, 0.0, true);
+}
+TEST(ShotShooterSuite, MovingShooterAndLeadBeatsNoLead) {
+  if (!cb::options.filter.empty())
+    GTEST_SKIP() << "filtered run";
+  struct RestoreShooter {
+    ~RestoreShooter() {
+      if (environment && environment->control) {
+        environment->control->set_params(
+            "shooter_driver",
+            {rclcpp::Parameter("target_speed", cb::options.shooter),
+             rclcpp::Parameter("path_angle_deg", 0.0),
+             rclcpp::Parameter("spin_hz", 0.0)});
+        environment->control->set_params(
+            "mcb_aim_standin",
+            {rclcpp::Parameter("shooter_vel_lead", true)});
+      }
+    }
+  } restore;
+  auto make_cell = [](const std::string &suffix, double target_speed) {
+    cb::Cell c;
+    c.layout = "flat";
+    c.speed = target_speed;
+    c.spin = target_speed == 0 ? 0 : cb::spin_hz(target_speed, cb::kBenchSlow, cb::kBenchFast);
+    c.name = "flat-" + (target_speed == 0 ? std::string("stationary") : "speed" + cb::number(target_speed)) + "-" + suffix;
+    return c;
+  };
+  double strafe_lead_on = 0, strafe_lead_off = 0;
+  run_shot_cell(make_cell("shooter-strafe1-leadon", 0.0), 1.0, 0.0, 0.0, true, true, &strafe_lead_on);
+  run_shot_cell(make_cell("shooter-strafe1-leadoff", 0.0), 1.0, 0.0, 0.0, false, false, &strafe_lead_off);
+  EXPECT_GT(strafe_lead_on, strafe_lead_off) << "shooter_vel lead=on must beat lead=off while strafing";
+
+  run_shot_cell(make_cell("shooter-strafe2-leadon", 0.0), 2.0, 0.0, 0.0, true);
+  run_shot_cell(make_cell("shooter-strafe1-moving1", 1.0), 1.0, 0.0, 0.0, true);
+  run_shot_cell(make_cell("shooter-radial1-leadon", 0.0), 1.0, 90.0, 0.0, true);
+  run_shot_cell(make_cell("shooter-spin1.5-strafe1", 0.0), 1.0, 0.0, 1.5, true);
 }
 INSTANTIATE_TEST_SUITE_P(Cells, ShotSuite, testing::ValuesIn(cb::cells(false)),
                          [](const auto &info) {
