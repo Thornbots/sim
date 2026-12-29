@@ -313,10 +313,10 @@ the tracker's radius noise, initial radius and radius prior standard deviation;
 empty values use the node defaults declared in `target_tracker.cpp`.
 `log_innovations:=true` opts into the tracker's innovation diagnostics.
 Detections carry plate normals as `roi_depth_node` would send them: the bench puts
-1 px noise on the four light-bar ends and runs that node's own solver, noise model and
-flip check on them (compiled from the `Realsense_ROI_Depth_Rectifier` checkout). The node
+1 px noise on the four light-bar ends in the robot's 960×540 colour stream and runs
+that node's own solver, noise model and flip check on them (compiled from the `Realsense_ROI_Depth_Rectifier` checkout). The node
 withholds a normal whose two solutions it can't tell apart, so on the placeholder
-plate about a third arrive head-on at 3 m and almost none at 45°. The pixel noise is
+plate about 40% arrive head-on at 3 m and almost none at 45°. The pixel noise is
 drawn apart from the position noise, though on the robot one causes much of the other.
 `normal_model:=analytic` instead sends the [emulator's](#target-driver--cv-target-emulator)
 noisy normal on every detection, which is better than the robot gets; only there does

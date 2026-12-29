@@ -25,8 +25,11 @@ namespace sim
 {
 namespace
 {
-constexpr double kWidthPx = 640.0, kHeightPx = 480.0;  // the image kNormalFocalPx is for
-constexpr double kMaxReprojErrPx = 3.0;                // roi_depth_node's max_reproj_err_px
+// The robot's colour stream (realsense_960x540x60.yaml, D435 field of view). Its network is
+// 960 px too, so the node's keypoint_px_std is in these pixels.
+constexpr double kWidthPx = 960.0, kHeightPx = 540.0;
+const double kFocalPx = kWidthPx / 2.0 / std::tan(1.204277 / 2.0);  // 698 px
+constexpr double kMaxReprojErrPx = 3.0;  // roi_depth_node's max_reproj_err_px
 }  // namespace
 
 std::optional<PlateNormal> measure_plate_normal(
@@ -43,26 +46,26 @@ std::optional<PlateNormal> measure_plate_normal(
     const Eigen::Vector3d & p = ends[i];
     if (p.x() <= 0.0) {return std::nullopt;}
     // Body to optical: X right is -y, Y down is -z, Z forward is x.
-    px[i].x = kWidthPx / 2.0 - kNormalFocalPx * p.y() / p.x() + pixel_noise[2 * i];
-    px[i].y = kHeightPx / 2.0 - kNormalFocalPx * p.z() / p.x() + pixel_noise[2 * i + 1];
+    px[i].x = kWidthPx / 2.0 - kFocalPx * p.y() / p.x() + pixel_noise[2 * i];
+    px[i].y = kHeightPx / 2.0 - kFocalPx * p.z() / p.x() + pixel_noise[2 * i + 1];
     if (px[i].x < 0.0 || px[i].x >= kWidthPx || px[i].y < 0.0 || px[i].y >= kHeightPx) {
       return std::nullopt;
     }
   }
   const roi_depth_query::PlateGeometry plate{kNormalBarSpacingM, kNormalBarLengthM};
   const cv::Matx33d K(
-    kNormalFocalPx, 0.0, kWidthPx / 2.0, 0.0, kNormalFocalPx, kHeightPx / 2.0, 0.0, 0.0, 1.0);
+    kFocalPx, 0.0, kWidthPx / 2.0, 0.0, kFocalPx, kHeightPx / 2.0, 0.0, 0.0, 1.0);
   const auto pose = roi_depth_query::solvePlatePose(
     px, plate, K, cv::Mat::zeros(1, 5, CV_64F), kMaxReprojErrPx);
   if (!pose.ok || roi_depth_query::plateYawAmbiguous(
-      pose, plate, kNormalFocalPx, px_std, floor_rad, kMaxReprojErrPx))
+      pose, plate, kFocalPx, px_std, floor_rad, kMaxReprojErrPx))
   {
     return std::nullopt;
   }
   const cv::Vec3d n = roi_depth_query::opticalToBody(pose.outwardNormalOptical());
   return PlateNormal{
     {n[0], n[1], n[2]},
-    roi_depth_query::plateYawStd(pose, plate, kNormalFocalPx, px_std, floor_rad)};
+    roi_depth_query::plateYawStd(pose, plate, kFocalPx, px_std, floor_rad)};
 }
 
 }  // namespace sim

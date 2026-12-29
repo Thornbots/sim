@@ -78,10 +78,10 @@ Sample sample(double range, double yaw)
 }
 }  // namespace
 
-TEST(PlateNormal, HeadOnPublishesAboutAThirdWithAnHonestStd)
+TEST(PlateNormal, HeadOnPublishesAboutTwoInFiveWithAnHonestStd)
 {
   const auto s = sample(3.0, 0.0);
-  EXPECT_NEAR(s.published, 0.37, 0.06);
+  EXPECT_NEAR(s.published, 0.40, 0.06);
   EXPECT_NEAR(s.mean_yaw, 0.0, 0.02);
   EXPECT_GT(s.covered, 0.99);
 }
@@ -98,7 +98,7 @@ TEST(PlateNormal, AnUnresolvedFlipWithholdsNearlyEveryNormalAt45Degrees)
 TEST(PlateNormal, OffTheColourImageOrBehindIsWithheld)
 {
   auto p = plate_at(3.0, 0.0);
-  p.center.y() = 1.7;  // 29.5 deg left; the image ends at 27.5
+  p.center.y() = 2.2;  // 36.3 deg left; the image ends at 34.5
   EXPECT_FALSE(sim::measure_plate_normal(p.center, p.right, p.up, {}, 1.0, 0.03));
   p.center = {-3.0, 0.0, 0.0};
   EXPECT_FALSE(sim::measure_plate_normal(p.center, p.right, p.up, {}, 1.0, 0.03));

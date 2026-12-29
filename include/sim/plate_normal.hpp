@@ -13,9 +13,9 @@
 // limitations under the License.
 
 // A plate normal as roi_depth_node would publish it: the plate's four light-bar
-// ends in pixels with noise, through that node's own IPPE solve, noise model and
-// flip check (Realsense_ROI_Depth_Rectifier/src/plate_pose.cpp, compiled from the
-// checkout). See README.md#target-driver--cv-target-emulator.
+// ends in the robot's 960x540 colour stream with pixel noise, through that node's own
+// IPPE solve, noise model and flip check (Realsense_ROI_Depth_Rectifier/src/plate_pose.cpp,
+// compiled from the checkout). See README.md#target-driver--cv-target-emulator.
 
 #ifndef SIM__PLATE_NORMAL_HPP_
 #define SIM__PLATE_NORMAL_HPP_
