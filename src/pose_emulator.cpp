@@ -106,6 +106,9 @@ class PoseEmulator : public rclcpp::Node {
           odom_stuck_ = false;
           reboot_requested_ = false;
           reboot_until_ns_.reset();
+          // Undo the emulated reboot: the next stack needs raw zero at its spawn.
+          if (first_origin_) boot_origin_ = *first_origin_;
+          first_origin_.reset();
           response->success = true;
           response->message =
               "noise state cleared: /dji_serial_bridge/pose reports truth plus fresh noise";
@@ -268,6 +271,7 @@ class PoseEmulator : public rclcpp::Node {
     if (reboot_until_ns_) {
       if (stamp_ns < *reboot_until_ns_) return;
       reboot_until_ns_.reset();
+      if (!first_origin_) first_origin_ = boot_origin_;
       boot_origin_ = sim::BootTranslation{};
       boot_origin_.observe(x, y);
     }
@@ -313,6 +317,7 @@ class PoseEmulator : public rclcpp::Node {
   double true_x_{0.0}, true_y_{0.0}, true_yaw_{0.0};
   // Noise reset preserves the boot origin, as RELOCALIZE preserves raw MCB odometry.
   sim::BootTranslation boot_origin_;
+  std::optional<sim::BootTranslation> first_origin_;  // before an emulated reboot
   std::optional<double> slipped_x_, slipped_y_, prev_true_x_, prev_true_y_;
   bool odom_stuck_{false}, reboot_requested_{false};
   std::optional<int64_t> reboot_until_ns_;

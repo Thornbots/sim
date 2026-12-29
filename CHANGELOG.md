@@ -14,7 +14,8 @@
   either team's start over two games, with HP retreats, and fails within
   10 mm of the field. See [field route](README.md#field-route-mcb_route).
 - Add the opt-in drift scenario `reboot_while_driving`: the emulated MCB goes silent for
-  0.3 s, then 1 s, at 2 m/s and restarts odometry at zero. It scores rf2o's displacement against truth.
+  0.3 s, then 1 s, at 2 m/s and restarts odometry at zero. It scores rf2o's displacement
+  against truth.
 - Run the lockstep `mcb_*` stages with either gz lidar timing. `gz-sensors-vendor` 0.0.8
   stamps scans at the true 1/11.2 s period; `scan_odom_gate` and the `scan` chain expected
   a fixed 89 ms grid and stalled at 0.408 s. Both now follow the scan stamps at the URDF's
