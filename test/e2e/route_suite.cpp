@@ -38,6 +38,7 @@ namespace
 std::string_view team = "blue";
 int chassis_power = 80;
 bool carry_only = false;
+bool carry_settled = false;
 
 constexpr double kSample = 0.05;
 constexpr double kLegTimeout = 120.0;
@@ -449,13 +450,22 @@ public:
   void push_home(const std::vector<int> & via)
   {
     drive("stop");
+    // set_pose turns the robot without a gyro reading, so a heading change here stays in the
+    // board's IMU yaw. Hosted firmware reads the true yaw and never sees that error.
+    double yaw = sim::gazebo::kSpawnYaw;
+    if (carry_settled) {
+      const auto settled = scorer_->histories.at("sentry")->at(scorer_->tick_s() - 0.02);
+      if (!settled) {throw std::runtime_error("no truth heading before the carry");}
+      yaw = yaw_of(settled->root);
+    }
+    std::cout << "carry heading " << yaw << std::endl;
     for (int index : via) {
       const Point goal = route_.points[index];
       while ((goal - position_).norm() > 1e-3) {
         const Point delta = goal - position_;
         const Point next = position_ + delta * std::min(1.0, 0.02 / delta.norm());
         if (!sim::gazebo::set_model_pose(
-            "sentry", next.x(), next.y(), sim::gazebo::kZ, sim::gazebo::kSpawnYaw))
+            "sentry", next.x(), next.y(), sim::gazebo::kZ, yaw))
         {
           throw std::runtime_error("set_pose failed");
         }
@@ -563,6 +573,19 @@ private:
         }
       }
     } catch (const tf2::TransformException &) {
+    }
+    if (pose->head) {
+      try {
+        // root keeps field axes, so this is the MCB's reported head yaw in the field.
+        const auto q = scorer_->tf.lookupTransform(
+          "odom", "head", rclcpp::Time(static_cast<int64_t>(t * 1e9), RCL_ROS_TIME))
+          .transform.rotation;
+        const double reported = std::atan2(
+          2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z));
+        row["head_yaw"] = yaw_of(*pose->head);
+        row["head_yaw_error"] = std::remainder(reported - yaw_of(*pose->head), 2 * M_PI);
+      } catch (const tf2::TransformException &) {
+      }
     }
     for (const auto & [key, value] : probe_.items()) {row[key] = value;}
     probe_.erase("relocalize");
@@ -741,6 +764,8 @@ int main(int argc, char ** argv)
     const std::string arg = argv[i];
     if (arg == "--carry-only") {
       carry_only = true;
+    } else if (arg == "--carry-settled") {
+      carry_settled = true;
     } else if (arg == "--team" && i + 1 < argc) {
       team = argv[++i];
     } else if (arg == "--chassis-power" && i + 1 < argc) {
