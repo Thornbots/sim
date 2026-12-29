@@ -8,6 +8,9 @@
 - Score the estimation bench at `real_time_factor:=1`. `bench_world` honoured the
   `/bench/pacing` hold only in lockstep, so at a fixed rate every cell failed with
   `bench_world failed to hold` after 60 s.
+- Sim launches drop an inherited `ROS_LOCALHOST_ONLY`. With it set to 1, rcl put shared memory
+  back on the nodes pinned to UDP; the 2 of 190 stack startups that timed out both logged
+  shared-memory port errors ([#201](https://github.com/Thornbots/sim/issues/201)).
 - `build_mcb_firmware.sh` checks for `jinja2` before it builds and names the
   package to install. Without it the build stopped partway with a traceback.
 - Add the `mcb_route` stage: the firmware drives `nav_pkg`'s current route from
