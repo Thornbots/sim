@@ -37,6 +37,7 @@ struct Names {
   std::string suite, test_case;
 } names;
 Mark mark{};
+Phase *innermost = nullptr;
 constexpr std::array<const char *, 6> phases = {
     "sim_start", "bringup", "reset", "settle", "scored", "teardown"};
 Mark now() {
@@ -63,7 +64,18 @@ void add(const std::string &phase, const Mark &start, const Mark &end) {
     row[2] += end[0] - start[0];
   }
 }
-std::string line(const std::string &name, const Phases &data, size_t width) {
+// The standard columns, then any other phase the suite timed, before teardown.
+std::vector<std::string> columns(const Phases &timed) {
+  std::vector<std::string> out(phases.begin(), phases.end());
+  for (const auto &item : timed) {
+    if (std::find(out.begin(), out.end(), item.first) == out.end()) {
+      out.insert(out.end() - 1, item.first);
+    }
+  }
+  return out;
+}
+std::string line(const std::string &name, const Phases &data, size_t width,
+                 const std::vector<std::string> &shown) {
   double wall = 0.0, sim = 0.0, sim_wall = 0.0;
   for (const auto &item : data) {
     wall += item.second[0];
@@ -73,7 +85,7 @@ std::string line(const std::string &name, const Phases &data, size_t width) {
   std::ostringstream out;
   out << "  " << std::left << std::setw(static_cast<int>(width)) << name << ' '
       << std::right;
-  for (const auto p : phases) {
+  for (const auto &p : shown) {
     const auto row = data.find(p);
     if (row == data.end()) {
       out << std::setw(9) << "";
@@ -105,6 +117,7 @@ void reset() {
   names.suite.clear();
   names.test_case.clear();
   mark = {};
+  innermost = nullptr;
 }
 Suite::Suite(std::string name) : outer_(names.suite) {
   names.suite = std::move(name);
@@ -119,18 +132,25 @@ Case::~Case() {
   names.test_case.clear();
   mark = {};
 }
-Phase::Phase(std::string name) : name_(std::move(name)) {
+Phase::Phase(std::string name) : name_(std::move(name)), outer_(innermost) {
   const auto start = now();
   wall_ = start[0];
   sim_ = start[1];
-  if (!names.test_case.empty()) {
+  if (outer_) {
+    add(outer_->name_, {outer_->wall_, outer_->sim_}, start);
+  } else if (!names.test_case.empty()) {
     add("scored", mark, start);
   }
+  innermost = this;
 }
 Phase::~Phase() {
   const auto end = now();
   add(name_, {wall_, sim_}, end);
-  if (!names.test_case.empty()) {
+  innermost = outer_;
+  if (outer_) {
+    outer_->wall_ = end[0];
+    outer_->sim_ = end[1];
+  } else if (!names.test_case.empty()) {
     mark = end;
   }
 }
@@ -150,14 +170,6 @@ std::vector<std::string> report() {
     }
     lines.push_back(name +
                     ": wall seconds per phase; RTF over sim-timed spans");
-    std::ostringstream header;
-    header << "  " << std::left << std::setw(static_cast<int>(width)) << "case"
-           << ' ' << std::right;
-    for (const auto p : phases) {
-      header << std::setw(9) << p << ' ';
-    }
-    header << std::setw(8) << "total" << ' ' << std::setw(6) << "RTF";
-    lines.push_back(header.str());
     Phases grand;
     for (const auto &entry : totals) {
       if (entry.suite != name) {
@@ -168,9 +180,22 @@ std::vector<std::string> report() {
           grand[item.first][i] += item.second[i];
         }
       }
-      lines.push_back(line(entry.name, entry.phases, width));
     }
-    lines.push_back(line("total", grand, width));
+    const auto shown = columns(grand);
+    std::ostringstream header;
+    header << "  " << std::left << std::setw(static_cast<int>(width)) << "case"
+           << ' ' << std::right;
+    for (const auto &p : shown) {
+      header << std::setw(9) << p << ' ';
+    }
+    header << std::setw(8) << "total" << ' ' << std::setw(6) << "RTF";
+    lines.push_back(header.str());
+    for (const auto &entry : totals) {
+      if (entry.suite == name) {
+        lines.push_back(line(entry.name, entry.phases, width, shown));
+      }
+    }
+    lines.push_back(line("total", grand, width, shown));
   }
   return lines;
 }

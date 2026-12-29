@@ -75,6 +75,7 @@ public:
     if (margin >= 0.0) {t.panel_switch_margin_rad = static_cast<float>(margin);}
     config.shooter_z = declare_parameter("shooter_z", 0.0);
     config.fire_enabled = declare_parameter("fire_enabled", true);
+    shooter_vel_lead_ = declare_parameter("shooter_vel_lead", true);
     core_ = std::make_unique<sim::mcb_aim::Standin>(config);
     const auto window = declare_parameter("fire_window_ms", std::vector<int64_t>{});
     if (!window.empty()) {set_firing_window(window);}
@@ -90,6 +91,8 @@ public:
               result.reason = e.what();
               result.successful = false;
             }
+          } else if (p.get_name() == "shooter_vel_lead") {
+            shooter_vel_lead_ = p.as_bool();
           }
         }
         return result;
@@ -199,7 +202,12 @@ private:
 
   void publish_tick(uint32_t ms, const rclcpp::Time & stamp)
   {
-    const auto out = core_->tick(ms, pose_);
+    sim::mcb_aim::Pose pose = pose_;
+    if (!shooter_vel_lead_) {
+      pose.vel_x = 0.0;
+      pose.vel_y = 0.0;
+    }
+    const auto out = core_->tick(ms, pose);
     if (out.aim) {
       geometry_msgs::msg::PointStamped p;
       p.header.stamp = stamp;
@@ -228,6 +236,7 @@ private:
   std::unique_ptr<sim::mcb_aim::Standin> core_;
   rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr parameters_;
   sim::mcb_aim::Pose pose_;
+  bool shooter_vel_lead_ = true;
   std::optional<uint32_t> last_tick_ms_;
   rclcpp::Publisher<geometry_msgs::msg::PointStamped>::SharedPtr aim_pub_;
   rclcpp::Publisher<geometry_msgs::msg::Vector3Stamped>::SharedPtr fire_pub_;

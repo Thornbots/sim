@@ -9,6 +9,7 @@
 #include "geometry_msgs/msg/transform_stamped.hpp"
 #include "nav_msgs/msg/odometry.hpp"
 #include "rclcpp/rclcpp.hpp"
+#include "sim/target_odometry.hpp"
 #include "tf2_ros/transform_broadcaster.h"
 
 class PointShooter : public rclcpp::Node {
@@ -38,8 +39,9 @@ class PointShooter : public rclcpp::Node {
     pose.header.frame_id = root_frame_;
     pose.x = msg->pose.pose.position.x;
     pose.y = msg->pose.pose.position.y;
-    pose.vel_x = msg->twist.twist.linear.x;
-    pose.vel_y = msg->twist.twist.linear.y;
+    const auto vel = sim::velocity_in_parent(*msg);
+    pose.vel_x = vel.x;
+    pose.vel_y = vel.y;
     pose_pub_->publish(pose);
   }
   std::string odom_frame_, root_frame_;

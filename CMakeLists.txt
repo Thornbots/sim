@@ -150,10 +150,10 @@ if(SIM_RENODE_ROOT)
   install(TARGETS mcb_renode_connection_suite DESTINATION lib/${PROJECT_NAME})
 endif()
 
-add_library(combat src/combat.cpp src/field_geometry.cpp)
+add_library(combat src/combat.cpp src/field_geometry.cpp src/field_clearance.cpp)
 target_compile_features(combat PUBLIC cxx_std_17)
 target_include_directories(combat PUBLIC include)
-target_link_libraries(combat Eigen3::Eigen tinyxml2::tinyxml2)
+target_link_libraries(combat Eigen3::Eigen tinyxml2::tinyxml2 yaml-cpp)
 install(TARGETS combat
   ARCHIVE DESTINATION lib LIBRARY DESTINATION lib RUNTIME DESTINATION bin)
 
@@ -249,7 +249,8 @@ foreach(node target_driver point_shooter target_state_truth target_state_markers
     target_include_directories(${node} PRIVATE include)
     ament_target_dependencies(${node} rclcpp nav_msgs)
   elseif("${node}" STREQUAL "point_shooter")
-    ament_target_dependencies(${node} dji_serial_bridge geometry_msgs nav_msgs rclcpp tf2_ros)
+    target_include_directories(${node} PRIVATE include)
+    ament_target_dependencies(${node} builtin_interfaces dji_serial_bridge geometry_msgs nav_msgs rclcpp tf2_ros)
   elseif("${node}" STREQUAL "target_state_truth")
     target_include_directories(${node} PRIVATE include)
     ament_target_dependencies(${node} dji_serial_bridge nav_msgs rclcpp)
@@ -281,10 +282,10 @@ install(TARGETS lidar_scan DESTINATION lib/${PROJECT_NAME})
 add_executable(localization_suite test/localization/localization_suite.cpp)
 target_compile_features(localization_suite PUBLIC cxx_std_17)
 target_include_directories(localization_suite PRIVATE include)
-target_link_libraries(localization_suite suite_support GTest::gtest
+target_link_libraries(localization_suite suite_support combat GTest::gtest Eigen3::Eigen
   gz-transport::core gz-msgs::core)
-ament_target_dependencies(localization_suite rclcpp diagnostic_msgs dji_serial_bridge geometry_msgs
-  nav_msgs sensor_msgs rcl_interfaces std_msgs std_srvs tf2_ros)
+ament_target_dependencies(localization_suite ament_index_cpp rclcpp diagnostic_msgs
+  dji_serial_bridge geometry_msgs nav_msgs sensor_msgs rcl_interfaces std_msgs std_srvs tf2_ros)
 install(TARGETS localization_suite DESTINATION lib/${PROJECT_NAME})
 
 add_executable(cv_head_aim src/cv_head_aim.cpp)
@@ -578,12 +579,19 @@ if(BUILD_TESTING)
   ament_add_gtest(test_combat test/cpp/test_combat.cpp)
   target_include_directories(test_combat PRIVATE include)
   target_link_libraries(test_combat combat Eigen3::Eigen)
+  ament_add_gtest(test_field_clearance test/cpp/test_field_clearance.cpp)
+  target_compile_definitions(test_field_clearance PRIVATE
+    SIM_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(test_field_clearance combat Eigen3::Eigen)
   ament_add_gtest(test_cv_bench test/cpp/test_cv_bench.cpp)
   target_include_directories(test_cv_bench PRIVATE include)
   ament_target_dependencies(test_cv_bench rclcpp)
   target_compile_definitions(test_cv_bench PRIVATE SIM_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(test_cv_bench Eigen3::Eigen nlohmann_json::nlohmann_json tinyxml2::tinyxml2)
   target_link_libraries(test_cv_bench cv_head_aim_core)
+  ament_add_gtest(test_planned_goals test/cpp/test_planned_goals.cpp)
+  target_include_directories(test_planned_goals PRIVATE include)
+  target_link_libraries(test_planned_goals Eigen3::Eigen)
   ament_add_gtest(test_mcb_pty_link test/cpp/test_mcb_pty_link.cpp)
   target_include_directories(test_mcb_pty_link PRIVATE include)
   ament_add_gtest(test_mcb_firmware test/cpp/test_mcb_firmware.cpp)
@@ -747,6 +755,9 @@ if(BUILD_TESTING)
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     ENV "PYTEST_ADDOPTS=-p no:anyio")
   ament_add_pytest_test(sim_mcb_launch_args test/test_mcb_launch_args.py TIMEOUT 60
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    ENV "PYTEST_ADDOPTS=-p no:anyio")
+  ament_add_pytest_test(sim_planning_map test/test_planning_map.py TIMEOUT 120
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     ENV "PYTEST_ADDOPTS=-p no:anyio")
   if(TARGET mcb_aim_standin)

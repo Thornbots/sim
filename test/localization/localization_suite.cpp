@@ -22,9 +22,11 @@
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/joint_state.hpp"
 #include "sensor_msgs/msg/laser_scan.hpp"
+#include "sim/combat.hpp"
 #include "sim/drift_score.hpp"
 #include "sim/gazebo_helpers.hpp"
 #include "sim/field.hpp"
+#include "sim/field_clearance.hpp"
 #include "sim/match_scenario.hpp"
 #include "sim/process.hpp"
 #include "sim/suite_timing.hpp"
@@ -33,6 +35,7 @@
 #include "tf2_ros/buffer.h"
 #include "tf2_ros/transform_listener.h"
 #include <algorithm>
+#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <array>
 #include <cctype>
 #include <chrono>
@@ -82,6 +85,15 @@ constexpr double kLoopSide = 2.0;
 std::array<Leg, 4> loop_legs() {
   const double s = options.speed, d = kLoopSide / s;
   return {{{0.0, -s, d}, {s, 0.0, d}, {0.0, s, d}, {-s, 0.0, d}}};
+}
+// The corner leg i ends at, in the frame of Helper::truth (spawn-relative when mapping).
+Point loop_corner(size_t i) {
+  constexpr double kSide[4][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
+  const bool booted = options.backend == "mapping";
+  return {sim::field::kLoopCentre[0] - (booted ? options.spawn_x : 0.0) +
+              kSide[i % 4][0] * kLoopSide / 2,
+          sim::field::kLoopCentre[1] - (booted ? options.spawn_y : 0.0) +
+              kSide[i % 4][1] * kLoopSide / 2};
 }
 std::string fixed(double value, int precision = 4) {
   std::ostringstream out;
@@ -175,6 +187,7 @@ public:
                                  1 - 2 * (q.y * q.y + q.z * q.z));
           yaw_range[0] = std::min(yaw_range[0], truth_yaw);
           yaw_range[1] = std::max(yaw_range[1], truth_yaw);
+          track_posture(msg->pose.pose, rclcpp::Time(msg->header.stamp).seconds());
         });
     joint_sub = create_subscription<sensor_msgs::msg::JointState>(
         "/sim/raw_joint_states", 10,
@@ -357,6 +370,16 @@ public:
   void reset_yaw_range() {
     yaw_range = {INFINITY, -INFINITY, 0};
     head_range = {INFINITY, -INFINITY, 0};
+    reset_posture();
+  }
+  void reset_posture() { posture = {}; }
+  // Diagnostic only: a robot pressed against a wall tilts, and its lidar with it.
+  std::string posture_summary() const {
+    std::string text = "max tilt " + fixed(posture.tilt * 180 / kPi, 1) + " deg";
+    if (!std::isfinite(posture.gap)) return text + ", no wall within reach";
+    return text + ", min wall gap " + fixed(posture.gap, 3) + " m at (" +
+           fixed(posture.at[0], 2) + ", " + fixed(posture.at[1], 2) + ")" +
+           (posture.gap < sim::field::kContactMargin ? ", WALL CONTACT" : "");
   }
   std::string yaw_ranges() {
     const auto fmt = [](const Pose &range) {
@@ -364,17 +387,14 @@ public:
                                  : fixed(range[0] * 180 / kPi, 2) + ".." +
                                        fixed(range[1] * 180 / kPi, 2) + " deg";
     };
-    return "true yaw " + fmt(yaw_range) + ", head yaw " + fmt(head_range);
+    return "true yaw " + fmt(yaw_range) + ", head yaw " + fmt(head_range) + ", " +
+           posture_summary();
   }
   void drive(double vx, double vy, double duration, double accel = -1.0) {
     if (accel < 0.0) {
       accel = options.accel;
     }
-    const double speed = std::hypot(vx, vy), period = 0.1;
-    double safety = now_s() + std::max(duration * 3.0, duration + 5.0);
-    if (accel != 0.0) {
-      safety += 2 * std::sqrt(speed * duration / accel);
-    }
+    const double speed = std::hypot(vx, vy);
     if (speed <= 1e-6 || !wait_truth()) {
       geometry_msgs::msg::Twist msg;
       msg.linear.x = vx;
@@ -388,8 +408,16 @@ public:
       spin_for(0.2);
       return;
     }
-    const Point target{(*truth)[0] + vx * duration,
-                       (*truth)[1] + vy * duration};
+    drive_to({(*truth)[0] + vx * duration, (*truth)[1] + vy * duration}, speed, accel);
+  }
+  // `target` is in the frame of `truth`, which must have arrived.
+  void drive_to(const Point &target, double speed, double accel) {
+    constexpr double period = 0.1;
+    const double duration = distance(target, *truth) / speed;
+    double safety = now_s() + std::max(duration * 3.0, duration + 5.0);
+    if (accel != 0.0) {
+      safety += 2 * std::sqrt(speed * duration / accel);
+    }
     double speed_cmd = 0.0;
     while (now_s() < safety) {
       const double dx = target[0] - (*truth)[0], dy = target[1] - (*truth)[1],
@@ -413,16 +441,35 @@ public:
     }
     if (now_s() >= safety) {
       RCLCPP_WARN(get_logger(),
-                  "drive(%g, %g, %g): hit safety cap %.3fm short of intended "
+                  "drive: hit safety cap %.3fm short of intended "
                   "endpoint (%.3f, %.3f)",
-                  vx, vy, duration, distance(target, *truth), target[0],
-                  target[1]);
+                  distance(target, *truth), target[0], target[1]);
     }
     command->publish(geometry_msgs::msg::Twist{});
     spin_for(0.2);
   }
 
 private:
+  struct Posture {
+    double tilt = 0.0, gap = INFINITY;  // rad, m
+    Point at{};                         // field position of the smallest gap
+  } posture;
+  sim::field::ClearanceMap walls{ament_index_cpp::get_package_share_directory("sim")};
+  double gap_stamp = -1.0;
+  void track_posture(const geometry_msgs::msg::Pose &pose, double stamp) {
+    const auto &q = pose.orientation;
+    posture.tilt = std::max(posture.tilt, std::acos(std::clamp(
+        1.0 - 2.0 * (q.x * q.x + q.y * q.y), -1.0, 1.0)));
+    if (std::abs(stamp - gap_stamp) < 0.05) return;  // the gap costs more than the tilt
+    gap_stamp = stamp;
+    const auto &p = pose.position;
+    const double gap = walls.clearance(sim::combat::pose_matrix(
+        {p.x, p.y, p.z}, Eigen::Quaterniond(q.w, q.x, q.y, q.z))).distance;
+    if (gap < posture.gap) {
+      posture.gap = gap;
+      posture.at = {p.x, p.y};
+    }
+  }
   void check_scan(const sensor_msgs::msg::LaserScan &scan) {
     const bool valid = scan.ranges.size() == 720 &&
         scan.intensities.size() == scan.ranges.size() &&
@@ -1037,6 +1084,7 @@ void jerk_with_motion(Scenario &sc) {
       continue;
     }
     sc.log(edge + " before jerk = " + pose_string(*before));
+    helper.reset_posture();
     const auto response = helper.trigger("/pose_emulator/trigger_jerk");
     const auto dx_start = response.find("dx="), dy_start = response.find("dy=");
     if (dx_start == std::string::npos || dy_start == std::string::npos) {
@@ -1050,14 +1098,10 @@ void jerk_with_motion(Scenario &sc) {
     const double magnitude = std::hypot(dx, dy);
     sc.log("trigger_jerk called, actual applied (dx, dy) = (" + fixed(dx) +
            ", " + fixed(dy) + "), |jerk| = " + fixed(magnitude) + " m");
-    const auto leg = loop_legs()[static_cast<size_t>(trial - 1) % 4];
-    const double x = leg[0] * leg[2] - dx, y = leg[1] * leg[2] - dy,
-                 dist = std::hypot(x, y);
-    if (dist < 1e-6) {
-      helper.drive(0, 0, 0);
-    } else {
-      helper.drive(4 * x / dist, 4 * y / dist, dist / 4);
-    }
+    // A fixed corner: `truth` can still be the sample from before the teleport, and a
+    // target computed from it ends one jerk outside the loop, against the Central Wall.
+    const Point corner = loop_corner(static_cast<size_t>(trial - 1));
+    helper.drive_to(corner, 4.0, options.accel);
     const auto p = helper.correction(5.0);
     const double delta = p ? distance(xy(*p), xy(*before)) : 0.0;
     if (p) {
@@ -1072,6 +1116,8 @@ void jerk_with_motion(Scenario &sc) {
     const auto moving_error = truth_error(helper);
     helper.spin_for(1.0);
     const auto error = truth_error(helper);
+    sc.log("corner (" + fixed(corner[0], 2) + ", " + fixed(corner[1], 2) + ") missed by " +
+           fixed(distance(corner, *helper.truth), 3) + " m, " + helper.posture_summary());
     sc.log("truth error on arrival " + (moving_error ? fixed(*moving_error) : "None") +
            " m, after 1 s " + (error ? fixed(*error) : "None") + " m");
     const double limit = sim::drift::jerk_limit(magnitude);
