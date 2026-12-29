@@ -21,3 +21,18 @@ Each job uploads `evidence/`: `run/summary.json` holds the verdict and localizat
 `tracks.jsonl` the lidar tracks beside the true positions. `summarize_tracks.py` reads the
 match folders. `looks_bench.py` is the time-to-first-detection bench
 (`ARGS="looks <true|false> 0.5"`), and `summarize_looks.py` reads its output.
+
+## On one machine
+
+`local.sh` runs the same jobs in agent containers. Run it from outside the trees it makes:
+
+```bash
+local.sh prepare DIR            # DIR/{old,new,looks}: workspace trees, old = origin/nightly
+local.sh build DIR VARIANT      # container t23-VARIANT, firmware and colcon build
+local.sh pkgtest DIR new        # colcon test for thornbots_pkg and sim
+local.sh jobs DIR VARIANT lockstep|drift   # results in DIR/evidence/JOB, exit codes in rc.txt
+local.sh down DIR               # remove the containers; the trees stay
+```
+
+The three variants can build and run their `lockstep` jobs at the same time. Run `drift`
+for `old` and `new` together on an otherwise quiet machine: it runs on wall time.
