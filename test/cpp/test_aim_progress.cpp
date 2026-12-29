@@ -100,6 +100,7 @@ TEST(AimProgress, SlowTruthReaderHoldsClockBeforeQueueOverflows) {
   EXPECT_EQ(p.on_aim(too_far), std::nullopt);
   EXPECT_EQ(p.on_tick(too_far, true), std::nullopt);
 
-  // Once truth catches up, the held tick is released.
+  // Once both truth and shooter catch up, the held tick is released.
+  EXPECT_EQ(p.on_shooter(too_far), std::nullopt);
   EXPECT_EQ(p.on_truth(too_far), too_far);
 }
