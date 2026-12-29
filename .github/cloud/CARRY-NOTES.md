@@ -18,16 +18,17 @@ The workflow builds against thornbots_workspace ccb3b672 with this sim checkout.
 Run 52224015885 was cancelled at 15.5 s of simulated time, before the carry, so it gave
 no cause. Hosted carry-only run 52224463874 passed. See the GitHub issue for the findings.
 
-## Heading hypothesis (2026-12-29, untested)
-`push_home` sets the chassis to the spawn heading at every step. The board's IMU yaw only
-integrates the gyro, which `set_pose` doesn't move, so that turn stays as a heading error. The
-hosted backend is given the true yaw. In run 52194206093 the board robot had settled 15.5 deg
-off the spawn heading, and `map->root` error rose from the first carry step.
+## Heading experiments (2026-12-29, MCBV3 da46a38c, blue, 80 W, carry-only)
+`push_home` rewrites the robot's pose every 50 ms. The board's attitude only integrates its gyro
+(main.cpp sets both Mahony gains to 0), which `set_pose` doesn't move. Hosted gets the true yaw.
 
-`head_yaw_error` in the trace is the MCB's reported head yaw minus truth. Compare:
+- Board, spawn heading: the first step turned the chassis 193.86 deg and the head yaw error went
+  from 0 to 166.14 deg, the same angle. map->root error passed 9 m.
+- Board, `--carry-settled`: no jump, but the error still grew from 0 to 60 deg by x 4 at a
+  constant chassis heading, and map->root error reached 3.0 m. So the yaw snap isn't all of it.
+  A first try died at 19.6 s, before the carry: the board process stopped answering.
+- Next, `--carry-full`: also keeps the settled height, roll and pitch. Hypothesis: each step
+  zeroes a small tilt the gyro did measure, so the board's tilt estimate builds up. `z`, `roll`
+  and `pitch` in the trace are truth.
 
-    pytest_args:="--chassis-power 80 --carry-only"                    # spawn heading, as before
-    pytest_args:="--chassis-power 80 --carry-only --carry-settled"    # keeps the settled heading
-
-It's confirmed if the first gives a head yaw error equal to the snap and diverges, and the
-second gives neither. `heading.py TRACE` prints the error through the carry.
+`head_yaw_error` is the MCB's reported head yaw minus truth; `heading.py TRACE` prints it.

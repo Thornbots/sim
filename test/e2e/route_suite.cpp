@@ -39,6 +39,7 @@ std::string_view team = "blue";
 int chassis_power = 80;
 bool carry_only = false;
 bool carry_settled = false;
+bool carry_full = false;
 
 constexpr double kSample = 0.05;
 constexpr double kLegTimeout = 120.0;
@@ -453,10 +454,18 @@ public:
     // set_pose turns the robot without a gyro reading, so a heading change here stays in the
     // board's IMU yaw. Hosted firmware reads the true yaw and never sees that error.
     double yaw = sim::gazebo::kSpawnYaw;
-    if (carry_settled) {
+    gz::msgs::Pose request;  // --carry-full: the settled height, roll and pitch too
+    if (carry_settled || carry_full) {
       const auto settled = scorer_->histories.at("sentry")->at(scorer_->tick_s() - 0.02);
       if (!settled) {throw std::runtime_error("no truth heading before the carry");}
       yaw = yaw_of(settled->root);
+      const Eigen::Quaterniond q(Eigen::Matrix3d(settled->root.block<3, 3>(0, 0)));
+      request.set_name("sentry");
+      request.mutable_position()->set_z(settled->root(2, 3));
+      request.mutable_orientation()->set_w(q.w());
+      request.mutable_orientation()->set_x(q.x());
+      request.mutable_orientation()->set_y(q.y());
+      request.mutable_orientation()->set_z(q.z());
     }
     std::cout << "carry heading " << yaw << std::endl;
     for (int index : via) {
@@ -464,9 +473,11 @@ public:
       while ((goal - position_).norm() > 1e-3) {
         const Point delta = goal - position_;
         const Point next = position_ + delta * std::min(1.0, 0.02 / delta.norm());
-        if (!sim::gazebo::set_model_pose(
-            "sentry", next.x(), next.y(), sim::gazebo::kZ, yaw))
-        {
+        request.mutable_position()->set_x(next.x());
+        request.mutable_position()->set_y(next.y());
+        const bool moved = carry_full ? sim::gazebo::request("set_pose", request) :
+          sim::gazebo::set_model_pose("sentry", next.x(), next.y(), sim::gazebo::kZ, yaw);
+        if (!moved) {
           throw std::runtime_error("set_pose failed");
         }
         carried_ = true;
@@ -574,6 +585,9 @@ private:
       }
     } catch (const tf2::TransformException &) {
     }
+    row["z"] = pose->root(2, 3);
+    row["roll"] = std::atan2(pose->root(2, 1), pose->root(2, 2));
+    row["pitch"] = -std::asin(std::clamp(pose->root(2, 0), -1.0, 1.0));
     if (pose->head) {
       try {
         // root keeps field axes, so this is the MCB's reported head yaw in the field.
@@ -766,6 +780,8 @@ int main(int argc, char ** argv)
       carry_only = true;
     } else if (arg == "--carry-settled") {
       carry_settled = true;
+    } else if (arg == "--carry-full") {
+      carry_full = true;
     } else if (arg == "--team" && i + 1 < argc) {
       team = argv[++i];
     } else if (arg == "--chassis-power" && i + 1 < argc) {
