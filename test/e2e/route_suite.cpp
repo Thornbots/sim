@@ -42,6 +42,7 @@ namespace
 std::string_view team = "blue";
 int chassis_power = 80;
 bool nav2 = false;
+bool carry_only = false;
 
 constexpr double kSample = 0.05;
 constexpr double kLegTimeout = 120.0;
@@ -52,6 +53,11 @@ constexpr double kHoldDrift = 0.05;
 // Without a planner it drives to its last checked goal for fallback_delay_s (1 s) and at most
 // two 0.1 s ticks more, at 1.7 m/s, then brakes and spins at the hold.
 constexpr double kStopDistance = 2.2, kStopTime = 4.0, kHoldRadius = 0.3;
+
+// From a push until it drives, and as a game starts. 1 deg of heading error shifts a wall 5 m away by 87 mm, about
+// AMCL's 80 mm sigma_hit; a good carry stays within 0.03 deg. The relay corrects errors past
+// 0.10 m, so 0.15 m means localization is wrong; a good carry stays within 0.06 m.
+constexpr double kPushHeading = M_PI / 180, kPushMapError = 0.15;
 
 double yaw_of(const Eigen::Matrix4d & T) {return std::atan2(T(1, 0), T(0, 0));}
 
@@ -177,6 +183,7 @@ public:
 
   void drive(const std::string & mode)
   {
+    pushed_ = false;
     control_->set_params("mcb_emulator", {rclcpp::Parameter("drive", mode)});
   }
 
@@ -300,16 +307,30 @@ public:
       {"from_fixed_route_m", route}};
   }
 
+  // The board tracks its attitude from the gyro alone, which set_pose never moves: a turn, tilt
+  // or drop made by a step stays in its heading. So every step keeps the settled orientation
+  // and height. README "Field route".
   void push(const std::vector<Point> & via)
   {
     drive("stop");
+    pushed_ = true;
+    const auto settled = scorer_->histories.at("sentry")->at(scorer_->tick_s() - 0.02);
+    if (!settled) {throw std::runtime_error("no truth pose before the push");}
+    const Eigen::Quaterniond q(Eigen::Matrix3d(settled->root.block<3, 3>(0, 0)));
+    gz::msgs::Pose request;
+    request.set_name("sentry");
+    request.mutable_position()->set_z(settled->root(2, 3));
+    request.mutable_orientation()->set_w(q.w());
+    request.mutable_orientation()->set_x(q.x());
+    request.mutable_orientation()->set_y(q.y());
+    request.mutable_orientation()->set_z(q.z());
     for (const Point & goal : via) {
       while ((goal - position_).norm() > 1e-3) {
         const Point delta = goal - position_;
         const Point next = position_ + delta * std::min(1.0, 0.02 / delta.norm());
-        if (!sim::gazebo::set_model_pose(
-            "sentry", next.x(), next.y(), sim::gazebo::kZ, sim::gazebo::kSpawnYaw))
-        {
+        request.mutable_position()->set_x(next.x());
+        request.mutable_position()->set_y(next.y());
+        if (!sim::gazebo::request("set_pose", request)) {
           throw std::runtime_error("set_pose failed");
         }
         carried_ = true;
@@ -321,8 +342,37 @@ public:
     run_for(3.0);
   }
 
+  // The state the next game starts from; the footprint must be clear with the kept heading.
+  void expect_ready()
+  {
+    const auto now = scorer_->histories.at("sentry")->at(scorer_->tick_s() - 0.02);
+    ASSERT_TRUE(now) << "no truth pose before the game";
+    const double tilt = std::acos(std::clamp(now->root(2, 2), -1.0, 1.0));
+    const double clearance = field_.clearance(now->root).distance;
+    report_["next_game_start"] = {
+      {"xy", {now->root(0, 3), now->root(1, 3)}}, {"z", now->root(2, 3)},
+      {"yaw", yaw_of(now->root)}, {"tilt", tilt}, {"clearance", clearance},
+      {"heading_error", heading_error_}, {"map_error", map_error_}};
+    EXPECT_LT((position_ - route_.points[0]).norm(), kHoldDrift)
+      << "the robot must hold still before the game starts";
+    EXPECT_LT(tilt, 2 * M_PI / 180) << "the robot must stand level";
+    EXPECT_GE(clearance, sim::field::kContactMargin) << "the robot must stand clear of the field";
+    EXPECT_LE(std::abs(heading_error_), kPushHeading) << "the MCB's heading is wrong, rad";
+    EXPECT_LE(map_error_, kPushMapError) << "localization is wrong, m";
+  }
+
+  void check_push()
+  {
+    scorer_->check_lockstep();
+    EXPECT_GT(push_samples_, 0) << "no heading and map error measured after a push";
+    EXPECT_LE(push_heading_, kPushHeading) << "the MCB's heading went wrong while pushed, rad";
+    EXPECT_LE(push_map_error_, kPushMapError) << "localization went wrong while pushed, m";
+  }
+
   void report()
   {
+    report_["push"] = {{"samples", push_samples_}, {"max_heading_error_rad", push_heading_},
+      {"max_map_error_m", push_map_error_}};
     for (auto & [key, value] : legs_) {
       report_["doorway_leg"][key] = value;
     }
@@ -352,7 +402,7 @@ public:
 
   void check()
   {
-    scorer_->check_lockstep();
+    check_push();
     EXPECT_GT(samples_, 0);
     EXPECT_LE(missing_ * 100, samples_) << team << ": truth poses were missing";
     EXPECT_EQ(contacts_, 0) << team << ": the chassis footprint touched the field";
@@ -462,10 +512,25 @@ private:
         const double error = std::hypot(
           map.transform.translation.x - then->root(0, 3),
           map.transform.translation.y - then->root(1, 3));
-        row["map_error"] = error;
+        row["map_error"] = map_error_ = error;
         if (error > max_map_error_.value("m", 0.0)) {
           max_map_error_ = {{"m", error}, {"truth_xy", {xy.x(), xy.y()}}, {"phase", phase_}};
         }
+      }
+      // root keeps field axes, so this is the MCB's head yaw in the field.
+      const auto head = scorer_->tf.lookupTransform("odom", "head_pitch", tf2::TimePointZero);
+      const auto then = scorer_->histories.at("sentry")->at(ee::Scorer::stamp_s(head.header.stamp));
+      if (then && then->head) {
+        const auto & q = head.transform.rotation;
+        const double yaw = std::atan2(
+          2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z));
+        heading_error_ = std::remainder(yaw - yaw_of(*then->head), 2 * M_PI);
+        row["heading_error"] = heading_error_;
+      }
+      if (pushed_ && row.contains("heading_error") && row.contains("map_error")) {
+        ++push_samples_;
+        push_heading_ = std::max(push_heading_, std::abs(heading_error_));
+        push_map_error_ = std::max(push_map_error_, map_error_);
       }
     } catch (const tf2::TransformException &) {
     }
@@ -556,7 +621,9 @@ private:
   std::deque<std::pair<double, Point>> estimates_;
   Point position_ = Point::Zero(), estimate_ = Point::Zero();
   double speed_ = 0, travelled_ = 0, closest_truth_ = 0, closest_estimate_ = 0;
-  bool carried_ = false;
+  bool carried_ = false, pushed_ = false;
+  int push_samples_ = 0;
+  double heading_error_ = 0, map_error_ = 0, push_heading_ = 0, push_map_error_ = 0;
   int goal_ = -1, last_goal_ = -1, contacts_ = 0, samples_ = 0, missing_ = 0, route_breaks_ = 0,
     zone_samples_ = 0, fixed_goals_ = 0, holds_before_kill_ = 0;
   Point goal_xy_ = Point::Zero();
@@ -574,6 +641,20 @@ TEST(FieldRoute, TwoGamesWithRetreats)
 {
   RouteRun run;
   run.start();
+
+  if (carry_only) {
+    run.phase("game1-advance");
+    run.drive("simple");
+    run.expect_settles(3);
+    run.phase("between-games");
+    run.referee("game_stage", 5);
+    run.run_for(3.0);
+    run.push_home({2, 1, 0});
+    run.expect_ready();
+    run.report();
+    run.check_push();
+    return;
+  }
 
   run.phase("game1-advance");
   run.arm_clock();
@@ -603,8 +684,7 @@ TEST(FieldRoute, TwoGamesWithRetreats)
     run.run_for(3.0);
   }
   EXPECT_EQ(run.goal(), 0) << "a new game must restart the route at home";
-  EXPECT_LT((run.position() - run.route().points[0]).norm(), kHoldDrift)
-    << "the robot must hold still before the game starts";
+  run.expect_ready();
 
   run.phase("game2-advance");
   run.referee("game_stage", 4);
@@ -664,6 +744,8 @@ int main(int argc, char ** argv)
       team = argv[++i];
     } else if (arg == "--chassis-power" && i + 1 < argc) {
       chassis_power = std::stoi(argv[++i]);
+    } else if (arg == "--carry-only") {
+      carry_only = true;
     } else if (arg == "--planner" && i + 1 < argc) {
       nav2 = std::string(argv[++i]) == "nav2";
     } else {

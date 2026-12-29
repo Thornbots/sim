@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `mcb_route` keeps the robot's settled height and orientation while it carries it home. Each
+  `set_pose` step used to reset them, which the board's gyro never sees, so its heading and then
+  localization went wrong ([#200](https://github.com/Thornbots/sim/issues/200)). The stage now
+  fails on a heading or `map->root` error after a carry, and `--carry-only` runs the carry alone.
 - Add moving-shooter cells to `shot_hit_suite` (strafe at 0.5, 1, and 2 m/s, moving
   target while strafing, radial at 1 m/s, spinning chassis at 1.5 Hz, and
   `shooter_vel_lead` on vs off), and rotate `point_shooter`'s `RobotPose`

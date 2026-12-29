@@ -2529,7 +2529,11 @@ The firmware drives [nav_pkg's route](../nav_pkg/README.md) alone on the field:
 the opponent waits outside it, hidden from the detector. Two games without a
 restart cover the advance, an HP retreat, the retreat/advance hysteresis, and a
 retreat from inside the doorway. Between games the harness carries the robot
-home with `set_pose` while the drive is stopped. `route_team:=` picks the start
+home with `set_pose` while the drive is stopped, keeping its settled height, roll, pitch and
+yaw: the board's attitude comes from its gyro alone, so a turn or tilt made by `set_pose` would
+stay as a heading error. From each push until the robot drives, and as game 2 starts, that error
+must stay within 1° and `map->root` within 0.15 m. `pytest_args:="--carry-only"` runs just the first advance and the
+carry, with those checks. `route_team:=` picks the start
 (default `blue`), `pytest_args:="--chassis-power 240"` replaces the 80 W referee
 limit.
 
