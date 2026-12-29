@@ -27,6 +27,9 @@
 - Add the `mcb_route` stage: the firmware drives `nav_pkg`'s current route from
   either team's start over two games, with HP retreats, and fails within
   10 mm of the field. See [field route](README.md#field-route-mcb_route).
+- Add the opt-in drift scenario `reboot_while_driving`: the emulated MCB goes silent for
+  0.3 s, then 1 s, at 2 m/s and restarts odometry at zero. It scores rf2o's displacement
+  against truth.
 - `mcb_route` takes `nav_planner:=nav2` to drive Nav2's plans. It checks every goal against
   the logged plans, and ends by killing the planner: the robot must stop. A new test fails
   when the field mesh no longer gives `sentry_localization`'s planning maps.
