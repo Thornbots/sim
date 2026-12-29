@@ -2,8 +2,17 @@
 
 ## Unreleased
 
+- Refuse a CV bench speed that does not print exactly in its cell name
+  (`speeds:=4.0000001` ran as `speed4` against speed 4's limits). Tests check
+  that the cell filters only select cells; the default sweep is unchanged.
+- Score the estimation bench at `real_time_factor:=1`. `bench_world` honoured the
+  `/bench/pacing` hold only in lockstep, so at a fixed rate every cell failed with
+  `bench_world failed to hold` after 60 s.
 - `build_mcb_firmware.sh` checks for `jinja2` before it builds and names the
   package to install. Without it the build stopped partway with a traceback.
+- Add the `mcb_route` stage: the firmware drives `nav_pkg`'s current route from
+  either team's start over two games, with HP retreats, and fails within
+  10 mm of the field. See [field route](README.md#field-route-mcb_route).
 - Run the lockstep `mcb_*` stages with either gz lidar timing. `gz-sensors-vendor` 0.0.8
   stamps scans at the true 1/11.2 s period; `scan_odom_gate` and the `scan` chain expected
   a fixed 89 ms grid and stalled at 0.408 s. Both now follow the scan stamps at the URDF's
@@ -25,6 +34,9 @@
   retries them, and the run fails if the drive's scored shots do not equal its
   launcher exits. The drive drain is now 1 s, as for parked cells.
 
+- Stop an estimation bench interrupted while it starts from hanging or orphaning its
+  nodes. Python's `KeyboardInterrupt` killed the launch task starting them, so the
+  bench needed SIGKILL in 25 of 200 early interrupts; now 0 of 200.
 - Pass `extrinsics.translation` to `roi_depth_node` in the image bench
   (`estimation.launch.py cv_source:=images`). The node now requires it, so the
   bench had stopped at its first frame. A test that needs no ONNX model checks
@@ -225,8 +237,8 @@
   off-box traffic is gz-transport multicast). Needs the matching thornbots_pkg change.
 
 - The sim launches' `foxglove` argument now defaults to `$THORNBOTS_FOXGLOVE` or false (was true), and
-  a new `remote_dds` argument (`$THORNBOTS_REMOTE_DDS` or false) keeps DDS on the machine: `LOCALHOST`
-  range, no profile with Tailscale peers, and the pinned UDP-only nodes on loopback-only twins
+  a new `remote_dds` argument (`$THORNBOTS_REMOTE_DDS` or false) keeps DDS on the machine: no
+  profile with Tailscale peers, and the pinned UDP-only nodes on loopback-only twins
   (`sim/dds_switch.py`). Pass `foxglove:=true` to watch a run; `remote_dds:=true` for cross-machine tests.
 
 - `gz_bridge` frees its ROS context before `main` returns and initialises rcutils logging before
@@ -255,8 +267,8 @@
   counts windows in chain ticks (`run_to`, `tick_s()`) and waits for the lockstep status without stepping.
   AMCL's map-frame errors moved from `shots.jsonl` and `states.jsonl` to `poses.jsonl`.
   `run_suite.sh` waits for the previous run's gz-transport advertisements to expire before launching.
-  No robot behavior changes (all options are off by default). RTF=1 and gz-two-core runs are still to
-  be taken ([investigation](docs/t17-consistent-runs-2026-11-05.md#2026-11-06-pass-3-the-remaining-timing-races)).
+  No robot behavior changes (all options are off by default). RTF=1 and gz-two-core runs match
+  too ([investigation](docs/t17-consistent-runs-2026-11-05.md#2026-11-06-pass-3-the-remaining-timing-races)).
 
 - Every Jetson-side UART producer is a lockstep chain (`producer_chains`, on with epoch-zero
   startup): the coordinator takes any-of (`a|b`) and counted (`~topic`) ack groups, lagged
@@ -316,8 +328,7 @@
   `tools/lifecycle_check.sh` is the acceptance test. The board adapter exits at once on SIGINT/SIGTERM and Renode, which
   wedges if SIGINTed mid-command, has SIGINT blocked and is stopped with SIGTERM; the gz lockstep gate, the firmware
   waits and `robot_spawn_ready` yield to a stop request, so `kill_launch.sh` and a Ctrl-C during the roughly 100 s
-  board boot stop the stack. Open: a Fast DDS 2.14.6 receive-thread race that still kills a `gz_bridge` in roughly
-  one early interrupt in twenty.
+  board boot stop the stack.
 
 - Sentry aiming moved to the MCB: `CV_TARGET` is a 13-byte idle look point and
   `TARGET_STATE` (id 7, 80 bytes) carries the tracked armor model; the emulator's
@@ -334,14 +345,12 @@
   The coordinator holds until every latched readiness message has stamp zero
   and Gazebo confirms a gate hold at zero; a separate bounded startup timeout
   reports missing topics. Invalid readiness and gate failures stop startup.
-  E2E launch integration remains open.
 
 - Add an opt-in `initial_position` startup to `opponent_driver`: it spawns
   the opponent once, publishes a transient-local `~/ready` only after the
   paused world is confirmed at sim time zero, and exits 1 on collision, wrong
   pose, nonzero epoch or timeout. The legacy odometry spawn is unchanged.
   `test_opponent_startup` runs it against the real paused ARCC field.
-  E2E launch does not use it yet.
 
 - Observe Jetson UART input only before a firmware cycle, so bytes arriving
   during that cycle cannot be delivered as if they had arrived earlier.
