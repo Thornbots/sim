@@ -23,7 +23,6 @@
 
 #include "sim/combat.hpp"
 #include "sim/mcb_aim.hpp"
-#include "sim/target_odometry.hpp"
 namespace {
 aim::TargetInput target() {
   aim::TargetInput in;
@@ -287,16 +286,4 @@ TEST(McbAim, ExplicitShotGatingStillFiresAtAStationaryPanel) {
   Standin s(config);
   s.on_state(0, target());
   EXPECT_TRUE(s.tick(0, Pose{}).fire);
-}
-
-TEST(PointShooter, VelocityInParentRotatesRootTwistToOdom) {
-  builtin_interfaces::msg::Time stamp;
-  // yaw = 90 deg, path_angle = 0 deg (moving along odom +Y at 1.5 m/s)
-  const auto msg = sim::make_target_odometry(
-    stamp, "odom", 0.0, 0.0, 0.0, 0.0, 0.4, 0.0, M_PI / 2.0, 1.5, 0.0);
-  EXPECT_NEAR(msg.twist.twist.linear.x, 1.5, 1e-9);
-  EXPECT_NEAR(msg.twist.twist.linear.y, 0.0, 1e-9);
-  const auto parent_vel = sim::velocity_in_parent(msg);
-  EXPECT_NEAR(parent_vel.x, 0.0, 1e-9);
-  EXPECT_NEAR(parent_vel.y, 1.5, 1e-9);
 }

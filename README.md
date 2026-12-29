@@ -115,8 +115,13 @@ The CV aiming bench runs ten shot-hit cases, all with lead on: a stationary
 target, then 0.5, 1, 2 and 4 m/s, first with flat panels and then with
 neighbouring panels staggered 10.39 cm apart vertically (about 83% of a
 panel's 12.5 cm height, with even-numbered panels lower)
-(`panel_layout:=` picks one). It launches the stack once and only changes the
-target between cases. Each case settles disarmed for 3 s and then starts cold
+(`panel_layout:=` picks one). In the default configuration it also runs
+`ShotShooterSuite.MovingShooterAndLeadBeatsNoLead`, covering moving-shooter
+strafe (0.5, 1, 2 m/s), moving target while strafing (1 m/s), radial motion
+(1 m/s), rotating-chassis velocity transform (1.5 Hz + 1 m/s strafe), and
+`shooter_vel_lead` on vs off (unled runs are not logged to `scores.jsonl`).
+It launches the stack once and only changes the target and shooter drivers
+between cases. Each case settles disarmed for 3 s and then starts cold
 for a 30 s firing window. The score averages hit rate and hits per expected shot.
 
 There is no gz, robot or tracker. `sim_clock` publishes `/clock`,
@@ -1755,7 +1760,8 @@ bridge messages are required to build the stand-in.
   `chase`, diagnostic `shotgating`), chase settle/margin and panel switch margin.
   Firmware mode shares the high-spin cutout in the linked firmware design.
   Explicit `chase` disables that cutout for controlled comparisons.
-  `fire_enabled:=false` keeps aiming without requests. `gimbal_lag_s` is removed;
+  `fire_enabled:=false` keeps aiming without requests. `shooter_vel_lead:=false`
+  zeroes the shooter velocity fed to the planner. `gimbal_lag_s` is removed;
   launch owners should remove that obsolete override.
 
 The existing shot-hit scorer follows straight rays through the published aim
@@ -1771,14 +1777,16 @@ the parked pipeline with nightly and the managed chase planner.
 ### point_shooter
 
 Our chassis on the aiming bench. A second `target_driver`, named
-`shooter_driver`, with no spin and its output remapped to
-`/shooter/ground_truth_odom`, bounces along y at `shooter_speed` with the
-same braking; `point_shooter` republishes each sample at once as `odom->root`
-TF and `/dji_serial_bridge/pose` (`RobotPose`, velocity as given), stamped with its sample
+`shooter_driver`, with its output remapped to `/shooter/ground_truth_odom`,
+bounces along `path_angle_deg` (default 0°, along y) at `shooter_speed` with
+the same braking; `point_shooter` republishes each sample at once as `odom->root`
+TF and `/dji_serial_bridge/pose` (`RobotPose`, rotating `twist.twist.linear`
+from `root` into `odom` via `velocity_in_parent`), stamped with its sample
 time. No noise or latency, so our motion is as perfectly known as the
-target's. It has no chassis spin: `root` is heading-fixed and the point
-shooter's gimbal is perfect, so a spin changes nothing it scores. The
-estimation bench's `chassis_spin:=` is where spin is tested. The harness flies each shot from `root`'s interpolated position at
+target's. Because the point shooter's gimbal sits on the spin axis and is
+perfect, chassis spin tests the `root -> odom` velocity transform rather than
+offset-muzzle lever-arm motion. The
+estimation bench's `chassis_spin:=` is where full-body spin is tested. The harness flies each shot from `root`'s interpolated position at
 exit with `root`'s velocity added, as a real projectile would carry it.
 
 ### Sim clock

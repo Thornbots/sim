@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Add moving-shooter cells to `shot_hit_suite` (strafe at 1 and 2 m/s, moving
+- Add moving-shooter cells to `shot_hit_suite` (strafe at 0.5, 1, and 2 m/s, moving
   target while strafing, radial at 1 m/s, spinning chassis at 1.5 Hz, and
   `shooter_vel_lead` on vs off), and rotate `point_shooter`'s `RobotPose`
   velocity from `root` to `odom`.
