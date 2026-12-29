@@ -222,6 +222,10 @@ public:
       throw std::invalid_argument("normal_model must be pipeline or analytic");
     }
     pipeline_normal_ = normal_model == "pipeline";
+    // roi_depth_node refuses to start on this too.
+    if (emit_normal_ && pipeline_normal_ && !(live_["normal_keypoint_px_std"] > 0.0)) {
+      throw std::invalid_argument("normal_model pipeline needs normal_keypoint_px_std > 0");
+    }
 #ifndef SIM_HAVE_PLATE_POSE
     if (emit_normal_ && pipeline_normal_) {
       throw std::runtime_error("normal_model pipeline needs sim built beside "
