@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add moving-shooter cells to `shot_hit_suite` (strafe at 0.5, 1, and 2 m/s, moving
+  target while strafing, radial at 1 m/s, spinning chassis at 1.5 Hz, and
+  `shooter_vel_lead` on vs off), and rotate `point_shooter`'s `RobotPose`
+  velocity from `root` to `odom`.
 - `jerk_with_motion` drives to the loop's fixed corners. It computed each target from a truth
   sample that usually predated the jerk, so the robot ended up to 0.5 m outside the loop and
   leaned on the Central Wall ([#201](https://github.com/Thornbots/sim/issues/201)). Limits, trial

@@ -525,18 +525,21 @@ public:
   }
 };
 ShotEnvironment *environment = nullptr;
-class ShotSuite : public testing::TestWithParam<cb::Cell> {};
-TEST_P(ShotSuite, ShotHit) {
+namespace {
+int driver_reset_seq = static_cast<int>(
+    std::chrono::steady_clock::now().time_since_epoch().count() & 0x3fffffff);
+
+void run_shot_cell(const cb::Cell &c, double shooter_speed,
+                   double shooter_path_deg, double shooter_spin_hz,
+                   bool shooter_vel_lead, bool check_floor = true,
+                   bool log_scores = true,
+                   std::optional<double> min_floor = std::nullopt,
+                   double *out_score = nullptr) {
   ASSERT_TRUE(environment->error.empty()) << environment->error;
   // After SIGINT every remaining cell fails at once, so TearDown stops the stack
   // within the launch's SIGINT window.
   ASSERT_TRUE(rclcpp::ok()) << "interrupted: ROS shut down";
-  auto c = GetParam();
-  timing::Case timing_case("test_shot_hit[" + c.layout + "-" +
-                           (c.speed == 0
-                                ? std::string("stationary")
-                                : "speed" + cb::python_float(c.speed)) +
-                           "]");
+  timing::Case timing_case("test_shot_hit[" + c.name + "]");
   double duration = cb::options.duration ? cb::options.duration : 30;
   std::string label =
       c.layout +
@@ -546,17 +549,32 @@ TEST_P(ShotSuite, ShotHit) {
   std::ostringstream formatted;
   formatted << std::fixed << std::setprecision(2) << c.spin;
   label += formatted.str() + " Hz, " + cb::options.path + " path";
-  if (cb::options.shooter > 0)
-    label += ", shooter " + cb::python_float(cb::options.shooter) + " m/s";
+  if (shooter_speed > 0 || shooter_spin_hz != 0)
+    label += ", shooter " + cb::python_float(shooter_speed) + " m/s";
+  if (shooter_spin_hz != 0)
+    label += " spin " + cb::python_float(shooter_spin_hz) + " Hz";
+  if (!shooter_vel_lead)
+    label += " (lead off)";
   std::cout << "\n=== " << label << " ===\n";
   std::shared_ptr<ShotSampler> s;
   {
     timing::Phase phase("reset");
+    const int seq = ++driver_reset_seq;
     auto params = cb::path_params(cb::options.path);
     params.push_back(rclcpp::Parameter("target_speed", c.speed));
     params.push_back(rclcpp::Parameter("spin_hz", c.spin));
     params.push_back(rclcpp::Parameter("yaw_offset", c.yaw * cb::kPi / 180));
+    params.push_back(rclcpp::Parameter("reset_seq", seq));
     environment->control->set_params("target_driver", params);
+    environment->control->set_params(
+        "shooter_driver",
+        {rclcpp::Parameter("target_speed", shooter_speed),
+         rclcpp::Parameter("path_angle_deg", shooter_path_deg),
+         rclcpp::Parameter("spin_hz", shooter_spin_hz),
+         rclcpp::Parameter("reset_seq", seq)});
+    environment->control->set_params(
+        "mcb_aim_standin",
+        {rclcpp::Parameter("shooter_vel_lead", shooter_vel_lead)});
     environment->control->set_params(
         "target_state_truth",
         {rclcpp::Parameter("panel_stagger_m", c.stagger),
@@ -601,43 +619,48 @@ TEST_P(ShotSuite, ShotHit) {
                       {"spin_hz", cb::rounded(c.spin, 3)},
                       {"panel_stagger_m", c.stagger},
                       {"target_path", cb::options.path},
-                      {"shooter_speed", cb::options.shooter},
+                      {"shooter_speed", shooter_speed},
+                      {"shooter_path_deg", shooter_path_deg},
+                      {"shooter_spin_hz", shooter_spin_hz},
+                      {"shooter_vel_lead", shooter_vel_lead},
                       {"target_yaw_deg", c.yaw},
                       {"model_yaw_jitter_rad", cb::options.model_yaw_jitter_rad},
                       {"panel_switch_margin_rad",
                        cb::options.panel_switch_margin_rad
                            ? cb::Json(*cb::options.panel_switch_margin_rad)
                            : cb::Json(nullptr)}};
-  for (const auto &r : s->records) {
-    auto record = details;
-    record.update(r);
-    cb::append_json(cb::options.log_dir + "/shots.jsonl", record);
-  }
   auto table = s->panel_hits();
-  auto panels = details;
-  panels.update({{"panels", {"front", "left", "back", "right"}},
-                 {"hits_per_rotation", table}});
-  cb::append_json(cb::options.log_dir + "/panel_hits.jsonl", panels);
   const double expected = expected_shots(start_ms, stop_ms, gating, s->crossings);
   ASSERT_GT(expected, 0) << "no firing opportunities in " << label;
   const double hit_rate = s->fired ? static_cast<double>(s->hits) / s->fired : 0;
   const double hits_per_opportunity = std::min(1., s->hits / expected);
   const double total = .5 * (hit_rate + hits_per_opportunity);
   const double keep_up = s->fired / expected;
-  auto summary = details;
-  summary.update({{"cell", c.name},
-                   {"score", cb::rounded(total, 4)},
-                   {"hits", s->hits},
-                   {"shots", s->fired},
-                   {"keep_up", cb::rounded(keep_up, 4)},
-                   {"expected_shots", static_cast<int>(expected)},
-                   {"launcher_violations", s->launcher_violations},
-                   {"firing", gating ? "crossing" : "chase"},
-                   {"aim_yaw_total_variation_rad", cb::rounded(s->aim_yaw_tv, 6)},
-                   {"aim_pitch_total_variation_rad", cb::rounded(s->aim_pitch_tv, 6)},
-                   {"scored_aim_samples", s->scored_aims},
-                   {"selected_panel_flips", s->panel_flips}});
-  cb::append_json(cb::options.log_dir + "/scores.jsonl", summary);
+  if (log_scores) {
+    for (const auto &r : s->records) {
+      auto record = details;
+      record.update(r);
+      cb::append_json(cb::options.log_dir + "/shots.jsonl", record);
+    }
+    auto panels = details;
+    panels.update({{"panels", {"front", "left", "back", "right"}},
+                   {"hits_per_rotation", table}});
+    cb::append_json(cb::options.log_dir + "/panel_hits.jsonl", panels);
+    auto summary = details;
+    summary.update({{"cell", c.name},
+                     {"score", cb::rounded(total, 4)},
+                     {"hits", s->hits},
+                     {"shots", s->fired},
+                     {"keep_up", cb::rounded(keep_up, 4)},
+                     {"expected_shots", static_cast<int>(expected)},
+                     {"launcher_violations", s->launcher_violations},
+                     {"firing", gating ? "crossing" : "chase"},
+                     {"aim_yaw_total_variation_rad", cb::rounded(s->aim_yaw_tv, 6)},
+                     {"aim_pitch_total_variation_rad", cb::rounded(s->aim_pitch_tv, 6)},
+                     {"scored_aim_samples", s->scored_aims},
+                     {"selected_panel_flips", s->panel_flips}});
+    cb::append_json(cb::options.log_dir + "/scores.jsonl", summary);
+  }
   // Python's {x:5.1%}: the percent sign sits inside the width.
   const auto percent = [](double fraction) {
     std::ostringstream text;
@@ -693,17 +716,92 @@ TEST_P(ShotSuite, ShotHit) {
     }
     std::cout << '\n';
   }
-  double floor = c.speed == 0 ? .5 : .25;
+  double floor = min_floor ? *min_floor : (c.speed == 0 ? .5 : .25);
   auto found = cb::FLOORS.find(c.name);
   if (found != cb::FLOORS.end())
     floor = found->second;
+  else if (min_floor)
+    std::cout << c.name << ": no measured floor yet, using " << *min_floor
+              << '\n';
   else
     std::cout << c.name << ": no measured floor yet, using "
               << (c.speed == 0 ? "STATIONARY_MIN_HIT_RATE"
                                : "MOVING_MIN_HIT_RATE")
               << '\n';
   ASSERT_GT(s->fired, 0) << "no shots observed in " << label;
-  EXPECT_GE(total, floor) << c.name << ": score below floor";
+  if (check_floor) {
+    EXPECT_GE(total, floor) << c.name << ": score below floor";
+  }
+  if (out_score)
+    *out_score = total;
+}
+}  // namespace
+class ShotSuite : public testing::TestWithParam<cb::Cell> {};
+TEST_P(ShotSuite, ShotHit) {
+  run_shot_cell(GetParam(), cb::options.shooter, 0.0, 0.0, true);
+}
+bool default_shot_config() {
+  static const std::vector<double> kDefaultSpeeds{
+      cb::kBenchSlow, 1, 2, cb::kBenchFast};
+  return cb::options.filter.empty() && cb::options.shooter == 0.0 &&
+         !cb::options.only_stationary && !cb::options.skip_stationary &&
+         !cb::options.shot_yaw && !cb::options.shot_spin &&
+         !cb::options.panel_switch_margin_rad &&
+         cb::options.model_yaw_jitter_rad == 0.0 &&
+         cb::options.duration == 0.0 && cb::options.spin_mode == "firmware" &&
+         cb::options.speeds == kDefaultSpeeds &&
+         cb::options.layout == "both" && cb::options.path == "lateral";
+}
+TEST(ShotShooterSuite, MovingShooterAndLeadBeatsNoLead) {
+  struct RestoreShooter {
+    ~RestoreShooter() {
+      if (!rclcpp::ok() || !environment || !environment->error.empty() ||
+          !environment->control) {
+        return;
+      }
+      try {
+        const int seq = ++driver_reset_seq;
+        environment->control->set_params(
+            "shooter_driver",
+            {rclcpp::Parameter("target_speed", cb::options.shooter),
+             rclcpp::Parameter("path_angle_deg", 0.0),
+             rclcpp::Parameter("spin_hz", 0.0),
+             rclcpp::Parameter("reset_seq", seq)});
+        environment->control->set_params(
+            "target_driver",
+            {rclcpp::Parameter("reset_seq", seq)});
+        environment->control->set_params(
+            "mcb_aim_standin",
+            {rclcpp::Parameter("shooter_vel_lead", true)});
+      } catch (...) {
+      }
+    }
+  } restore;
+  auto make_cell = [](const std::string &suffix, double target_speed) {
+    cb::Cell c;
+    c.layout = "flat";
+    c.speed = target_speed;
+    c.spin = target_speed == 0 ? 0 : cb::spin_hz(target_speed, cb::kBenchSlow, cb::kBenchFast);
+    c.name = "flat-" + (target_speed == 0 ? std::string("stationary") : "speed" + cb::number(target_speed)) +
+             "-" + cb::options.path + "-" + suffix;
+    return c;
+  };
+  double strafe_lead_on = 0, strafe_lead_off = 0;
+  run_shot_cell(make_cell("shooter-strafe0.5-leadon", 0.0), 0.5, 0.0, 0.0, true, true, true, 0.85);
+  run_shot_cell(make_cell("shooter-strafe1-leadon", 0.0), 1.0, 0.0, 0.0, true, true, true, 0.85, &strafe_lead_on);
+  run_shot_cell(make_cell("shooter-strafe1-leadoff", 0.0), 1.0, 0.0, 0.0, false, false, false, std::nullopt, &strafe_lead_off);
+  EXPECT_GT(strafe_lead_on, strafe_lead_off + 0.30)
+      << "shooter_vel lead=on must beat lead=off while strafing a stationary target";
+
+  double moving_lead_on = 0, moving_lead_off = 0;
+  run_shot_cell(make_cell("shooter-strafe1-moving1-leadon", 1.0), 1.0, 0.0, 0.0, true, true, true, 0.85, &moving_lead_on);
+  run_shot_cell(make_cell("shooter-strafe1-moving1-leadoff", 1.0), 1.0, 0.0, 0.0, false, false, false, std::nullopt, &moving_lead_off);
+  EXPECT_GT(moving_lead_on, moving_lead_off + 0.30)
+      << "shooter_vel lead=on must beat lead=off while strafing a moving target";
+
+  run_shot_cell(make_cell("shooter-strafe2-leadon", 0.0), 2.0, 0.0, 0.0, true, true, true, 0.85);
+  run_shot_cell(make_cell("shooter-radial1-leadon", 0.0), 1.0, 90.0, 0.0, true, true, true, 0.85);
+  run_shot_cell(make_cell("shooter-spin1.5-strafe1", 0.0), 1.0, 0.0, 1.5, true, true, true, 0.85);
 }
 INSTANTIATE_TEST_SUITE_P(Cells, ShotSuite, testing::ValuesIn(cb::cells(false)),
                          [](const auto &info) {
@@ -735,6 +833,11 @@ int main(int argc, char **argv) {
   testing::InitGoogleTest(&argc, argv);
   if (cb::options.fail_fast)
     testing::GTEST_FLAG(fail_fast) = true;
+  if (!default_shot_config()) {
+    auto &f = testing::GTEST_FLAG(filter);
+    f += (f.find('-') != std::string::npos ? ":ShotShooterSuite.*"
+                                           : ":-ShotShooterSuite.*");
+  }
   rclcpp::init(0, nullptr);
   const auto begin = std::chrono::steady_clock::now();
   int result = 1;
