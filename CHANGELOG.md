@@ -21,6 +21,10 @@
 - Add the `mcb_route` stage: the firmware drives `nav_pkg`'s current route from
   either team's start over two games, with HP retreats, and fails within
   10 mm of the field. See [field route](README.md#field-route-mcb_route).
+- `mcb_route` takes `nav_planner:=nav2` to drive Nav2's plans. It checks every goal against
+  the logged plans, and ends by killing the planner: the robot must stop. A new test fails
+  when the field mesh no longer gives `sentry_localization`'s planning maps.
+- The other `mcb_*` stages refuse `route_team:=` and `nav_planner:=` instead of ignoring them.
 - Run the lockstep `mcb_*` stages with either gz lidar timing. `gz-sensors-vendor` 0.0.8
   stamps scans at the true 1/11.2 s period; `scan_odom_gate` and the `scan` chain expected
   a fixed 89 ms grid and stalled at 0.408 s. Both now follow the scan stamps at the URDF's

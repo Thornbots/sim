@@ -27,6 +27,8 @@ PREFIX = re.compile(r'^\[[\w.-]+-\d+\] ')
 START = re.compile(r'\[=+\] Running (\d+) tests? from \d+ test suites?\.')
 FINISH = re.compile(r'\[=+\] (\d+) tests? from \d+ test suites? ran\.')
 CASE = re.compile(r'\[\s*(RUN|OK|FAILED|SKIPPED)\s*\] (.+)')
+# route_suite ends by killing the planner, and prints which process that was.
+KILLED = re.compile(r'E2E killed nav2_planner_host pid (\d+)')
 FOOTER = re.compile(r'=== \d+ passed(?:, \d+ failed)? in [\d.]+s ===')
 PHASES = ('approach', 'drive', 'spin', 'parked')
 TELEMETRY = {
@@ -145,6 +147,18 @@ def match_metrics(report, reasons):
     }
 
 
+def intended_crash(lines, stack):
+    """Return the checker's reason for the one planner route_suite killed, matched by pid."""
+    pids = [match[1] for line in lines if (match := KILLED.fullmatch(line))]
+    if len(pids) != 1 or not stack.is_file():
+        return set()
+    died = re.findall(
+        r'\[(nav2_planner_host-\d+)\]: process has died '
+        + rf'\[pid {pids[0]}, exit code -9\b',
+        ANSI.sub('', stack.read_text(errors='replace')))
+    return {f'stack.log: crashed mid-run: {died[0]} (exit -9)'} if len(died) == 1 else set()
+
+
 def metrics_for(suite, directory, lines, reasons, counts):
     """Read metrics from native aggregate outputs and scenario measurements."""
     if suite not in TELEMETRY:
@@ -197,6 +211,7 @@ def summarize(directory, suite, launch, launch_status, interrupted, failure, che
     counts = {'expected': None, 'executed': 0, 'passed': 0, 'failed': 0, 'skipped': 0, 'cases': []}
     metrics = {}
     group_reaped = False
+    intended = set()
     if launch_status is not None:
         if launch_status:
             reasons.append(f'Launch exited with status {launch_status}')
@@ -206,9 +221,13 @@ def summarize(directory, suite, launch, launch_status, interrupted, failure, che
             counts = native_results(lines, reasons)
             metrics = metrics_for(suite, directory, lines, reasons, counts)
             group_reaped = 'E2E stack process group reaped' in lines
+            if suite == 'mcb_route':
+                intended = intended_crash(lines, directory / 'stack.log')
         except OSError as error:
             reasons.append(f'Could not read launch log: {error}')
     check = checker_result(checker, paths)
+    check['reasons'] = [reason for reason in check['reasons'] if reason not in intended]
+    check['intended'] = sorted(intended)
     # A completed E2E case and verified process-group cleanup do not depend on
     # how long individual nodes took to honor shutdown. Keep those diagnostics.
     reaped = {
@@ -225,7 +244,7 @@ def summarize(directory, suite, launch, launch_status, interrupted, failure, che
         reasons.extend(reason for reason in
                        teardown_reasons or ['Teardown cleanliness could not be verified']
                        if reason not in reaped)
-    if not check['reasons'] and check['verdict'] == 'FAIL':
+    if not check['reasons'] and not intended and check['verdict'] == 'FAIL':
         reasons.append('Native checker rejected the run')
     if launch_status is None and not reasons:
         reasons.append('Suite was not launched')

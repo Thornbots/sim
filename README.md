@@ -2533,13 +2533,25 @@ home with `set_pose` while the drive is stopped. `route_team:=` picks the start
 (default `blue`), `pytest_args:="--chassis-power 240"` replaces the 80 W referee
 limit.
 
-The suite requires lockstep, settling at both route ends, no skipped waypoint,
-each passed waypoint within its tolerance plus 0.35 m in truth, and at least
+`nav_planner:=nav2` drives the same games on Nav2's plans instead
+([nav_pkg](../nav_pkg/README.md#nav2-planner)), then once more from mid-field, where the
+fixed route gives no goal. It also fails if the robot falls back to the fixed route or
+the 95th percentile planning time reaches 100 ms, in wall time from request to reply over the
+accepted plans. Every goal must be the next corner of the plan in `stack.log`, sent within
+`corner_tolerance_m` plus 0.35 m in truth of the one before it. Last it kills the planner on
+the move in the far half, where the fixed route is out of reach, and orders a retreat: the
+robot must be at rest within 4 s and 2.2 m, then stay within 0.3 m for 10 s. To compare the
+planners, repeat each with the same `amcl_seed:=` values and compare `trips` in the reports.
+
+The suite requires lockstep, settling at both route ends, on the fixed route no skipped
+waypoint and each passed one within its tolerance plus 0.35 m in truth, and at least
 10 mm between the chassis footprint (collision meshes, gimbal as a 0.265 m disc)
 and the field mesh. More than 1% missing truth samples also fails.
+The footprint must also stay out of the zones `planning_map.yaml` lists for its team, and as far
+from its bucket as from a wall; gz has neither.
 `route_report.jsonl` holds the minimum clearance, the largest navigation and
-`map->root` errors, spin and stall time on the doorway leg, and
-`first_4m_s`; `route_trace.jsonl` holds the 20 Hz samples.
+`map->root` errors, spin and stall time on the doorway leg, the time of each trip, the
+real-time factor and `first_4m_s`; `route_trace.jsonl` holds the 20 Hz samples.
 
 The board backend isn't validated over both games. On code from before this
 branch was rebased, game 1 passed on Renode, game 2 failed after the carry
