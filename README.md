@@ -115,8 +115,13 @@ The CV aiming bench runs ten shot-hit cases, all with lead on: a stationary
 target, then 0.5, 1, 2 and 4 m/s, first with flat panels and then with
 neighbouring panels staggered 10.39 cm apart vertically (about 83% of a
 panel's 12.5 cm height, with even-numbered panels lower)
-(`panel_layout:=` picks one). It launches the stack once and only changes the
-target between cases. Each case settles disarmed for 3 s and then starts cold
+(`panel_layout:=` picks one). In the default configuration it also runs
+`ShotShooterSuite.MovingShooterAndLeadBeatsNoLead`, covering moving-shooter
+strafe (0.5, 1, 2 m/s), moving target while strafing (1 m/s), radial motion
+(1 m/s), rotating-chassis velocity transform (1.5 Hz + 1 m/s strafe), and
+`shooter_vel_lead` on vs off (unled runs are not logged to `scores.jsonl`).
+It launches the stack once and only changes the target and shooter drivers
+between cases. Each case settles disarmed for 3 s and then starts cold
 for a 30 s firing window. The score averages hit rate and hits per expected shot.
 
 There is no gz, robot or tracker. `sim_clock` publishes `/clock`,
@@ -616,7 +621,9 @@ The on-demand EKF ground-truth tier runs after an `ekf.yaml` or rf2o change:
 `ros2 launch sim localization_tests.launch.py suite:=ekf`.
 
 An integration run ends with a `suite timing` table: wall seconds per case
-in sim start, bring-up, reset, settle, scored and teardown, and the RTF.
+in sim start, bring-up, reset, settle, scored and teardown, and the RTF. A phase
+only some suites have, such as E2E's `ingress` drive to centre, gets its own
+column there. A phase timed inside another is not counted in the outer one.
 Foxglove on port 8765 is off by default (`foxglove:=true`, or
 `THORNBOTS_FOXGLOVE=true`, to serve it; benches run from `run_suite.sh` pass
 their own). A GUI
@@ -1354,7 +1361,9 @@ The suite runs them in this order.
    `map->root` within 0.7x the applied jerk of ground truth (at least 0.22 m,
    at most `kMaxDelta`; `jerk_limit()`), so 0.3 of it is corrected. Jerks (stddev 0.24) are biased toward
    the loop centre so they don't push the robot into nearby walls, and the leg
-   absorbs the actual (dx, dy) so the robot still lands on its corner. Eight
+   ends at the loop's fixed corner whatever the jerk was. Each trial logs the
+   chassis's largest tilt, its smallest gap to a wall and `WALL CONTACT` under 1 cm;
+   these are diagnostics, not limits. Eight
    trials share one stack (relaunching costs 15-20s each) and all must pass.
    A closing lap follows.
 8. `odom_stuck` models a dead encoder: `trigger_odom_stuck` pins `/dji_serial_bridge/pose` x/y
@@ -1445,7 +1454,7 @@ Every cornering scenario traces `loop_legs()`: a 2 m square centred on
 `kLoopCentre` (1.55, -1.0), where the box spawns and scenario driving begins.
 On the Season 2 field it lies between the Central Wall (x = 0.085) and blue's
 Side High Ground (x = 3, y < -1), partly on the flat Bumpy Road; corners clear
-both by 0.45 m centre-to-face (0.15 m past the chassis). No clear 3 m square
+both by 0.45 m centre-to-face (0.11 m past the wheels). No clear 3 m square
 fits beside the Central Wall. Each leg is `2 / --speed` seconds (0.5 s at the
 4.0 m/s default), and `reposition()` drives to the start corner first.
 `actor_driver` gets its default paths translated to the same centre without
@@ -1462,8 +1471,11 @@ can start assertions on a cold stack. Once, under load, slam_toolbox registered
 
 `jerk_with_motion` parses the applied (dx, dy) from the `Trigger` response
 instead of assuming `odom_jerk_stddev`, since one draw can land far under its
-stddev and the corrective leg needs the real vector. A reply without them means
-the robot was not moved, and fails that trial.
+stddev and the limit scales with the real one. A reply without them means
+the robot was not moved, and fails that trial. The leg's target must not come from
+`/sim/raw_odom`: the newest sample can predate the teleport. Until 2026-12-29 it did, which put
+the target one jerk outside the loop in 56 of 60 recorded trials and leaned the robot on the
+Central Wall ([sim #201](https://github.com/Thornbots/sim/issues/201)).
 
 `drive()` re-aims every tick at the leg's ground-truth endpoint from
 `/sim/raw_odom` until within 0.03m. Its ticks, like `spin_for` and every
@@ -1766,7 +1778,8 @@ bridge messages are required to build the stand-in.
   `chase`, diagnostic `shotgating`), chase settle/margin and panel switch margin.
   Firmware mode shares the high-spin cutout in the linked firmware design.
   Explicit `chase` disables that cutout for controlled comparisons.
-  `fire_enabled:=false` keeps aiming without requests. `gimbal_lag_s` is removed;
+  `fire_enabled:=false` keeps aiming without requests. `shooter_vel_lead:=false`
+  zeroes the shooter velocity fed to the planner. `gimbal_lag_s` is removed;
   launch owners should remove that obsolete override.
 
 The existing shot-hit scorer follows straight rays through the published aim
@@ -1782,14 +1795,16 @@ the parked pipeline with nightly and the managed chase planner.
 ### point_shooter
 
 Our chassis on the aiming bench. A second `target_driver`, named
-`shooter_driver`, with no spin and its output remapped to
-`/shooter/ground_truth_odom`, bounces along y at `shooter_speed` with the
-same braking; `point_shooter` republishes each sample at once as `odom->root`
-TF and `/dji_serial_bridge/pose` (`RobotPose`, velocity as given), stamped with its sample
+`shooter_driver`, with its output remapped to `/shooter/ground_truth_odom`,
+bounces along `path_angle_deg` (default 0°, along y) at `shooter_speed` with
+the same braking; `point_shooter` republishes each sample at once as `odom->root`
+TF and `/dji_serial_bridge/pose` (`RobotPose`, rotating `twist.twist.linear`
+from `root` into `odom` via `velocity_in_parent`), stamped with its sample
 time. No noise or latency, so our motion is as perfectly known as the
-target's. It has no chassis spin: `root` is heading-fixed and the point
-shooter's gimbal is perfect, so a spin changes nothing it scores. The
-estimation bench's `chassis_spin:=` is where spin is tested. The harness flies each shot from `root`'s interpolated position at
+target's. Because the point shooter's gimbal sits on the spin axis and is
+perfect, chassis spin tests the `root -> odom` velocity transform rather than
+offset-muzzle lever-arm motion. The
+estimation bench's `chassis_spin:=` is where full-body spin is tested. The harness flies each shot from `root`'s interpolated position at
 exit with `root`'s velocity added, as a real projectile would carry it.
 
 ### Sim clock
@@ -2529,13 +2544,25 @@ home with `set_pose` while the drive is stopped. `route_team:=` picks the start
 (default `blue`), `pytest_args:="--chassis-power 240"` replaces the 80 W referee
 limit.
 
-The suite requires lockstep, settling at both route ends, no skipped waypoint,
-each passed waypoint within its tolerance plus 0.35 m in truth, and at least
+`nav_planner:=nav2` drives the same games on Nav2's plans instead
+([nav_pkg](../nav_pkg/README.md#nav2-planner)), then once more from mid-field, where the
+fixed route gives no goal. It also fails if the robot falls back to the fixed route or
+the 95th percentile planning time reaches 100 ms, in wall time from request to reply over the
+accepted plans. Every goal must be the next corner of the plan in `stack.log`, sent within
+`corner_tolerance_m` plus 0.35 m in truth of the one before it. Last it kills the planner on
+the move in the far half, where the fixed route is out of reach, and orders a retreat: the
+robot must be at rest within 4 s and 2.2 m, then stay within 0.3 m for 10 s. To compare the
+planners, repeat each with the same `amcl_seed:=` values and compare `trips` in the reports.
+
+The suite requires lockstep, settling at both route ends, on the fixed route no skipped
+waypoint and each passed one within its tolerance plus 0.35 m in truth, and at least
 10 mm between the chassis footprint (collision meshes, gimbal as a 0.265 m disc)
 and the field mesh. More than 1% missing truth samples also fails.
+The footprint must also stay out of the zones `planning_map.yaml` lists for its team, and as far
+from its bucket as from a wall; gz has neither.
 `route_report.jsonl` holds the minimum clearance, the largest navigation and
-`map->root` errors, spin and stall time on the doorway leg, and
-`first_4m_s`; `route_trace.jsonl` holds the 20 Hz samples.
+`map->root` errors, spin and stall time on the doorway leg, the time of each trip, the
+real-time factor and `first_4m_s`; `route_trace.jsonl` holds the 20 Hz samples.
 
 The board backend isn't validated over both games. On code from before this
 branch was rebased, game 1 passed on Renode, game 2 failed after the carry

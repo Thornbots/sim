@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Add moving-shooter cells to `shot_hit_suite` (strafe at 0.5, 1, and 2 m/s, moving
+  target while strafing, radial at 1 m/s, spinning chassis at 1.5 Hz, and
+  `shooter_vel_lead` on vs off), and rotate `point_shooter`'s `RobotPose`
+  velocity from `root` to `odom`.
+- `jerk_with_motion` drives to the loop's fixed corners. It computed each target from a truth
+  sample that usually predated the jerk, so the robot ended up to 0.5 m outside the loop and
+  leaned on the Central Wall ([#201](https://github.com/Thornbots/sim/issues/201)). Limits, trial
+  count and jerk sizes are unchanged. The drift suite now logs chassis tilt and wall gap.
 - Refuse a CV bench speed that does not print exactly in its cell name
   (`speeds:=4.0000001` ran as `speed4` against speed 4's limits). Tests check
   that the cell filters only select cells; the default sweep is unchanged.
@@ -16,10 +24,21 @@
 - Add the opt-in drift scenario `reboot_while_driving`: the emulated MCB goes silent for
   0.3 s, then 1 s, at 2 m/s and restarts odometry at zero. It scores rf2o's displacement
   against truth.
+- `mcb_route` takes `nav_planner:=nav2` to drive Nav2's plans. It checks every goal against
+  the logged plans, and ends by killing the planner: the robot must stop. A new test fails
+  when the field mesh no longer gives `sentry_localization`'s planning maps.
+- The other `mcb_*` stages refuse `route_team:=` and `nav_planner:=` instead of ignoring them.
 - Run the lockstep `mcb_*` stages with either gz lidar timing. `gz-sensors-vendor` 0.0.8
   stamps scans at the true 1/11.2 s period; `scan_odom_gate` and the `scan` chain expected
   a fixed 89 ms grid and stalled at 0.408 s. Both now follow the scan stamps at the URDF's
   rate, and a lost scan fails the run. See [scan schedule](README.md#lidar-scan-schedule).
+- Show every timed phase in the `suite timing` table. E2E's `ingress` had no
+  column, and its time was counted twice in the total and the RTF because it
+  runs inside bring-up.
+- Launch every `gz_bridge` with `use_sim_time` off. The bridges never read the
+  ROS clock, but each one received the 1 kHz `/clock`. `pose_consumed` also
+  answers as soon as its inputs arrive, not on its next 1 ms poll. Both cut the
+  time Gazebo waits in the lockstep `mcb_*` stages.
 - The simulated referee sends the sentry an 80 W chassis power limit, the ARCC
   Season 2 3v3 value, instead of 240 W. The `chassis_power_limit` parameter of
   `/mcb_emulator` sets 120 W for the Sentry Tournament.
