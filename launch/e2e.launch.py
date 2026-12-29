@@ -17,7 +17,8 @@ Launch the MCB emulator integration suites and their camera-free Gazebo stacks.
 
 Every stage runs truth detections, the real CV stack, the selected MCB backend
 and the real UART bridge. mcb_parked scores 12 opponent cells with our robot
-parked; mcb_drive drives from spawn to center; mcb_match adds a 2v2 fight.
+parked; mcb_drive drives from spawn to center; mcb_match adds a 2v2 fight; mcb_route
+drives thornbots_nav's route alone through HP retreats and a second game.
 Tests own their stack process group; run_tests:=false launches only the stack.
 See README.md for design rationale and ../../docs/E2E_PLAN.md for acceptance criteria.
 """
@@ -56,12 +57,14 @@ from launch_ros.parameter_descriptions import ParameterValue
 from sim.auto_explore import SPAWN_YAW
 from sim.dds_switch import FOXGLOVE_DEFAULT, udp_env
 from sim.display import display_error
-from sim.field import BLUE_START, team_start_args
+from sim.field import BLUE_START, RED_START, team_start_args
 from sim.mcb_link import default_mcb_link
 from sim.suite_exit import finish_suite, suite_command
 
-STAGES = ('mcb_parked', 'mcb_drive', 'mcb_match')
+STAGES = ('mcb_parked', 'mcb_drive', 'mcb_match', 'mcb_route')
 DRIVING = ('mcb_drive', 'mcb_match')
+# mcb_route drives alone: its opponent waits outside the field, hidden from the detector.
+AWAY = (0.0, 8.0)
 ROBOT_DELAY_S = 8.0  # as localization_tests.launch.py: the sim is up first
 OPPONENT = 'opponent_0'
 OPPONENT_CLASS = 6  # red; we are blue
@@ -91,6 +94,10 @@ def startup_wait_s(config):
         1200 if config['backend'] == 'renode' else 90)) + 60
 
 
+def _start(context):
+    return RED_START if context.launch_configurations['route_team'] == 'red' else BLUE_START
+
+
 def _windows(context):
     return not _is_true(context, 'headless') and display_error() is None
 
@@ -103,7 +110,10 @@ def _sim(context):
     if _uart_coordinated(context) and not _is_true(context, 'lockstep'):
         raise ValueError('uart_deterministic requires lockstep')
     gui = 'true' if _windows(context) else 'false'
-    spawn = {'x': str(BLUE_START[0]), 'y': str(BLUE_START[1]), 'yaw': str(SPAWN_YAW)}
+    start = _start(context)
+    spawn = {'x': str(start[0]), 'y': str(start[1]), 'yaw': str(SPAWN_YAW)}
+    if config['route_team'] == 'red' and config['stage'] != 'mcb_route':
+        raise ValueError('route_team:=red is only supported by stage:=mcb_route')
     view = 'e2e-parked' if config['stage'] == 'mcb_parked' else 'e2e'
     share = get_package_share_directory('sim')
     return [IncludeLaunchDescription(
@@ -132,6 +142,7 @@ def _sim(context):
                           'mcb_game_stage': '4',
                           # Our Sentry starts blue (match_scenario::teams()).
                           'team': 'blue' if config['stage'] == 'mcb_match' else '',
+                          'mcb_robot_id': '7' if config['route_team'] == 'red' else '107',
                           'real_time_factor': config['real_time_factor'],
                           'startup_wait_s': str(startup_wait_s(config)),
                           'lockstep': config['lockstep'], **spawn}.items())]
@@ -213,7 +224,6 @@ PRODUCER_MARKS = {
     'refresh_after_s': 0.5,
     'start_at_s': 5.0,
     # A YAML list: seeded_ekf hands its parameters to AMCL as -p arguments.
-    'start_pose': f'[{BLUE_START[0]}, {BLUE_START[1]}, 0.0]',
     'backend_result_topic': '/amcl/scan_result',
     'backend_delay_s': AMCL_DELAY_S,
 }
@@ -270,7 +280,7 @@ def _barrier_nodes(stage):
 SUITE_OPTIONS = {
     'run_tests', 'stage', 'backend', 'speeds', 'paths', 'pose_latency_s', 'real_time_factor',
     'duration', 'log_dir', 'headless', 'projectile_balls', 'armor_hit_blinks', 'firmware_fixes',
-    'lockstep', 'pytest_args'}
+    'lockstep', 'pytest_args', 'route_team'}
 STACK_ARGS = {
     'amcl_seed', 'red_delay_s', 'detector_seed', 'detector_noise', 'enable_lidar_tracker',
     'lidar_looks', 'firmware_binary', 'foxglove',
@@ -294,8 +304,15 @@ def _tests(context, defaults):
     if refused:
         raise RuntimeError(f"{', '.join(refused)} would not reach the suite's own stack; "
                            'use run_tests:=false')
-    cmd = [*suite_command('e2e_suite'), '--stage', config['stage'],
+    route = config['stage'] == 'mcb_route'
+    ignored = _changed(context, defaults, {'lockstep', 'pose_latency_s', 'speeds', 'paths',
+                                           'duration'}) if route else []
+    if ignored:
+        raise RuntimeError(f"stage:=mcb_route does not support {', '.join(ignored)}")
+    cmd = [*suite_command('route_suite' if route else 'e2e_suite'), '--stage', config['stage'],
            '--backend', config['backend']]
+    if route:
+        cmd += ['--team', config['route_team']]
     for arg, opt in (('speeds', '--e2e-speeds'), ('paths', '--e2e-paths'),
                      ('pose_latency_s', '--pose-latency-s'),
                      ('real_time_factor', '--real-time-factor'),
@@ -329,7 +346,7 @@ def generate_launch_description():
     parked_paths = json.loads(constants)
     coordinated = LaunchConfiguration('uart_deterministic')  # resolved by _resolve_modes
 
-    def detector(opponents, match_referee):
+    def detector(opponents, match_referee, hidden):
         detector_noise = PythonExpression(
             ["1.0 if '", LaunchConfiguration('detector_noise'), "' == 'true' else 0.0"])
         return Node(
@@ -342,6 +359,7 @@ def generate_launch_description():
                 'robot_description': ParameterValue(
                     Command(['xacro ', SENTRY_XACRO]), value_type=str),
                 'opponents': opponents,
+                'hidden_from_s': 0.0 if hidden else -1.0,
                 'seed': ParameterValue(LaunchConfiguration('detector_seed'), value_type=int),
                 # The estimation bench's D435-shaped ray noise; see README.md's target driver.
                 'noise_depth_range_coeff': ParameterValue(
@@ -353,17 +371,20 @@ def generate_launch_description():
                               for name in opponents],
             }])
 
-    target_driver = Node(
-        package='sim', executable='target_driver', name='target_driver', output='screen',
-        parameters=[{
-            'use_sim_time': True,
-            'deterministic_epoch_zero': ParameterValue(
-                LaunchConfiguration('deterministic_epoch_zero'), value_type=bool),
-            'target_speed': ParameterValue(LaunchConfiguration('target_speed'), value_type=float),
-            'spin_hz': ParameterValue(LaunchConfiguration('target_spin_hz'), value_type=float),
-            'origin_yaw': -math.pi / 2,  # Preserve the field-safe parked paths.
-            **parked_paths['lateral'],
-        }])
+    def target_driver(path):
+        return Node(
+            package='sim', executable='target_driver', name='target_driver', output='screen',
+            parameters=[{
+                'use_sim_time': True,
+                'deterministic_epoch_zero': ParameterValue(
+                    LaunchConfiguration('deterministic_epoch_zero'), value_type=bool),
+                'target_speed': ParameterValue(
+                    LaunchConfiguration('target_speed'), value_type=float),
+                'spin_hz': ParameterValue(
+                    LaunchConfiguration('target_spin_hz'), value_type=float),
+                'origin_yaw': -math.pi / 2,  # Preserve the field-safe parked paths.
+                **path,
+            }])
     # The path the opponent's OpponentMover system rides, into gz.
     path_topic = PythonExpression([
         "'/sim/match/opponent_0/path' if '", LaunchConfiguration('stage'),
@@ -445,7 +466,8 @@ def generate_launch_description():
                               "'0.001' if '", LaunchConfiguration('producer_chains'),
                               "' == 'true' else ''"]),
                           'seed_known_team': PythonExpression([
-                              "'blue' if '", LaunchConfiguration('deterministic_epoch_zero'),
+                              "'", LaunchConfiguration('route_team'), "' if '",
+                              LaunchConfiguration('deterministic_epoch_zero'),
                               "' == 'true' else 'none'"]),
                           'deterministic_epoch_zero': LaunchConfiguration(
                               'deterministic_epoch_zero'),
@@ -541,6 +563,8 @@ def generate_launch_description():
             opponent_params['initial_position'] = (
                 parked_paths['initial_positions'][OPPONENT] if stage in DRIVING else
                 [0.0, -parked_paths['lateral']['center_x']])
+            if stage == 'mcb_route':
+                opponent_params['initial_position'] = list(AWAY)
             if stage in DRIVING:
                 opponent_params['initial_yaw'] = parked_paths['initial_yaws'][OPPONENT]
         opponent_driver = Node(
@@ -589,6 +613,7 @@ def generate_launch_description():
                     parameters=[{'use_sim_time': True}])]
         robot_bringup = robot
         producers = _is_true(context, 'producer_chains')
+        start_pose = f'[{_start(context)[0]}, {_start(context)[1]}, 0.0]'
         robot_params = {}
         if producers:
             robot_params['target_manager'] = {'ros__parameters': {
@@ -659,7 +684,7 @@ def generate_launch_description():
         pose_setter = Node(
             package='sim', executable='initial_pose_setter', name='initial_pose_setter',
             output='screen',
-            parameters=[{'x': BLUE_START[0], 'y': BLUE_START[1], 'yaw': 0.0}],
+            parameters=[{'x': _start(context)[0], 'y': _start(context)[1], 'yaw': 0.0}],
         ) if deterministic else None
         if producers:
             extras.append(Node(package='sim', executable='pose_consumed', output='screen',
@@ -673,15 +698,21 @@ def generate_launch_description():
                                             'scan_start_s': SCAN_START_S,
                                             'queued_topic': '/ekf_filter_node/queued_stamps'}]))
         return (shutdown_handler
-                + [failure, coordinator_action, detector(opponents, stage == 'mcb_match'),
+                + [failure, coordinator_action,
+                   detector(opponents, stage == 'mcb_match', stage == 'mcb_route'),
                    opponent_driver] + extras
                 + ([barrier, pose_setter] if barrier else []) + common
-                + ([match_environment] if stage in DRIVING else [target_driver])
+                + ([match_environment] if stage in DRIVING else [target_driver(
+                    {**parked_paths['lateral'], 'center_x': -AWAY[1], 'center_y': AWAY[0]}
+                    if stage == 'mcb_route' else parked_paths['lateral'])])
                 + ([GroupAction([SetParameter(name='tick_topic', value='/sim/e2e/aim_tick'),
                                  *[SetParameter(name=k, value=v)
                                    for k, v in RELIABLE_CLOCK.items()],
                                  *[SetParameter(name=k, value=v) for k, v in
                                    (PRODUCER_MARKS.items() if producers else [])],
+                                 # A YAML list: seeded_ekf hands its parameters to AMCL as -p.
+                                 *([SetParameter(name='start_pose', value=start_pose)]
+                                   if producers else []),
                                  *([SetParameter(name='pf_seed', value=ParameterValue(
                                      LaunchConfiguration('amcl_seed'), value_type=int))]
                                    if producers else []),
@@ -742,7 +773,10 @@ def generate_launch_description():
         DeclareLaunchArgument('mcb_read_delay_ms', default_value='0'),
         DeclareLaunchArgument('stage', default_value='mcb_parked',
                               description='mcb_parked: 12 opponent cells, robot parked; '
-                                          'mcb_drive: spawn to center; mcb_match: 2v2'),
+                                          'mcb_drive: spawn to center; mcb_match: 2v2; '
+                                          'mcb_route: the field route over two games'),
+        DeclareLaunchArgument('route_team', default_value='blue', choices=['red', 'blue'],
+                              description='mcb_route only may run red'),
         DeclareLaunchArgument('firmware_fixes', default_value='true',
                               description='Deprecated: the native MCB runs its checked-out code'),
         DeclareLaunchArgument('firmware_binary', default_value='',

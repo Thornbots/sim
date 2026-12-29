@@ -24,6 +24,7 @@
 #include <optional>
 #include <regex>
 #include <tinyxml2.h>
+#include <tuple>
 namespace cb = sim::cv_bench;
 struct XYZ {
   double x, y, z;
@@ -354,6 +355,159 @@ TEST(CvBenchCells, SpinDependsOnlyOnTheSpeedInTheName) {
         if (c.speed > 0) EXPECT_DOUBLE_EQ(c.spin, full.at(c.name)) << c.name;
   }
   cb::options = saved;
+}
+
+// Everything a CV bench cell feeds the stack, besides suite-wide options that are
+// not filters. The noise seed (crc32 of the name) and path parameters
+// (options.path, in the name) follow from the name.
+using CellInputs = std::tuple<std::string, double, double, double, double>;
+CellInputs inputs(const cb::Cell &c) { return {c.layout, c.speed, c.yaw, c.spin, c.stagger}; }
+std::map<std::string, CellInputs> by_name(const std::vector<cb::Cell> &cells) {
+  std::map<std::string, CellInputs> out;
+  for (const auto &c : cells)
+    EXPECT_TRUE(out.emplace(c.name, inputs(c)).second) << "duplicate cell " << c.name;
+  return out;
+}
+// Restores cb::options whatever a test does to it.
+struct OptionsGuard {
+  cb::Options saved = cb::options;
+  ~OptionsGuard() { cb::options = saved; }
+};
+
+TEST(CvBenchCells, DefaultSweepIsUnchanged) {
+  OptionsGuard guard;
+  const double s1 = 2 - .5 / 3.5, s2 = 2 - 1.5 / 3.5;
+  for (bool estimation : {true, false}) {
+    std::vector<std::pair<std::string, CellInputs>> want;
+    for (const std::string layout : {"flat", "staggered"}) {
+      const double st = layout == "flat" ? 0 : -.1038846;
+      auto add = [&](const std::string &label, double speed, double yaw, double spin) {
+        want.push_back({layout + "-" + label + "-lateral-shooter0", {layout, speed, yaw, spin, st}});
+      };
+      add("stationary", 0, 0, 0);
+      if (estimation) add("stationary45", 0, 45, 0);
+      add("speed0.5", .5, 0, 2);
+      add("speed1", 1, 0, s1);
+      add("speed2", 2, 0, s2);
+      add("speed4", 4, 0, 1);
+    }
+    const auto got = cb::cells(estimation);
+    ASSERT_EQ(got.size(), want.size()) << estimation;
+    for (size_t i = 0; i < got.size(); ++i) {
+      EXPECT_EQ(got[i].name, want[i].first);
+      EXPECT_EQ(inputs(got[i]), want[i].second) << got[i].name;  // exact, not near
+    }
+  }
+}
+
+// Each filter selects a subset of the full sweep's cells and changes none of them.
+TEST(CvBenchCells, FiltersOnlySelect) {
+  OptionsGuard guard;
+  const std::vector<double> standard = cb::options.speeds;
+  struct Filter {
+    std::vector<double> speeds;
+    std::string layout = "both", k;
+    bool skip_stationary = false, only_stationary = false;
+  };
+  std::vector<Filter> filters;
+  for (unsigned mask = 1; mask < 1u << standard.size(); ++mask) {
+    Filter f;
+    for (size_t i = 0; i < standard.size(); ++i)
+      if (mask & 1u << i) f.speeds.push_back(standard[i]);
+    filters.push_back(f);
+    std::reverse(f.speeds.begin(), f.speeds.end());
+    filters.push_back(f);
+  }
+  for (const std::string layout : {"flat", "staggered"}) {
+    filters.push_back({standard, layout});
+    filters.push_back({{4}, layout});
+    filters.push_back({{.5}, layout});
+  }
+  filters.push_back({standard, "both", "", true});
+  filters.push_back({standard, "both", "", false, true});
+  filters.push_back({{4}, "both", "", true});
+  filters.push_back({{1}, "staggered", "", false, true});
+  for (const std::string k : {"flat", "staggered", "speed4", "speed0.5", "speed1",
+                              "stationary", "stationary45", "-lateral-", "nothing"})
+    filters.push_back({standard, "both", k});
+  for (bool estimation : {true, false}) {
+    cb::options = guard.saved;
+    const auto full_cells = cb::cells(estimation);
+    const auto full = by_name(full_cells);
+    std::vector<Filter> all = filters;
+    for (const auto &c : full_cells) {  // -k with each cell's own name, alone and narrowed
+      all.push_back({standard, "both", c.name});
+      all.push_back({c.speed > 0 ? std::vector<double>{c.speed} : standard, c.layout, c.name});
+    }
+    for (const auto &f : all) {
+      cb::options = guard.saved;
+      cb::options.speeds = f.speeds;
+      cb::options.layout = f.layout;
+      cb::options.filter = f.k;
+      cb::options.skip_stationary = f.skip_stationary;
+      cb::options.only_stationary = f.only_stationary;
+      std::string label = "speeds";
+      for (double s : f.speeds) label += " " + cb::number(s);
+      label += " layout " + f.layout + " -k '" + f.k + "' skip " +
+               std::to_string(f.skip_stationary) + " only " + std::to_string(f.only_stationary) +
+               " estimation " + std::to_string(estimation);
+      std::map<std::string, CellInputs> want;
+      for (const auto &c : full_cells) {
+        const bool picked =
+            (f.layout == "both" || f.layout == c.layout) &&
+            (c.speed == 0 ? !f.skip_stationary
+                          : !f.only_stationary &&
+                                std::find(f.speeds.begin(), f.speeds.end(), c.speed) !=
+                                    f.speeds.end()) &&
+            c.name.find(f.k) != std::string::npos;
+        if (picked) want.emplace(c.name, inputs(c));
+      }
+      EXPECT_EQ(by_name(cb::cells(estimation)), want) << label;
+    }
+  }
+}
+
+// A speed off the standard sweep has the spin_hz rule's spin wherever it is run:
+// linear between the default sweep's ends, 2 Hz below 0.5 m/s and 1 Hz above 4 m/s.
+TEST(CvBenchCells, OffSweepSpeedsHaveTheDocumentedSpin) {
+  OptionsGuard guard;
+  const std::map<double, double> spin{{.25, 2}, {.5, 2}, {3, 2 - 2.5 / 3.5}, {4, 1}, {6, 1}};
+  std::map<std::string, CellInputs> together;
+  cb::options.speeds = {.5, 1, .25, 2, 3, 4, 6};
+  for (bool estimation : {true, false})
+    for (const auto &[name, in] : by_name(cb::cells(estimation))) together.emplace(name, in);
+  for (const auto &[speed, hz] : spin) {
+    cb::options.speeds = {speed};
+    for (bool estimation : {true, false})
+      for (const auto &c : cb::cells(estimation)) {
+        if (c.speed == 0) continue;
+        EXPECT_EQ(c.spin, hz) << c.name;
+        EXPECT_EQ(inputs(c), together.at(c.name)) << c.name;
+      }
+  }
+}
+
+// Shot-only overrides name themselves and survive any filter.
+TEST(CvBenchCells, ShotOverridesKeepTheirMeaningUnderFilters) {
+  OptionsGuard guard;
+  cb::options.shot_spin = .5;
+  cb::options.shot_yaw = 30;
+  const auto full = by_name(cb::cells(false));
+  for (const auto &[name, in] : full) EXPECT_EQ(std::get<3>(in), .5) << name;
+  for (double s : guard.saved.speeds) {
+    cb::options.speeds = {s};
+    for (const auto &[name, in] : by_name(cb::cells(false))) EXPECT_EQ(in, full.at(name)) << name;
+  }
+}
+
+TEST(CvBenchCells, SpeedsThatWouldShareANameAreRejected) {
+  OptionsGuard guard;
+  cb::options.speeds = {4.0000001};
+  EXPECT_THROW(cb::cells(true), std::runtime_error);
+  cb::options.speeds = {0.1234567};
+  EXPECT_THROW(cb::cells(false), std::runtime_error);
+  cb::options.speeds = {1.5, 0.125, 2.75};
+  EXPECT_NO_THROW(cb::cells(true));
 }
 
 TEST(E2ELifecycle, UsesExitStampAndIncludesTheDisappearanceBoundary) {

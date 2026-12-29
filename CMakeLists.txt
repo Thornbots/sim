@@ -231,6 +231,17 @@ foreach(suite shot_hit estimation e2e)
   install(TARGETS ${suite}_suite DESTINATION lib/${PROJECT_NAME})
 endforeach()
 
+add_executable(route_suite test/e2e/route_suite.cpp test/e2e/e2e_harness.cpp)
+target_compile_features(route_suite PUBLIC cxx_std_17)
+target_include_directories(route_suite PRIVATE include)
+target_link_libraries(route_suite suite_support combat cv_head_aim_core pose_history
+  combat_visuals GTest::gtest Eigen3::Eigen nlohmann_json::nlohmann_json tinyxml2::tinyxml2
+  gz-transport::core gz-msgs::core yaml-cpp)
+ament_target_dependencies(route_suite
+  rclcpp rcl_interfaces nav_msgs std_msgs std_srvs visualization_msgs dji_serial_bridge
+  diagnostic_msgs geometry_msgs tf2_ros ament_index_cpp)
+install(TARGETS route_suite DESTINATION lib/${PROJECT_NAME})
+
 foreach(node target_driver point_shooter target_state_truth target_state_markers e2e_map_view head_slider_relay sim_clock)
   add_executable(${node} src/${node}.cpp)
   target_compile_features(${node} PUBLIC cxx_std_17)
@@ -622,6 +633,13 @@ if(BUILD_TESTING)
   target_link_libraries(test_pose_consumed_boot suite_support)
   ament_target_dependencies(test_pose_consumed_boot
     rclcpp nav_msgs rosgraph_msgs std_msgs dji_serial_bridge)
+  ament_add_gtest(test_bench_world_pacing test/cpp/test_bench_world_pacing.cpp TIMEOUT 90)
+  add_dependencies(test_bench_world_pacing bench_world)
+  target_compile_definitions(test_bench_world_pacing PRIVATE
+    BENCH_WORLD_EXE="$<TARGET_FILE:bench_world>")
+  target_link_libraries(test_bench_world_pacing suite_support)
+  ament_target_dependencies(test_bench_world_pacing
+    rclcpp rosgraph_msgs std_msgs std_srvs)
   ament_add_gtest(test_scan_schedule test/cpp/test_scan_schedule.cpp TIMEOUT 90)
   add_dependencies(test_scan_schedule scan_odom_gate)
   target_compile_definitions(test_scan_schedule PRIVATE
@@ -735,6 +753,11 @@ if(BUILD_TESTING)
   ament_add_pytest_test(sim_mcb_launch_args test/test_mcb_launch_args.py TIMEOUT 60
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     ENV "PYTEST_ADDOPTS=-p no:anyio")
+  if(TARGET mcb_aim_standin)
+    ament_add_pytest_test(sim_estimation_interrupt test/test_estimation_interrupt.py TIMEOUT 60
+      WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+      ENV "PYTEST_ADDOPTS=-p no:anyio")
+  endif()
   ament_add_pytest_test(sim_dds_switch test/test_dds_switch.py TIMEOUT 60
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     ENV "PYTEST_ADDOPTS=-p no:anyio")
