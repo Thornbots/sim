@@ -286,12 +286,15 @@ so `/clock` holds at 0 until the first cell. Each cell's progress stops at the
 last truth before its end, and pacing off holds the world at the last step that
 progress allows; latched `/bench/paused` carries that progress, so the scorer
 knows the hold has taken it. The hold, and so the next case's start, is a
-function of sim stamps alone, not of when the request arrived. With the world
+function of sim stamps alone, not of when the request arrived. A
+`real_time_factor` above 0 holds between cells too, but at whatever step the
+request finds it past that progress, then resumes at the rate; it waits on no
+node, so its runs do not repeat. With the world
 held, the scorer sends the next cell's parameters, then enables pacing. Active samples keep their carried truth stamp
 on `/bench/progress`. The handoff does not disable tracker/aim gates or change
 the scored watchdog. Missing or rejected handoffs fail the run.
 See the [harness investigation](docs/de-harness-2026-11-02.md) for validation status.
-The 12 cells take ~30 s on the Mac (`real_time_factor:=1` for real time):
+The 12 cells take ~30 s on the Mac, or ~7 min in real time (`real_time_factor:=1`):
 
 ```bash
 source /workspaces/isaac_ros-dev/install/setup.bash
@@ -378,7 +381,7 @@ cell's target or path position; on the tracking bench that moved two of twelve
 summaries by at most 0.0002. `headless:=true` drops the gz GUI and rviz from
 either. `--show-args` on either launch lists the rest.
 
-`tools/run_suite.sh localization_drift|ekf|aim|tracking|mcb_parked|mcb_drive|mcb_match [args]` wraps
+`tools/run_suite.sh localization_drift|ekf|aim|tracking|mcb_parked|mcb_drive|mcb_match|mcb_route [args]` wraps
 these launches. It refuses to start over a running stack and needs `sim`
 built and sourced. The localization and MCB E2E suites also need `gz`.
 Each run writes `launch.log`, suite telemetry and `summary.json` to a new
@@ -442,6 +445,10 @@ outside the launch tree to clean up:
 - `launch/e2e.launch.py`, `estimation.launch.py` and `shot_hit.launch.py` start
   their GTest binary directly, not through `ros2 run`, whose Python wrapper
   ignores a lone SIGINT. The suites call `sim::die_with_parent()`.
+- `estimation.launch.py` first calls `leave_sigint_to_launch`
+  ([`sim/suite_exit.py`](sim/suite_exit.py)). Without it a SIGINT in launch's first
+  second can raise `KeyboardInterrupt` in the task starting the nodes; launch then
+  waits forever, or exits and orphans them. The other launch files do not call it yet.
 - gz sim starts as the launch's direct child
   ([`sim/gz_process.py`](sim/gz_process.py)). `ros_gz_sim`'s own launch file
   runs it under `sh -c`, which dies on SIGINT/SIGTERM and orphans the server.
@@ -788,6 +795,7 @@ cells/segments, checker verdicts and comparison with the previous status.
 | `mcb_parked` (default) | `test/e2e/e2e_suite.cpp` | firmware ingress from team start, then our robot parked against `target_driver`; one test per speed and path, plus detection disappearance |
 | `mcb_drive` | `test/e2e/e2e_suite.cpp` | our robot drives spawn to center against one red sentry |
 | `mcb_match` | `test/e2e/e2e_suite.cpp` | the 2v2 center fight with ballistic shots and HP |
+| `mcb_route` | `test/e2e/route_suite.cpp` | [nav_pkg's route](#field-route-mcb_route) alone over two games |
 
 `mcb_parked`'s field-safe paths are separate from the gz-free aiming bench:
 relative to the settled shooter (near (0.6, -1.8)), lateral at y=-1.3 with
@@ -2497,6 +2505,32 @@ score (paths under `MCB-project/src/`):
   controls the surrounding ghosts and referee inputs.
 
 [October 3 parked results](docs/mcb-parked-results-2026-10-03.md) record the earlier experiments.
+
+### Field route (`mcb_route`)
+
+```bash
+tools/run_suite.sh mcb_route headless:=true backend:=hosted route_team:=red
+```
+
+The firmware drives [nav_pkg's route](../nav_pkg/README.md) alone on the field:
+the opponent waits outside it, hidden from the detector. Two games without a
+restart cover the advance, an HP retreat, the retreat/advance hysteresis, and a
+retreat from inside the doorway. Between games the harness carries the robot
+home with `set_pose` while the drive is stopped. `route_team:=` picks the start
+(default `blue`), `pytest_args:="--chassis-power 240"` replaces the 80 W referee
+limit.
+
+The suite requires lockstep, settling at both route ends, no skipped waypoint,
+each passed waypoint within its tolerance plus 0.35 m in truth, and at least
+10 mm between the chassis footprint (collision meshes, gimbal as a 0.265 m disc)
+and the field mesh. More than 1% missing truth samples also fails.
+`route_report.jsonl` holds the minimum clearance, the largest navigation and
+`map->root` errors, spin and stall time on the doorway leg, and
+`first_4m_s`; `route_trace.jsonl` holds the 20 Hz samples.
+
+The board backend isn't validated over both games. On code from before this
+branch was rebased, game 1 passed on Renode, game 2 failed after the carry
+between games, and the run was cut off at 240 minutes.
 
 ### Driving and combat diagnostics (`mcb_drive`)
 

@@ -14,6 +14,7 @@
 
 """Shut down completed suites and return a failed launch for failed native test runs."""
 import os
+import signal
 
 from ament_index_python.packages import get_package_prefix
 
@@ -29,6 +30,18 @@ def suite_command(executable):
     stop a suite started through it without a group-wide signal.
     """
     return [os.path.join(get_package_prefix('sim'), 'lib', 'sim', executable)]
+
+
+def leave_sigint_to_launch(context):
+    """
+    Stop Python raising KeyboardInterrupt inside launch; call it as launch starts processes.
+
+    Launch reads SIGINT from the signal wakeup fd but leaves Python's default handler in
+    place. Its KeyboardInterrupt kills whichever launch task it lands in: in one spawning a
+    process, launch then waits forever for an exit it can no longer see. The fd still gets
+    every signal that has a Python handler, so this one does nothing.
+    """
+    signal.signal(signal.SIGINT, lambda signum, frame: None)
 
 
 def finish_suite(event, context, name):

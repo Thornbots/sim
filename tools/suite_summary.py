@@ -35,6 +35,7 @@ TELEMETRY = {
     'mcb_parked': 'scores.jsonl',
     'mcb_drive': 'segments.json',
     'mcb_match': 'match.json',
+    'mcb_route': 'route_report.jsonl',
 }
 
 

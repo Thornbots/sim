@@ -2,17 +2,20 @@
 
 ## Unreleased
 
-<<<<<<< Updated upstream
 - Refuse a CV bench speed that does not print exactly in its cell name
   (`speeds:=4.0000001` ran as `speed4` against speed 4's limits). Tests check
   that the cell filters only select cells; the default sweep is unchanged.
-=======
 - Report a tick on the shot bench's `/bench/progress` only once the scorer has handled
   that tick's aim. It forwarded ticks at once, so `sim_clock` could outrun a slow scorer,
   whose full queue then dropped aims. See [scoring bench](README.md#run-the-tests).
->>>>>>> Stashed changes
+- Score the estimation bench at `real_time_factor:=1`. `bench_world` honoured the
+  `/bench/pacing` hold only in lockstep, so at a fixed rate every cell failed with
+  `bench_world failed to hold` after 60 s.
 - `build_mcb_firmware.sh` checks for `jinja2` before it builds and names the
   package to install. Without it the build stopped partway with a traceback.
+- Add the `mcb_route` stage: the firmware drives `nav_pkg`'s current route from
+  either team's start over two games, with HP retreats, and fails within
+  10 mm of the field. See [field route](README.md#field-route-mcb_route).
 - Run the lockstep `mcb_*` stages with either gz lidar timing. `gz-sensors-vendor` 0.0.8
   stamps scans at the true 1/11.2 s period; `scan_odom_gate` and the `scan` chain expected
   a fixed 89 ms grid and stalled at 0.408 s. Both now follow the scan stamps at the URDF's
@@ -27,6 +30,9 @@
   retries them, and the run fails if the drive's scored shots do not equal its
   launcher exits. The drive drain is now 1 s, as for parked cells.
 
+- Stop an estimation bench interrupted while it starts from hanging or orphaning its
+  nodes. Python's `KeyboardInterrupt` killed the launch task starting them, so the
+  bench needed SIGKILL in 25 of 200 early interrupts; now 0 of 200.
 - Pass `extrinsics.translation` to `roi_depth_node` in the image bench
   (`estimation.launch.py cv_source:=images`). The node now requires it, so the
   bench had stopped at its first frame. A test that needs no ONNX model checks
