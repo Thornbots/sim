@@ -113,11 +113,14 @@ def _point_stack(context, harness, headless):
             '/dji_serial_bridge/pose dji_serial_bridge/msg/RobotPose 0.020',
             f'/cv/target/tick std_msgs/msg/Header {aim_period}',
             f'/bench/progress std_msgs/msg/Header {aim_period}']
+    ready_topics = ['/mcb_aim_standin/pacing_ready']
+    if _is_true(context, 'run_tests') or _is_true(context, 'arm_per_case'):
+        ready_topics.append('/bench/ready')
     x, y, z = harness.POINT_SHOOTER
     actions = [
         Node(package='sim', executable='sim_clock', name='sim_clock', output='screen',
              parameters=[{'rate': rate, 'pace_topics': pace,
-                          'pacing_ready_topic': '/mcb_aim_standin/pacing_ready'}]),
+                          'pacing_ready_topics': ready_topics}]),
         # Our chassis: a second target_driver, no spin, bouncing along y
         # through root at shooter_speed (0 holds it at POINT_SHOOTER).
         Node(package='sim', executable='target_driver', name='shooter_driver', output='screen',

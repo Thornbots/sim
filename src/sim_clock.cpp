@@ -24,6 +24,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -157,16 +158,33 @@ public:
       return;
     }
 
+    std::set<std::string> ready_topics;
     const auto ready_topic = declare_parameter("pacing_ready_topic", std::string{});
     if (!ready_topic.empty()) {
+      ready_topics.insert(ready_topic);
+    }
+    for (const auto & topic : declare_parameter<std::vector<std::string>>(
+        "pacing_ready_topics", std::vector<std::string>{}))
+    {
+      if (!topic.empty()) {
+        ready_topics.insert(topic);
+      }
+    }
+    if (!ready_topics.empty()) {
       ready_ = false;
-      ready_subscription_ = create_subscription<std_msgs::msg::Header>(
-        ready_topic, rclcpp::QoS(1).reliable().transient_local(),
-        [this](std_msgs::msg::Header::ConstSharedPtr) {
-          std::lock_guard<std::mutex> lock(mutex_);
-          ready_ = true;
-          condition_.notify_one();
-        });
+      pending_ready_ = ready_topics;
+      for (const auto & topic : ready_topics) {
+        ready_subscriptions_.push_back(create_subscription<std_msgs::msg::Header>(
+          topic, rclcpp::QoS(1).reliable().transient_local(),
+          [this, topic](std_msgs::msg::Header::ConstSharedPtr) {
+            std::lock_guard<std::mutex> lock(mutex_);
+            pending_ready_.erase(topic);
+            ready_ = pending_ready_.empty();
+            if (ready_) {
+              condition_.notify_one();
+            }
+          }));
+      }
     }
 
     for (const auto & spec : pace_topics) {
@@ -336,7 +354,8 @@ private:
   Clock::time_point last_wall_;
   rclcpp::Publisher<rosgraph_msgs::msg::Clock>::SharedPtr publisher_;
   rclcpp::TimerBase::SharedPtr timer_;
-  rclcpp::Subscription<std_msgs::msg::Header>::SharedPtr ready_subscription_;
+  std::set<std::string> pending_ready_;
+  std::vector<rclcpp::Subscription<std_msgs::msg::Header>::SharedPtr> ready_subscriptions_;
   std::vector<rclcpp::GenericSubscription::SharedPtr> subscriptions_;
   mutable std::mutex mutex_;
   std::condition_variable condition_;

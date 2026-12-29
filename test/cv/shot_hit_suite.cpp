@@ -193,6 +193,18 @@ public:
         "/shot_markers", 10);
     marker_timer_ = create_wall_timer(std::chrono::duration<double>(1. / 30),
                                       [this]() { publish_markers(); });
+    ready_pub_ = create_publisher<std_msgs::msg::Header>(
+        "/bench/ready", rclcpp::QoS(1).reliable().transient_local());
+    ready_timer_ = create_wall_timer(std::chrono::milliseconds(10), [this]() {
+      if (truth_sub_->get_publisher_count() &&
+          shooter_sub_->get_publisher_count() &&
+          fire_sub_->get_publisher_count() &&
+          cv_sub_->get_publisher_count() &&
+          tick_sub_->get_publisher_count()) {
+        ready_pub_->publish(std_msgs::msg::Header{});
+        ready_timer_->cancel();
+      }
+    });
   }
   // Tell sim_clock which tick this scorer has handled.
   void report(std::optional<int64_t> tick_ns) {
@@ -398,9 +410,9 @@ private:
   rclcpp::Subscription<geometry_msgs::msg::PointStamped>::SharedPtr cv_sub_;
   rclcpp::Subscription<geometry_msgs::msg::Vector3Stamped>::SharedPtr fire_sub_;
   rclcpp::Subscription<std_msgs::msg::Header>::SharedPtr tick_sub_;
-  rclcpp::Publisher<std_msgs::msg::Header>::SharedPtr progress_;
+  rclcpp::Publisher<std_msgs::msg::Header>::SharedPtr progress_, ready_pub_;
   rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr markers_;
-  rclcpp::TimerBase::SharedPtr marker_timer_;
+  rclcpp::TimerBase::SharedPtr marker_timer_, ready_timer_;
   visualization_msgs::msg::Marker marker(const std::string &name, int type) {
     visualization_msgs::msg::Marker m;
     m.header.frame_id = "odom";
