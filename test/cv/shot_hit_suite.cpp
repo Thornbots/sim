@@ -526,7 +526,8 @@ public:
 };
 ShotEnvironment *environment = nullptr;
 namespace {
-int driver_reset_seq = 0;
+int driver_reset_seq = static_cast<int>(
+    std::chrono::steady_clock::now().time_since_epoch().count() & 0x3fffffff);
 
 void run_shot_cell(const cb::Cell &c, double shooter_speed,
                    double shooter_path_deg, double shooter_spin_hz,
@@ -719,7 +720,10 @@ void run_shot_cell(const cb::Cell &c, double shooter_speed,
   auto found = cb::FLOORS.find(c.name);
   if (found != cb::FLOORS.end())
     floor = found->second;
-  else if (!min_floor)
+  else if (min_floor)
+    std::cout << c.name << ": no measured floor yet, using " << *min_floor
+              << '\n';
+  else
     std::cout << c.name << ": no measured floor yet, using "
               << (c.speed == 0 ? "STATIONARY_MIN_HIT_RATE"
                                : "MOVING_MIN_HIT_RATE")
@@ -737,10 +741,15 @@ TEST_P(ShotSuite, ShotHit) {
   run_shot_cell(GetParam(), cb::options.shooter, 0.0, 0.0, true);
 }
 bool default_shot_config() {
+  static const std::vector<double> kDefaultSpeeds{
+      cb::kBenchSlow, 1, 2, cb::kBenchFast};
   return cb::options.filter.empty() && cb::options.shooter == 0.0 &&
          !cb::options.only_stationary && !cb::options.skip_stationary &&
          !cb::options.shot_yaw && !cb::options.shot_spin &&
+         !cb::options.panel_switch_margin_rad &&
          cb::options.model_yaw_jitter_rad == 0.0 &&
+         cb::options.duration == 0.0 && cb::options.spin_mode == "firmware" &&
+         cb::options.speeds == kDefaultSpeeds &&
          cb::options.layout == "both" && cb::options.path == "lateral";
 }
 TEST(ShotShooterSuite, MovingShooterAndLeadBeatsNoLead) {
