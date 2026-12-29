@@ -22,6 +22,7 @@
 
 #include <ament_index_cpp/get_package_share_directory.hpp>
 #include <geometry_msgs/msg/point_stamped.hpp>
+#include <sensor_msgs/msg/joint_state.hpp>
 #include <gtest/gtest.h>
 #include <tinyxml2.h>
 #include <yaml-cpp/yaml.h>
@@ -36,6 +37,7 @@ namespace
 {
 std::string_view team = "blue";
 int chassis_power = 80;
+bool carry_only = false;
 
 constexpr double kSample = 0.05;
 constexpr double kLegTimeout = 120.0;
@@ -306,6 +308,39 @@ public:
       });
   }
 
+  void probe()
+  {
+    map_odom_ = control_->create_subscription<nav_msgs::msg::Odometry>(
+      "/localization/map_odom", 100, [this](const nav_msgs::msg::Odometry & m) {
+        const auto & p = m.pose.pose;
+        probe_["map_odom"] = {p.position.x, p.position.y,
+          2 * std::atan2(p.orientation.z, p.orientation.w), m.pose.covariance[0],
+          m.pose.covariance[7], m.pose.covariance[35], ee::Scorer::stamp_s(m.header.stamp)};
+      });
+    raw_odom_ = control_->create_subscription<nav_msgs::msg::Odometry>(
+      "/odom", 100, [this](const nav_msgs::msg::Odometry & m) {
+        const auto & p = m.pose.pose;
+        probe_["odom"] = {p.position.x, p.position.y,
+          2 * std::atan2(p.orientation.z, p.orientation.w), ee::Scorer::stamp_s(m.header.stamp)};
+      });
+    relocalize_ = control_->create_subscription<geometry_msgs::msg::PointStamped>(
+      "/dji_serial_bridge/relocalize", 100,
+      [this](const geometry_msgs::msg::PointStamped & m) {
+        probe_["relocalize"].push_back(
+          {m.point.x, m.point.y, ee::Scorer::stamp_s(m.header.stamp)});
+      });
+    motors_ = control_->create_subscription<sensor_msgs::msg::JointState>(
+      "/mcb_emulator/motors", 100, [this](const sensor_msgs::msg::JointState & m) {
+        probe_["motor_effort"] = m.effort;
+        probe_["motor_speed"] = m.velocity;
+      });
+    joints_ = control_->create_subscription<sensor_msgs::msg::JointState>(
+      "/joint_states", 100, [this](const sensor_msgs::msg::JointState & m) {
+        for (size_t i = 0; i < m.name.size(); ++i) {probe_["joints"][m.name[i]] = m.position[i];}
+        probe_["joints_stamp"] = ee::Scorer::stamp_s(m.header.stamp);
+      });
+  }
+
   ~RouteRun()
   {
     if (scorer_) {scorer_->stop_truth_subscriptions();}
@@ -529,6 +564,8 @@ private:
       }
     } catch (const tf2::TransformException &) {
     }
+    for (const auto & [key, value] : probe_.items()) {row[key] = value;}
+    probe_.erase("relocalize");
     trace_ << row.dump() << '\n';
     if (carried_) {return;}
     if (!min_clearance_.contains("m") || clear.distance < min_clearance_.at("m")) {
@@ -607,6 +644,10 @@ private:
   rclcpp::Subscription<geometry_msgs::msg::PointStamped>::SharedPtr goals_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_;
   std::deque<std::pair<double, Point>> estimates_;
+  cb::Json probe_ = cb::Json::object();
+  rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr map_odom_, raw_odom_;
+  rclcpp::Subscription<geometry_msgs::msg::PointStamped>::SharedPtr relocalize_;
+  rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr motors_, joints_;
   Point position_ = Point::Zero(), estimate_ = Point::Zero();
   double speed_ = 0, travelled_ = 0, closest_truth_ = 0, closest_estimate_ = 0;
   bool carried_ = false;
@@ -621,7 +662,20 @@ private:
 TEST(FieldRoute, TwoGamesWithRetreats)
 {
   RouteRun run;
+  run.probe();
   run.start();
+
+  if (carry_only) {
+    run.phase("game1-advance");
+    run.drive("simple");
+    run.expect_settles(3);
+    run.phase("between-games");
+    run.referee("game_stage", 5);
+    run.run_for(3.0);
+    run.push_home({2, 1, 0});
+    run.report();
+    return;
+  }
 
   run.phase("game1-advance");
   run.arm_clock();
@@ -685,7 +739,9 @@ int main(int argc, char ** argv)
   int keep = 1;
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
-    if (arg == "--team" && i + 1 < argc) {
+    if (arg == "--carry-only") {
+      carry_only = true;
+    } else if (arg == "--team" && i + 1 < argc) {
       team = argv[++i];
     } else if (arg == "--chassis-power" && i + 1 < argc) {
       chassis_power = std::stoi(argv[++i]);
