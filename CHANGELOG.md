@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `jerk_with_motion` drives to the loop's fixed corners. It computed each target from a truth
+  sample that usually predated the jerk, so the robot ended up to 0.5 m outside the loop and
+  leaned on the Central Wall ([#201](https://github.com/Thornbots/sim/issues/201)). Limits, trial
+  count and jerk sizes are unchanged. The drift suite now logs chassis tilt and wall gap.
 - Refuse a CV bench speed that does not print exactly in its cell name
   (`speeds:=4.0000001` ran as `speed4` against speed 4's limits). Tests check
   that the cell filters only select cells; the default sweep is unchanged.
