@@ -107,3 +107,33 @@ TEST_F(SimClock, WaitsForAllPacingReadyTopics) {
   ready_b->publish(std_msgs::msg::Header{});
   EXPECT_TRUE(spin_until([&] { return now_ns_ > kPeriodNs; }, milliseconds(5000)));
 }
+
+TEST_F(SimClock, ReEngagesAfterPublisherLeavesAndReturns) {
+  start("60.0");
+  ASSERT_TRUE(spin_until([&] { return clock_seen_ && stage_->get_subscription_count() > 0; },
+                         milliseconds(10000)));
+  auto report = [&](int64_t stamp_ns) {
+    std_msgs::msg::Header h;
+    h.stamp = rclcpp::Time(stamp_ns);
+    stage_->publish(h);
+  };
+  report(now_ns_);
+  ASSERT_TRUE(spin_until([&] { return now_ns_ > kPeriodNs; }, milliseconds(5000)));
+
+  // Publisher leaves (between cells); sim_clock must release and advance.
+  const int64_t left_at = now_ns_;
+  stage_.reset();
+  ASSERT_TRUE(spin_until([&] { return now_ns_ > left_at + 10 * kPeriodNs; }, milliseconds(10000)));
+
+  // New publisher arrives with a stamp > 1 period behind sim_ns_; sim_clock must hold.
+  stage_ = node_->create_publisher<std_msgs::msg::Header>("/stage", 10);
+  ASSERT_TRUE(spin_until([&] { return stage_->get_subscription_count() > 0; }, milliseconds(5000)));
+  report(now_ns_ - 5 * kPeriodNs);
+  spin_until([] { return false; }, milliseconds(100));
+  const int64_t held = now_ns_;
+  spin_until([] { return false; }, milliseconds(200));
+  EXPECT_EQ(now_ns_, held) << "clock ran on past a re-attached stage that was behind";
+
+  report(held);
+  EXPECT_TRUE(spin_until([&] { return now_ns_ >= held + kPeriodNs; }, milliseconds(5000)));
+}

@@ -313,12 +313,10 @@ private:
   {
     std::lock_guard<std::mutex> lock(mutex_);
     auto & gate = gates_.at(topic);
-    if ((gate.last_ns && stamp_ns <= *gate.last_ns) ||
-      (!gate.live && stamp_ns + gate.period_ns <= sim_ns_))
-    {
+    if (gate.last_ns && stamp_ns <= *gate.last_ns) {
       return;
     }
-    gate.last_ns = gate.last_ns ? std::max(*gate.last_ns, stamp_ns) : stamp_ns;
+    gate.last_ns = stamp_ns;
     gate.live = true;
     condition_.notify_one();
   }
