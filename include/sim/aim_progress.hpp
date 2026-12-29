@@ -22,10 +22,15 @@
 
 namespace sim {
 // How far the bench scorer has got, for sim_clock to pace on. A tick counts once its
-// target truth, shooter truth, and (if one was sent) aim up to that stamp are handled.
+// aim (if sent) is handled and target/shooter truth (once seen) are within kMaxTruthLagNs.
 // Topics arrive in any order; a later message releases earlier ticks so drops can't stall.
 class AimProgress {
 public:
+  // target_driver publishes at 60 Hz (16.67 ms) into depth-10 queues (166.7 ms capacity).
+  // 50 ms (~3 truth periods) exceeds one period + 2 ms clock step + 25 ms pacing window
+  // (43.7 ms) so healthy streams never stall, while holding well below 166.7 ms overflow.
+  static constexpr int64_t kMaxTruthLagNs = 50'000'000;
+
   // Each returns the newest tick now complete, if that moved.
   std::optional<int64_t> on_tick(int64_t stamp_ns, bool aim_sent) {
     ticks_.push_back({stamp_ns, aim_sent});
@@ -45,15 +50,20 @@ public:
   }
 
 private:
+  static constexpr int64_t kUnset = std::numeric_limits<int64_t>::min();
   struct Tick {
     int64_t stamp_ns;
     bool aim_sent;
   };
+  bool within_lag(int64_t stream_ns, int64_t tick_ns) const {
+    return stream_ns == kUnset || tick_ns - stream_ns <= kMaxTruthLagNs;
+  }
   std::optional<int64_t> complete() {
     std::optional<int64_t> done;
     while (!ticks_.empty()) {
       const auto &front = ticks_.front();
-      if (truth_ns_ < front.stamp_ns || shooter_ns_ < front.stamp_ns ||
+      if (!within_lag(truth_ns_, front.stamp_ns) ||
+          !within_lag(shooter_ns_, front.stamp_ns) ||
           (front.aim_sent && aim_ns_ < front.stamp_ns)) {
         break;
       }
@@ -63,8 +73,8 @@ private:
     return done;
   }
   std::deque<Tick> ticks_;
-  int64_t aim_ns_ = std::numeric_limits<int64_t>::min();
-  int64_t truth_ns_ = std::numeric_limits<int64_t>::min();
-  int64_t shooter_ns_ = std::numeric_limits<int64_t>::min();
+  int64_t aim_ns_ = kUnset;
+  int64_t truth_ns_ = kUnset;
+  int64_t shooter_ns_ = kUnset;
 };
 }  // namespace sim
