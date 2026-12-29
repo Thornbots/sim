@@ -736,14 +736,14 @@ class ShotSuite : public testing::TestWithParam<cb::Cell> {};
 TEST_P(ShotSuite, ShotHit) {
   run_shot_cell(GetParam(), cb::options.shooter, 0.0, 0.0, true);
 }
+bool default_shot_config() {
+  return cb::options.filter.empty() && cb::options.shooter == 0.0 &&
+         !cb::options.only_stationary && !cb::options.skip_stationary &&
+         !cb::options.shot_yaw && !cb::options.shot_spin &&
+         cb::options.model_yaw_jitter_rad == 0.0 &&
+         cb::options.layout == "both" && cb::options.path == "lateral";
+}
 TEST(ShotShooterSuite, MovingShooterAndLeadBeatsNoLead) {
-  const bool default_cfg = cb::options.filter.empty() &&
-      cb::options.shooter == 0.0 && !cb::options.only_stationary &&
-      !cb::options.skip_stationary && !cb::options.shot_yaw &&
-      !cb::options.shot_spin && cb::options.model_yaw_jitter_rad == 0.0 &&
-      cb::options.layout == "both" && cb::options.path == "lateral";
-  if (!default_cfg)
-    GTEST_SKIP() << "runs only in default shot_hit configuration";
   struct RestoreShooter {
     ~RestoreShooter() {
       if (!rclcpp::ok() || !environment || !environment->error.empty() ||
@@ -824,6 +824,11 @@ int main(int argc, char **argv) {
   testing::InitGoogleTest(&argc, argv);
   if (cb::options.fail_fast)
     testing::GTEST_FLAG(fail_fast) = true;
+  if (!default_shot_config()) {
+    auto &f = testing::GTEST_FLAG(filter);
+    f += (f.find('-') != std::string::npos ? ":ShotShooterSuite.*"
+                                           : ":-ShotShooterSuite.*");
+  }
   rclcpp::init(0, nullptr);
   const auto begin = std::chrono::steady_clock::now();
   int result = 1;
