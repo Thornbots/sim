@@ -27,7 +27,7 @@ def clock_bridge_node(topic='/clock', condition=None):
         arguments=[topic + '@rosgraph_msgs/msg/Clock[gz.msgs.Clock'],
         remappings=[(topic, '/clock')],
         condition=condition,
-        parameters=[{'use_sim_time': True}],
+        parameters=[{'use_sim_time': False}],
         # A departed reader's SHM port can block all future clock publication.
         # Reuse the robot's UDP-only profile (peers only with remote DDS on).
         additional_env=udp_env(),

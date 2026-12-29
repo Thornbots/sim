@@ -150,7 +150,7 @@ if(SIM_RENODE_ROOT)
   install(TARGETS mcb_renode_connection_suite DESTINATION lib/${PROJECT_NAME})
 endif()
 
-add_library(combat src/combat.cpp src/field_geometry.cpp)
+add_library(combat src/combat.cpp src/field_geometry.cpp src/field_clearance.cpp)
 target_compile_features(combat PUBLIC cxx_std_17)
 target_include_directories(combat PUBLIC include)
 target_link_libraries(combat Eigen3::Eigen tinyxml2::tinyxml2)
@@ -282,10 +282,10 @@ install(TARGETS lidar_scan DESTINATION lib/${PROJECT_NAME})
 add_executable(localization_suite test/localization/localization_suite.cpp)
 target_compile_features(localization_suite PUBLIC cxx_std_17)
 target_include_directories(localization_suite PRIVATE include)
-target_link_libraries(localization_suite suite_support GTest::gtest
+target_link_libraries(localization_suite suite_support combat GTest::gtest Eigen3::Eigen
   gz-transport::core gz-msgs::core)
-ament_target_dependencies(localization_suite rclcpp diagnostic_msgs dji_serial_bridge geometry_msgs
-  nav_msgs sensor_msgs rcl_interfaces std_msgs std_srvs tf2_ros)
+ament_target_dependencies(localization_suite ament_index_cpp rclcpp diagnostic_msgs
+  dji_serial_bridge geometry_msgs nav_msgs sensor_msgs rcl_interfaces std_msgs std_srvs tf2_ros)
 install(TARGETS localization_suite DESTINATION lib/${PROJECT_NAME})
 
 add_executable(cv_head_aim src/cv_head_aim.cpp)
@@ -579,6 +579,10 @@ if(BUILD_TESTING)
   ament_add_gtest(test_combat test/cpp/test_combat.cpp)
   target_include_directories(test_combat PRIVATE include)
   target_link_libraries(test_combat combat Eigen3::Eigen)
+  ament_add_gtest(test_field_clearance test/cpp/test_field_clearance.cpp)
+  target_compile_definitions(test_field_clearance PRIVATE
+    SIM_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(test_field_clearance combat Eigen3::Eigen)
   ament_add_gtest(test_cv_bench test/cpp/test_cv_bench.cpp)
   target_include_directories(test_cv_bench PRIVATE include)
   ament_target_dependencies(test_cv_bench rclcpp)
