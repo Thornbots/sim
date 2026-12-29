@@ -19,13 +19,16 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <limits>
+#include <map>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "sim/combat.hpp"
+#include "sim/opponent_model.hpp"
 #include "sim/process.hpp"
 
 namespace
@@ -112,31 +115,74 @@ double section_width(const tinyxml2::XMLElement * robot, const std::string & nam
   return widest;
 }
 
+// The visibility_mask of the model's own gpu_lidar.
+uint32_t lidar_mask()
+{
+  tinyxml2::XMLDocument doc;
+  parse(doc, {});
+  uint32_t mask = 0;
+  int lidars = 0;
+  sim::visit_elements(doc.RootElement(), [&](tinyxml2::XMLElement * element) {
+      if (std::string(element->Name()) == "sensor" && element->Attribute("name", "lidar")) {
+        ++lidars;
+        mask = std::stoul(element->FirstChildElement("lidar")->FirstChildElement(
+          "visibility_mask")->GetText(), nullptr, 16);
+      }
+    });
+  if (lidars != 1 || mask == 0) {throw std::runtime_error("no single masked lidar");}
+  return mask;
+}
+
+// Whether the lidar sees each link's visuals, by link name.
+std::map<std::string, bool> seen_links(const tinyxml2::XMLDocument & doc, uint32_t mask)
+{
+  std::map<std::string, bool> seen;
+  for (auto * gazebo = doc.RootElement()->FirstChildElement("gazebo"); gazebo;
+    gazebo = gazebo->NextSiblingElement("gazebo"))
+  {
+    const auto * visual = gazebo->FirstChildElement("visual");
+    if (!visual) {continue;}
+    const auto * flags = visual->FirstChildElement("visibility_flags");
+    const std::string link = gazebo->Attribute("reference");
+    if (!flags) {throw std::runtime_error("no visibility_flags on " + link);}
+    seen[link] = (std::stoul(flags->GetText(), nullptr, 16) & mask) != 0;
+  }
+  return seen;
+}
+
 }  // namespace
 
 TEST(LidarVisibility, OnlyOtherRobotsShareABitWithTheLidarMask)
 {
+  const auto mask = lidar_mask();
   for (const std::string team : {"", "red", "blue"}) {
     for (const bool opponent : {false, true}) {
       std::vector<std::string> args{std::string("opponent:=") + (opponent ? "true" : "false")};
       if (!team.empty()) {args.push_back("team:=" + team);}
       tinyxml2::XMLDocument doc;
       parse(doc, args);
-      int visuals = 0;
-      for (auto * gazebo = doc.RootElement()->FirstChildElement("gazebo"); gazebo;
-        gazebo = gazebo->NextSiblingElement("gazebo"))
-      {
-        const auto * visual = gazebo->FirstChildElement("visual");
-        if (!visual) {continue;}
-        ++visuals;
-        const auto * flags = visual->FirstChildElement("visibility_flags");
-        ASSERT_TRUE(flags) << gazebo->Attribute("reference");
-        EXPECT_EQ((std::stoul(flags->GetText(), nullptr, 16) & 0x01u) != 0u, opponent)
-          << gazebo->Attribute("reference") << " team " << team;
+      const auto links = seen_links(doc, mask);
+      EXPECT_TRUE(links.count("root") && links.count("head"));
+      for (const auto & [link, seen] : links) {
+        EXPECT_EQ(seen, opponent) << link << " team " << team;
       }
-      EXPECT_GT(visuals, 0);
     }
   }
+}
+
+TEST(LidarVisibility, AnOpponentDrawnWithCollisionShapesHidesOnlyItsHull)
+{
+  tinyxml2::XMLDocument doc;
+  parse(doc, {"opponent:=true"});
+  sim::use_collision_visuals(doc);
+  const auto links = seen_links(doc, lidar_mask());
+  EXPECT_FALSE(links.at("root"));
+  EXPECT_TRUE(links.at("head"));
+  EXPECT_TRUE(links.at("head_pitch"));
+  const auto * robot = doc.RootElement();
+  const double z = link_origin(robot, "lidar").z();
+  // Why: the hull is there 1 cm below the scan, where a tilt would show it.
+  EXPECT_GT(section_width(robot, "root", z - 0.01), 0.0);
 }
 
 // A CAD export that moves the lidar or the head could leave robots invisible.

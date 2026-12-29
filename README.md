@@ -1218,12 +1218,12 @@ is nonzero:
   `opponent:=false`): every visual has `0xFFFFFFFE`, so it is hidden.
 - **Opponents and allies** (`sentry_v2.urdf.xacro opponent:=true`): `0xFFFFFFFF`,
   as sdformat gives the field by default. The scan plane is 0.369 m up and cuts
-  their heads, 0.18-0.39 m wide by direction. The chassis CAD stays 4 cm below it.
+  their heads, 0.18-0.39 m wide by direction. The chassis CAD stays 6 cm below it.
 - **Opponents drawn with collision shapes** (every stage but `mcb_match`): the head
   hull is 0.19-0.39 m wide there. The chassis hull reaches within 1 cm of the plane,
   so `opponent_driver` hides it from the lidar rather than let a tilt show it.
 
-`test_lidar_visibility` checks the flags and the section. The cameras have no
+`test_lidar_visibility` checks the flags, the hidden hull and the section. The cameras have no
 mask and see every robot.
 
 Both models use the angle-compensated A2M8 grid [below](#lidar-format-and-model-limits).
