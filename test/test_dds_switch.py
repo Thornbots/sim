@@ -48,7 +48,9 @@ def _resolve(environment, arguments=None):
 
 def test_defaults_keep_dds_and_foxglove_off():
     environment, profile, pinned, foxglove = _resolve(
-        {'FASTRTPS_DEFAULT_PROFILES_FILE': '/etc/fastdds/profile.xml'})
+        {'FASTRTPS_DEFAULT_PROFILES_FILE': '/etc/fastdds/profile.xml', 'ROS_LOCALHOST_ONLY': '1'})
+    assert 'ROS_LOCALHOST_ONLY' not in environment
+    assert pinned['ROS_LOCALHOST_ONLY'] == ''
     assert 'ROS_AUTOMATIC_DISCOVERY_RANGE' not in environment
     assert environment['FASTRTPS_DEFAULT_PROFILES_FILE'].endswith('config/fastdds_local.xml')
     assert profile.endswith('fastdds_udp_only_local.xml')

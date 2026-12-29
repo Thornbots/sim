@@ -21,11 +21,20 @@
 - Score the estimation bench at `real_time_factor:=1`. `bench_world` honoured the
   `/bench/pacing` hold only in lockstep, so at a fixed rate every cell failed with
   `bench_world failed to hold` after 60 s.
+- `sim.launch.py` and the localization and e2e suites ignore an inherited `ROS_LOCALHOST_ONLY`;
+  `estimation.launch.py` and `shot_hit.launch.py` don't do so themselves. With `remote_dds` on,
+  setting it no longer keeps traffic on the machine. With it set to 1, rcl put shared memory
+  back on the nodes pinned to UDP. We don't know that this caused the 2 of 190 stack startups
+  that timed out: neither side failed when we tried it again
+  ([#201](https://github.com/Thornbots/sim/issues/201)).
 - `build_mcb_firmware.sh` checks for `jinja2` before it builds and names the
   package to install. Without it the build stopped partway with a traceback.
 - Add the `mcb_route` stage: the firmware drives `nav_pkg`'s current route from
   either team's start over two games, with HP retreats, and fails within
   10 mm of the field. See [field route](README.md#field-route-mcb_route).
+- Add the opt-in drift scenario `reboot_while_driving`: the emulated MCB goes silent for
+  0.3 s, then 1 s, at 2 m/s and restarts odometry at zero. It scores rf2o's displacement
+  against truth.
 - `mcb_route` takes `nav_planner:=nav2` to drive Nav2's plans. It checks every goal against
   the logged plans, and ends by killing the planner: the robot must stop. A new test fails
   when the field mesh no longer gives `sentry_localization`'s planning maps.
