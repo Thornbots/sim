@@ -570,6 +570,30 @@ private:
     }
   }
 
+  // The scorer only paces: it may trail a period plus pace_slack_s.
+  bool ahead_of_scorer(double next_t) const
+  {
+    return progress_ && *progress_ + 1.0 / truth_rate_hz_ + pace_slack_s_ < next_t;
+  }
+
+  // Paused: hold at the last step the progress allows, so a lockstep hold doesn't
+  // depend on when the request arrived; a fixed rate may already be past it and holds
+  // where it is. /bench/paused carries that progress. True if it held.
+  bool hold_while_paused(double next_t)
+  {
+    std::unique_lock<std::mutex> lock(gate_mutex_);
+    bool held_any = false;
+    while (!stop_ && !progress_enabled_ && (!progress_ || ahead_of_scorer(next_t))) {
+      held_any = true;
+      std_msgs::msg::Header paused;
+      paused.stamp = to_stamp(progress_ ? *progress_ : t_);
+      paused_pub_->publish(paused);
+      const auto held = progress_;
+      gate_cv_.wait(lock, [&] {return stop_ || progress_enabled_ || progress_ != held;});
+    }
+    return held_any;
+  }
+
   void run()
   {
     auto wall_start = std::chrono::steady_clock::now();
@@ -584,26 +608,21 @@ private:
           wall_start + std::chrono::duration<double>(next_t / rate_));
       } else {
         std::unique_lock<std::mutex> lock(gate_mutex_);
-        // The scorer only paces: it may trail a period plus pace_slack_s.
-        const double allow = 1.0 / truth_rate_hz_ + pace_slack_s_;
-        const auto ahead = [&] {return progress_ && *progress_ + allow < next_t;};
+        const auto ahead = [&] {return ahead_of_scorer(next_t);};
         if (progress_ && progress_enabled_) {
           if (!wait_for(lock, "/bench/progress", [&] {return !progress_enabled_ || !ahead();})) {
             progress_.reset();
           }
           if (count_publishers("/bench/progress") == 0) {progress_.reset();}
         }
-        // Paused: hold at the last step the progress allows, so the hold doesn't
-        // depend on when the request arrived. /bench/paused carries that progress.
-        while (!stop_ && !progress_enabled_ && (!progress_ || ahead())) {
-          std_msgs::msg::Header paused;
-          paused.stamp = to_stamp(progress_ ? *progress_ : t_);
-          paused_pub_->publish(paused);
-          const auto held = progress_;
-          gate_cv_.wait(lock, [&] {return stop_ || progress_enabled_ || progress_ != held;});
-        }
-        if (stop_) {break;}
       }
+      if (hold_while_paused(next_t) && rate_ > 0.0) {
+        // Resume at the rate, not with a sprint through the time held.
+        wall_start = std::chrono::steady_clock::now() -
+          std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+          std::chrono::duration<double>(next_t / rate_));
+      }
+      if (stop_) {break;}
       const int64_t shown_ns = n_ * physics_step_ns_;  // the /clock nodes last saw
       for (int i = 0; i < substeps_; ++i) {step();}
       if (rate_ <= 0.0 && !tf_seen_ns_.empty()) {

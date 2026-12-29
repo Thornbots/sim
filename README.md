@@ -284,12 +284,15 @@ so `/clock` holds at 0 until the first cell. Each cell's progress stops at the
 last truth before its end, and pacing off holds the world at the last step that
 progress allows; latched `/bench/paused` carries that progress, so the scorer
 knows the hold has taken it. The hold, and so the next case's start, is a
-function of sim stamps alone, not of when the request arrived. With the world
+function of sim stamps alone, not of when the request arrived. A
+`real_time_factor` above 0 holds between cells too, but at whatever step the
+request finds it past that progress, then resumes at the rate; it waits on no
+node, so its runs do not repeat. With the world
 held, the scorer sends the next cell's parameters, then enables pacing. Active samples keep their carried truth stamp
 on `/bench/progress`. The handoff does not disable tracker/aim gates or change
 the scored watchdog. Missing or rejected handoffs fail the run.
 See the [harness investigation](docs/de-harness-2026-11-02.md) for validation status.
-The 12 cells take ~30 s on the Mac (`real_time_factor:=1` for real time):
+The 12 cells take ~30 s on the Mac, or ~7 min in real time (`real_time_factor:=1`):
 
 ```bash
 source /workspaces/isaac_ros-dev/install/setup.bash
@@ -440,6 +443,10 @@ outside the launch tree to clean up:
 - `launch/e2e.launch.py`, `estimation.launch.py` and `shot_hit.launch.py` start
   their GTest binary directly, not through `ros2 run`, whose Python wrapper
   ignores a lone SIGINT. The suites call `sim::die_with_parent()`.
+- `estimation.launch.py` first calls `leave_sigint_to_launch`
+  ([`sim/suite_exit.py`](sim/suite_exit.py)). Without it a SIGINT in launch's first
+  second can raise `KeyboardInterrupt` in the task starting the nodes; launch then
+  waits forever, or exits and orphans them. The other launch files do not call it yet.
 - gz sim starts as the launch's direct child
   ([`sim/gz_process.py`](sim/gz_process.py)). `ros_gz_sim`'s own launch file
   runs it under `sh -c`, which dies on SIGINT/SIGTERM and orphans the server.

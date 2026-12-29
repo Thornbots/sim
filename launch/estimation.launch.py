@@ -43,7 +43,7 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from sim.dds_switch import FOXGLOVE_DEFAULT
 from sim.display import display_error
-from sim.suite_exit import finish_suite, suite_command
+from sim.suite_exit import finish_suite, leave_sigint_to_launch, suite_command
 
 
 def _is_true(context, name):
@@ -327,4 +327,5 @@ def generate_launch_description():
         DeclareLaunchArgument('pytest_args', default_value='',
                               description="extra gtest args, e.g. '--gtest_filter=*flat*'"),
     ]
-    return LaunchDescription(args + [OpaqueFunction(function=_stack), _foxglove()])
+    return LaunchDescription(args + [OpaqueFunction(function=leave_sigint_to_launch),
+                                     OpaqueFunction(function=_stack), _foxglove()])
