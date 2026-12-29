@@ -1423,6 +1423,15 @@ time. `use_rf2o:=false` fails this scenario explicitly. The suite wrapper
 runs the native log checker; retain that output alongside the suite log.
 
 
+`reboot_while_driving` is the other opt-in regression
+(`scenario:=reboot_while_driving use_rf2o:=true`). At 2 m/s, 0.6 m into a loop leg,
+`/pose_emulator/trigger_reboot` silences the MCB pose for 1 s and restarts it at zero, as
+an MCB reboot does. The robot finishes six legs, and `/scan_odom`'s displacement must end
+within 0.20 m of truth's. That limit comes from rf2o's synthetic scans (2-3 cm with
+`reject_odom_steps`, at least 0.25 m without), not from sim runs. A run whose `/odom` did not
+go silent and step over 2 m fails. The map estimate is only logged. Real reboots also lose the
+heading; this one keeps it.
+
 Scenarios 2-8 take liveness from the backend's own output (`/amcl_pose`, or
 slam_toolbox's `/pose`): its newest stamp may be at most 3 s old when the
 window ends. `/scan` comes from upstream of it, and the last `map->nav_odom`

@@ -43,6 +43,7 @@ class PoseEmulator : public rclcpp::Node {
     declare_parameter("odom_jerk_bias_x", 0.0);
     declare_parameter("odom_jerk_bias_y", 0.0);
     declare_parameter("odom_slip_ratio", 0.0);
+    declare_parameter("odom_reboot_silence_s", 1.0);
 
     pose_pub_ = create_publisher<dji_serial_bridge::msg::RobotPose>(
         "/dji_serial_bridge/pose", 10);
@@ -84,6 +85,14 @@ class PoseEmulator : public rclcpp::Node {
           response->message =
               "odom stuck: /dji_serial_bridge/pose will report (0, 0) from now on";
         });
+    reboot_srv_ = create_service<std_srvs::srv::Trigger>(
+        "~/trigger_reboot",
+        [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>,
+               std::shared_ptr<std_srvs::srv::Trigger::Response> response) {
+          reboot_requested_ = true;
+          response->success = true;
+          response->message = "reboot: pose goes silent, then restarts at zero (heading is kept)";
+        });
     reset_srv_ = create_service<std_srvs::srv::Trigger>(
         "~/reset",
         [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>,
@@ -95,6 +104,8 @@ class PoseEmulator : public rclcpp::Node {
           prev_true_x_.reset();
           prev_true_y_.reset();
           odom_stuck_ = false;
+          reboot_requested_ = false;
+          reboot_until_ns_.reset();
           response->success = true;
           response->message =
               "noise state cleared: /dji_serial_bridge/pose reports truth plus fresh noise";
@@ -248,6 +259,19 @@ class PoseEmulator : public rclcpp::Node {
     x += drift_x_;
     y += drift_y_;
 
+    const int64_t stamp_ns = rclcpp::Time(msg.header.stamp).nanoseconds();
+    if (reboot_requested_) {
+      reboot_requested_ = false;
+      reboot_until_ns_ = stamp_ns +
+          static_cast<int64_t>(get_parameter("odom_reboot_silence_s").as_double() * 1e9);
+    }
+    if (reboot_until_ns_) {
+      if (stamp_ns < *reboot_until_ns_) return;
+      reboot_until_ns_.reset();
+      boot_origin_ = sim::BootTranslation{};
+      boot_origin_.observe(x, y);
+    }
+
     const auto & q = msg.pose.pose.orientation;
     const double yaw = std::atan2(2.0 * (q.w * q.z + q.x * q.y),
                                   1.0 - 2.0 * (q.y * q.y + q.z * q.z));
@@ -290,13 +314,14 @@ class PoseEmulator : public rclcpp::Node {
   // Noise reset preserves the boot origin, as RELOCALIZE preserves raw MCB odometry.
   sim::BootTranslation boot_origin_;
   std::optional<double> slipped_x_, slipped_y_, prev_true_x_, prev_true_y_;
-  bool odom_stuck_{false};
+  bool odom_stuck_{false}, reboot_requested_{false};
+  std::optional<int64_t> reboot_until_ns_;
   std::mt19937_64 random_;
   std::unique_ptr<gz::transport::Node> gz_node_;
   rclcpp::Publisher<dji_serial_bridge::msg::RobotPose>::SharedPtr pose_pub_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_sub_;
   rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr joint_sub_;
-  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr jerk_srv_, stuck_srv_, reset_srv_;
+  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr jerk_srv_, stuck_srv_, reset_srv_, reboot_srv_;
 };
 
 int main(int argc, char ** argv) {
