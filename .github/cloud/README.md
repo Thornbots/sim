@@ -27,9 +27,10 @@ match folders. `looks_bench.py` is the time-to-first-detection bench
 `local.sh` runs the same jobs in agent containers. Run it from outside the trees it makes:
 
 ```bash
-local.sh prepare DIR            # DIR/{old,new,looks}: workspace trees, old = origin/nightly
+T23_NIGHTLY=SHA local.sh prepare DIR   # DIR/{old,new,looks}: workspace clones at SHA
 local.sh build DIR VARIANT      # container t23-VARIANT, firmware and colcon build
-local.sh pkgtest DIR new        # colcon test for thornbots_pkg and sim
+local.sh defaults DIR VARIANT   # old and new must write the same points.txt
+local.sh pkgtest DIR VARIANT        # colcon test for thornbots_pkg and sim
 local.sh jobs DIR VARIANT lockstep|drift   # results in DIR/evidence/JOB, exit codes in rc.txt
 local.sh down DIR               # remove the containers; the trees stay
 ```

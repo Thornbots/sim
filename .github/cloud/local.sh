@@ -10,37 +10,51 @@ cmd=$1; dir=$(realpath -m "$2"); variant=${3:-}
 tree=$dir/$variant
 scripts=/workspaces/isaac_ros-dev/src/sim/.github/cloud
 
-in_container() {  # in_container VAR=value... -- command...
-  ISAAC_ROS_CONTAINER=isaac-agent-t23-$variant \
-    "$tree/isaac_ros_common/scripts/dexec.sh" -- env "$@"
+name=isaac-agent-t23-$variant
+
+in_container() {  # in_container [VAR=value...] command...
+  docker exec -i "$name" env "$@"
 }
 
 case $cmd in
   prepare)
     mkdir -p "$dir/evidence"
-    workspace=$(git -C "$here" rev-parse --show-superproject-working-tree)
-    git -C "$workspace" fetch origin
-    for v in old new looks; do
-      git -C "$workspace" worktree add --detach "$dir/$v" origin/nightly
-      git -C "$dir/$v" submodule update --init --jobs 8 -- "${packages[@]}"
-      git -C "$dir/$v/firmware/MCBV3" submodule update --init --depth 1 -- taproot-scripts
+    github=https://github.com/Thornbots
+    prepare_tree() {
+      local v=$1
+      git clone -q --branch nightly $github/thornbots_workspace.git "$dir/$v"
+      git -C "$dir/$v" checkout -q --detach "${T23_NIGHTLY:?workspace commit}"
+      git -C "$dir/$v" submodule update -q --init --jobs 8 -- "${packages[@]}"
+      git -C "$dir/$v/firmware/MCBV3" submodule update -q --init --depth 1 -- taproot-scripts
       if [ "$v" != old ]; then
-        git -C "$dir/$v/thornbots_pkg" checkout --detach origin/feat/lidar-looks
-        git -C "$dir/$v/sim" checkout --detach origin/feat/lidar-sees-robots
+        git -C "$dir/$v/thornbots_pkg" checkout -q --detach origin/feat/lidar-looks
+        git -C "$dir/$v/sim" checkout -q --detach origin/feat/lidar-sees-robots
       fi
       mkdir -p "$dir/$v/sim/.github/cloud"
       cp "$here"/* "$dir/$v/sim/.github/cloud/"
       git -C "$dir/$v" submodule status > "$dir/evidence/shas-$v.txt"
-    done ;;
+    }
+    pids=()
+    for v in old new looks; do prepare_tree $v & pids+=($!); done
+    for p in "${pids[@]}"; do wait "$p"; done ;;
   build)
-    "$tree/isaac_ros_common/scripts/agent_container.sh" up "t23-$variant" \
-      -w "$tree" -e "$dir/evidence" -i "$image"
+    # agent_container.sh needs an image with an admin user, which this one lacks; keep its
+    # labels and isolation. No network: everything a run needs is in the image or tree.
+    case $variant in old) domain=131 ;; new) domain=132 ;; looks) domain=133 ;; esac
+    docker run -d --pull never --init --name "$name" --network none --ipc private --shm-size 2g \
+      --memory 10g --label "thornbots.agent=t23-$variant" --label "thornbots.src=$tree" \
+      --label "thornbots.domain=$domain" --label "thornbots.partition=agent-t23-$variant-$domain" \
+      -e ROS_DOMAIN_ID=$domain -e "GZ_PARTITION=agent-t23-$variant-$domain" \
+      -v "$tree:/workspaces/isaac_ros-dev/src" -v "$dir/evidence:/evidence" \
+      "$image" sleep infinity
     in_container OUT="/evidence/build-$variant" bash $scripts/build.sh
     # Our own model must not change: compare old and new with diff.
     in_container bash -c "source $scripts/env.sh; source install/setup.bash
       for team in '' red blue; do
         xacro src/sim/urdf/sentry_v2.urdf.xacro opponent:=false team:=\$team
       done > /evidence/own-model-$variant.urdf" ;;
+  defaults)  # the same scripted inputs must give the same idle looks in old and new
+    in_container OUT="/evidence/defaults-$variant" bash $scripts/defaults.sh ;;
   pkgtest)
     in_container OUT="/evidence/pkgtest-$variant" bash -c "source $scripts/env.sh
       source install/setup.bash
@@ -72,8 +86,6 @@ case $cmd in
       echo "$out rc=$rc" | tee -a "$dir/evidence/rc.txt"
     done ;;
   down)
-    for v in old new looks; do
-      "$dir/$v/isaac_ros_common/scripts/agent_container.sh" down "t23-$v" || true
-    done ;;
+    for v in old new looks; do docker rm -f "isaac-agent-t23-$v" || true; done ;;
   *) echo "unknown command $cmd" >&2; exit 2 ;;
 esac
