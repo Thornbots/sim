@@ -1,0 +1,52 @@
+# Copyright 2026 Thornbots
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+"""The tracking bench sends the detections the robot's camera pipeline would."""
+import importlib.util
+from pathlib import Path
+
+from launch import LaunchContext
+from launch.actions import DeclareLaunchArgument
+import pytest
+
+
+def _launch():
+    path = Path(__file__).parents[1] / 'launch' / 'estimation.launch.py'
+    spec = importlib.util.spec_from_file_location('estimation_launch', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _context(module, **overrides):
+    context = LaunchContext()
+    context.launch_configurations.update(overrides)
+    for action in module.generate_launch_description().entities:
+        if isinstance(action, DeclareLaunchArgument):
+            action.execute(context)
+    return context
+
+
+def test_normals_default_to_the_pipelines():
+    """Plain noisy normals on every plate made 45 deg cells look solved."""
+    cfg = _context(_launch()).launch_configurations
+    assert cfg['emit_normal'] == 'true'
+    assert cfg['normal_model'] == 'pipeline'
+
+
+def test_a_flip_probability_needs_the_analytic_model(monkeypatch):
+    """The pipeline's flips come from its solver, so the knob would do nothing."""
+    module = _launch()
+    monkeypatch.setattr(module, '_require_aim_standin', lambda: None)
+    with pytest.raises(RuntimeError, match='normal_model:=analytic'):
+        module._stack(_context(module, normal_flip_probability='0.1'))

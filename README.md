@@ -312,9 +312,17 @@ as on the aiming bench, and `process_noise_accel:=` sets the tracker's.
 the tracker's radius noise, initial radius and radius prior standard deviation;
 empty values use the node defaults declared in `target_tracker.cpp`.
 `log_innovations:=true` opts into the tracker's innovation diagnostics.
-`emit_normal:=true` sends plate normals
-([emulator model](#target-driver--cv-target-emulator)), `normal_flip_probability:=` mirrors some,
-and `use_measured_normal:=false` makes the tracker ignore them.
+Detections carry plate normals as `roi_depth_node` would send them: the bench puts
+1 px noise on the four light-bar ends and runs that node's own solver, noise model and
+flip check on them (compiled from the `Realsense_ROI_Depth_Rectifier` checkout). The node
+withholds a normal whose two solutions it can't tell apart, so on the placeholder
+plate about a third arrive head-on at 3 m and almost none at 45°.
+`normal_model:=analytic` instead sends the [emulator's](#target-driver--cv-target-emulator)
+noisy normal on every detection, which is better than the robot gets; only there does
+`normal_flip_probability:=` mirror some. `emit_normal:=false` sends none and
+`use_measured_normal:=false` makes the tracker ignore them.
+The still `staggered` cell on the lateral path starts the target at y = -2.4 m, where
+its limits were recorded with two panels in view; every other cell starts at the middle.
 The [G.1 investigation](docs/cv-estimation-g1-2026-10-15.md#matched-radius-and-prior-trials)
 records the radius/prior screens and their full-matrix failures; no tuning
 default or estimation limit is changed by that checkpoint.
@@ -1698,8 +1706,10 @@ the placeholder plate at the D435's 615 px focal length, floored at
 pi, and about 0.05 rad at 45 degrees and 3 m. A noisy normal facing away from
 the camera is withheld, as the node drops that solve. With
 `normal_flip_probability` (0) the normal is replaced by IPPE's mirrored
-solution, reflected about the line of sight. `bench_world` takes the same
-parameters, drawn after its position noise so those draws are unchanged.
+solution, reflected about the line of sight. `bench_world` does the same with
+`normal_model:=analytic`; by default it runs the node's solver
+([tracking bench](#run-the-tests)). Either way it draws after its position noise, so
+those draws are unchanged.
 
 ### target_state_truth: the aiming bench's perfect knowledge
 

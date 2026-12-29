@@ -272,6 +272,7 @@ TEST_P(EstimationSuite, Estimation) {
       {rclcpp::Parameter("target_speed", c.speed),
        rclcpp::Parameter("spin_hz", c.spin),
        rclcpp::Parameter("target_yaw", c.yaw * cb::kPi / 180),
+       rclcpp::Parameter("start_s", c.start_s),
        rclcpp::Parameter("chassis_spin_rad_s", cb::options.chassis),
        rclcpp::Parameter("panel_stagger_m", c.stagger),
        rclcpp::Parameter("detections_enabled", true),

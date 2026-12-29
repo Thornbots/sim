@@ -360,8 +360,10 @@ TEST(CvBenchCells, SpinDependsOnlyOnTheSpeedInTheName) {
 // Everything a CV bench cell feeds the stack, besides suite-wide options that are
 // not filters. The noise seed (crc32 of the name) and path parameters
 // (options.path, in the name) follow from the name.
-using CellInputs = std::tuple<std::string, double, double, double, double>;
-CellInputs inputs(const cb::Cell &c) { return {c.layout, c.speed, c.yaw, c.spin, c.stagger}; }
+using CellInputs = std::tuple<std::string, double, double, double, double, double>;
+CellInputs inputs(const cb::Cell &c) {
+  return {c.layout, c.speed, c.yaw, c.spin, c.stagger, c.start_s};
+}
 std::map<std::string, CellInputs> by_name(const std::vector<cb::Cell> &cells) {
   std::map<std::string, CellInputs> out;
   for (const auto &c : cells)
@@ -381,10 +383,12 @@ TEST(CvBenchCells, DefaultSweepIsUnchanged) {
     std::vector<std::pair<std::string, CellInputs>> want;
     for (const std::string layout : {"flat", "staggered"}) {
       const double st = layout == "flat" ? 0 : -.1038846;
-      auto add = [&](const std::string &label, double speed, double yaw, double spin) {
-        want.push_back({layout + "-" + label + "-lateral-shooter0", {layout, speed, yaw, spin, st}});
+      auto add = [&](const std::string &label, double speed, double yaw, double spin,
+                     double start = 0) {
+        want.push_back({layout + "-" + label + "-lateral-shooter0",
+                        {layout, speed, yaw, spin, st, start}});
       };
-      add("stationary", 0, 0, 0);
+      add("stationary", 0, 0, 0, estimation && layout == "staggered" ? -2.4 : 0);
       if (estimation) add("stationary45", 0, 45, 0);
       add("speed0.5", .5, 0, 2);
       add("speed1", 1, 0, s1);

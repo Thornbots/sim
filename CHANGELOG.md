@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The tracking bench sends plate normals by default, as `roi_depth_node` would: from that
+  node's own solver on noisy keypoints, withheld when it can't resolve the flip.
+  `normal_model:=analytic` keeps the old model and `emit_normal:=false` sends none.
+  `sim` now builds against OpenCV when `Realsense_ROI_Depth_Rectifier` is checked out.
+- The tracking bench's still staggered cell starts at y = -2.4 m again, where its limits
+  were recorded. Since each case began restarting its target it had sat at y = 0, with one
+  panel in view.
 - Refuse a CV bench speed that does not print exactly in its cell name
   (`speeds:=4.0000001` ran as `speed4` against speed 4's limits). Tests check
   that the cell filters only select cells; the default sweep is unchanged.

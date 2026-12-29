@@ -162,9 +162,14 @@ inline std::vector<rclcpp::Parameter> path_params(const std::string &path) {
             rclcpp::Parameter("half_width", 2.)};
   throw std::runtime_error("unknown target path " + path);
 }
+// The still staggered cell's limits were recorded with the target here on the lateral
+// path (y, m), two panels in view. At the middle only one is, and the pair's height
+// offset and radius can't be seen.
+constexpr double kStaggeredStationaryStart = -2.4;
 struct Cell {
   std::string layout, name;
   double speed = 0, yaw = 0, spin = 0, stagger = 0;
+  double start_s = 0;  // target's start along its path, m from the middle; tracking bench only
 };
 inline std::vector<Cell> cells(bool estimation) {
   std::vector<Cell> out;
@@ -182,6 +187,9 @@ inline std::vector<Cell> cells(bool estimation) {
                    ? *options.shot_spin
                    : speed == 0 ? 0
                           : spin_hz(speed, kBenchSlow, kBenchFast);
+      if (estimation && layout == "staggered" && speed == 0 && yaw == 0 &&
+          options.path == "lateral")
+        c.start_s = kStaggeredStationaryStart;
       if (!estimation && options.shot_yaw)
         c.yaw = *options.shot_yaw;
       c.name = cell_id(layout, speed, options.path, options.shooter,

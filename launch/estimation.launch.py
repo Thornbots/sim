@@ -98,6 +98,8 @@ def _stack(context):
                 inputs[0].shape[2] != inputs[0].shape[3]):
             raise RuntimeError('model input images must have fixed shape [1,3,N,N]')
         network_size = inputs[0].shape[2]
+    if float(cfg['normal_flip_probability']) > 0.0 and cfg['normal_model'] != 'analytic':
+        raise RuntimeError('normal_flip_probability needs normal_model:=analytic')
     headless = _is_true(context, 'headless') or display_error() is not None
     camera_latency = float(cfg['camera_latency_s'])
     # rate 0: as fast as the nodes under test keep up (bench_world's gates).
@@ -120,6 +122,7 @@ def _stack(context):
                 if cfg['cv_source'] == 'images' else {}),
              'face_variant': cfg['face_variant'],
              'emit_normal': _is_true(context, 'emit_normal'),
+             'normal_model': cfg['normal_model'],
              'normal_keypoint_px_std': float(cfg['normal_keypoint_px_std']),
              'normal_yaw_std_floor_rad': float(cfg['normal_yaw_std_floor_rad']),
              'normal_flip_probability': float(cfg['normal_flip_probability'])}
@@ -304,15 +307,20 @@ def generate_launch_description():
                                           'empty = its default'),
         DeclareLaunchArgument('log_innovations', default_value='false',
                               description='log target_tracker innovation diagnostics'),
-        DeclareLaunchArgument('emit_normal', default_value='false',
-                              description='bench_world sends each plate normal (has_normal)'),
+        DeclareLaunchArgument('emit_normal', default_value='true',
+                              description='bench_world sends plate normals (has_normal)'),
+        DeclareLaunchArgument('normal_model', default_value='pipeline',
+                              choices=['pipeline', 'analytic'],
+                              description="pipeline: roi_depth_node's solver, withheld when "
+                                          'ambiguous; analytic: a noisy normal every time'),
         DeclareLaunchArgument('normal_keypoint_px_std', default_value='1.0',
                               description="keypoint pixel noise behind normals' yaw std "
                                           "(roi_depth_node's model), with emit_normal"),
         DeclareLaunchArgument('normal_yaw_std_floor_rad', default_value='0.03',
                               description="floor on normals' yaw std (rad), with emit_normal"),
         DeclareLaunchArgument('normal_flip_probability', default_value='0.0',
-                              description="chance a normal is IPPE's mirrored solution"),
+                              description="chance a normal is IPPE's mirrored solution, "
+                                          'with normal_model:=analytic'),
         DeclareLaunchArgument('use_measured_normal', default_value='',
                               description="target_tracker's use_measured_normal; empty: default"),
         DeclareLaunchArgument('panel_layout', default_value='both',
