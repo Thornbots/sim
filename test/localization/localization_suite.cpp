@@ -1306,12 +1306,8 @@ void scan_degraded(Scenario &sc) {
 }
 // Opt-in: the MCB reboots mid-leg, so /odom goes silent and restarts at zero. Scores
 // rf2o's own displacement against truth; what AMCL and the relay do then is only logged.
-void reboot_while_driving(Scenario &sc) {
-  if (!options.rf2o) {
-    sc.result(false, "reboot_while_driving requires use_rf2o:=true");
-    return;
-  }
-  constexpr double kSpeed = 2.0, kSilence = 1.0, kLimit = 0.20;
+void reboot_after_silence(Scenario &sc, double silence_s) {
+  constexpr double kSpeed = 2.0, kLimit = 0.20;
   auto stack = run_stack(false);
   auto &helper = *stack->helper;
   if (!ready(sc, helper)) return;
@@ -1320,7 +1316,7 @@ void reboot_while_driving(Scenario &sc) {
   reposition(helper);
   helper.spin_for(1.0);
   helper.set_params("/pose_emulator/set_parameters",
-                    {rclcpp::Parameter("odom_reboot_silence_s", kSilence)});
+                    {rclcpp::Parameter("odom_reboot_silence_s", silence_s)});
   struct Sample { double t; Point p; };
   std::vector<Sample> truth, scan, odom;
   const auto record = [&](const char *topic, std::vector<Sample> &out) {
@@ -1402,11 +1398,25 @@ void reboot_while_driving(Scenario &sc) {
   sc.log("not scored: map->root truth error at the end = " +
          (map_error ? fixed(*map_error) + " m" : "unavailable") + ", log_errors=" +
          std::to_string(log_errors(stack->log_text()).size()));
-  const bool faulted = asked && step > 2.0 && silence >= kSilence;
+  const bool faulted = asked && step > 2.0 && silence >= silence_s;
   sc.result(faulted && scored >= 20 && end - back > 2.0 && last < kLimit,
             std::string(faulted ? "" : "the reboot was not reproduced; ") +
                 "/scan_odom missed truth's displacement by " + fixed(last) + " m after a reboot at " +
-                fixed(kSpeed, 1) + " m/s (limit " + fixed(kLimit, 2) + " m)");
+                fixed(kSpeed, 1) + " m/s and " + fixed(silence_s, 1) + " s silent (limit " +
+                fixed(kLimit, 2) + " m)");
+}
+void reboot_while_driving(Scenario &sc) {
+  if (!options.rf2o || options.backend != "amcl") {
+    sc.result(false, "reboot_while_driving requires use_rf2o:=true backend:=amcl");
+    return;
+  }
+  // The shorter silence is the harder case: the step then reads as a speed no match can correct.
+  bool passed = true;
+  for (const double silence_s : {0.3, 1.0}) {
+    reboot_after_silence(sc, silence_s);
+    passed = passed && sc.passed;
+  }
+  sc.passed = passed;
 }
 struct Stats {
   double mean, rms, maximum;
