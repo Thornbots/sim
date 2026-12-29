@@ -618,7 +618,9 @@ The on-demand EKF ground-truth tier runs after an `ekf.yaml` or rf2o change:
 `ros2 launch sim localization_tests.launch.py suite:=ekf`.
 
 An integration run ends with a `suite timing` table: wall seconds per case
-in sim start, bring-up, reset, settle, scored and teardown, and the RTF.
+in sim start, bring-up, reset, settle, scored and teardown, and the RTF. A phase
+only some suites have, such as E2E's `ingress` drive to centre, gets its own
+column there. A phase timed inside another is not counted in the outer one.
 Foxglove on port 8765 is off by default (`foxglove:=true`, or
 `THORNBOTS_FOXGLOVE=true`, to serve it; benches run from `run_suite.sh` pass
 their own). A GUI
@@ -1356,7 +1358,9 @@ The suite runs them in this order.
    `map->root` within 0.7x the applied jerk of ground truth (at least 0.22 m,
    at most `kMaxDelta`; `jerk_limit()`), so 0.3 of it is corrected. Jerks (stddev 0.24) are biased toward
    the loop centre so they don't push the robot into nearby walls, and the leg
-   absorbs the actual (dx, dy) so the robot still lands on its corner. Eight
+   ends at the loop's fixed corner whatever the jerk was. Each trial logs the
+   chassis's largest tilt, its smallest gap to a wall and `WALL CONTACT` under 1 cm;
+   these are diagnostics, not limits. Eight
    trials share one stack (relaunching costs 15-20s each) and all must pass.
    A closing lap follows.
 8. `odom_stuck` models a dead encoder: `trigger_odom_stuck` pins `/dji_serial_bridge/pose` x/y
@@ -1436,7 +1440,7 @@ Every cornering scenario traces `loop_legs()`: a 2 m square centred on
 `kLoopCentre` (1.55, -1.0), where the box spawns and scenario driving begins.
 On the Season 2 field it lies between the Central Wall (x = 0.085) and blue's
 Side High Ground (x = 3, y < -1), partly on the flat Bumpy Road; corners clear
-both by 0.45 m centre-to-face (0.15 m past the chassis). No clear 3 m square
+both by 0.45 m centre-to-face (0.11 m past the wheels). No clear 3 m square
 fits beside the Central Wall. Each leg is `2 / --speed` seconds (0.5 s at the
 4.0 m/s default), and `reposition()` drives to the start corner first.
 `actor_driver` gets its default paths translated to the same centre without
@@ -1453,8 +1457,11 @@ can start assertions on a cold stack. Once, under load, slam_toolbox registered
 
 `jerk_with_motion` parses the applied (dx, dy) from the `Trigger` response
 instead of assuming `odom_jerk_stddev`, since one draw can land far under its
-stddev and the corrective leg needs the real vector. A reply without them means
-the robot was not moved, and fails that trial.
+stddev and the limit scales with the real one. A reply without them means
+the robot was not moved, and fails that trial. The leg's target must not come from
+`/sim/raw_odom`: the newest sample can predate the teleport. Until 2026-12-29 it did, which put
+the target one jerk outside the loop in 56 of 60 recorded trials and leaned the robot on the
+Central Wall ([sim #201](https://github.com/Thornbots/sim/issues/201)).
 
 `drive()` re-aims every tick at the leg's ground-truth endpoint from
 `/sim/raw_odom` until within 0.03m. Its ticks, like `spin_for` and every
