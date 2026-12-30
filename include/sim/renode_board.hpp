@@ -94,6 +94,10 @@ public:
     // Gyroscope rad/s and specific force in g, in the yaw-link sensor frame.
     for (size_t axis = 0; axis < 3; ++axis)
       word(imu[axis] * 32767 / (2000 * mcb_motor::kPi / 180));
+    // Experiment for sim#215: the gyro counts as sent, one row per board sample.
+    static std::ofstream sent("/evidence/sent.csv");
+    for (size_t axis = 0; axis < 3; ++axis)
+      sent << static_cast<int16_t>(bytes[2 * axis] | bytes[2 * axis + 1] << 8) << (axis < 2 ? ',' : '\n');
     for (size_t axis = 3; axis < 6; ++axis) word(imu[axis] * 32768 / 3.0);
     // The pod steering encoder is inverted by the board's hardware definition.
     const double turn = (readings[4] - readings[6]) / (2 * mcb_motor::kPi);

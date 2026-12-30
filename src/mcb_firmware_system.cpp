@@ -1,7 +1,9 @@
 // Copyright 2026 Thornbots. SPDX-License-Identifier: Apache-2.0
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <deque>
+#include <fstream>
 #include <mutex>
 #include <thread>
 #include <memory>
@@ -395,6 +397,15 @@ public:
     const std::array<double, 6> imu{gyro.X(), gyro.Y(), gyro.Z(),
                                   acceleration.X(), acceleration.Y(), acceleration.Z()};
     const auto uart_time = std::chrono::duration_cast<std::chrono::nanoseconds>(info.simTime).count();
+    // Experiment for sim#215: true head attitude and rate, and the rate in gyro counts.
+    static std::ofstream truth("/evidence/gyro.csv");
+    const auto & q = head_pose->Rot();
+    truth.precision(12);
+    truth << uart_time << ',' << q.W() << ',' << q.X() << ',' << q.Y() << ',' << q.Z();
+    for (size_t axis = 0; axis < 3; ++axis) truth << ',' << imu[axis];
+    for (size_t axis = 0; axis < 3; ++axis)
+      truth << ',' << std::round(imu[axis] * 32767 / (2000 * M_PI / 180));
+    truth << ',' << yp->Data()[0] << ',' << pos->Rot().Yaw() << '\n';
     if (relay_) relay_->before_step(uart_time);
     mcb_firmware::Firmware::Output output;
     try {

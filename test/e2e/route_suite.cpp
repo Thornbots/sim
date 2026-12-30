@@ -42,7 +42,7 @@ namespace
 std::string_view team = "blue";
 int chassis_power = 80;
 bool nav2 = false;
-bool carry_only = false;
+bool carry_only = false, to_game2 = false;
 
 constexpr double kSample = 0.05;
 constexpr double kLegTimeout = 120.0;
@@ -526,6 +526,9 @@ private:
           2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z));
         heading_error_ = std::remainder(yaw - yaw_of(*then->head), 2 * M_PI);
         row["heading_error"] = heading_error_;
+        row["board_yaw"] = yaw;
+        row["head_yaw"] = yaw_of(*then->head);
+        row["head_stamp"] = ee::Scorer::stamp_s(head.header.stamp);
       }
       if (pushed_ && row.contains("heading_error") && row.contains("map_error")) {
         ++push_samples_;
@@ -685,6 +688,11 @@ TEST(FieldRoute, TwoGamesWithRetreats)
   }
   EXPECT_EQ(run.goal(), 0) << "a new game must restart the route at home";
   run.expect_ready();
+  if (to_game2) {
+    run.report();
+    run.check_push();
+    return;
+  }
 
   run.phase("game2-advance");
   run.referee("game_stage", 4);
@@ -746,6 +754,8 @@ int main(int argc, char ** argv)
       chassis_power = std::stoi(argv[++i]);
     } else if (arg == "--carry-only") {
       carry_only = true;
+    } else if (arg == "--to-game2") {
+      to_game2 = true;
     } else if (arg == "--planner" && i + 1 < argc) {
       nav2 = std::string(argv[++i]) == "nav2";
     } else {
