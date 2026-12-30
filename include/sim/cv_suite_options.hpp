@@ -25,6 +25,7 @@ namespace sim::cv_bench {
 struct Options {
   double pose_latency_s = 0;
   std::vector<double> speeds{kBenchSlow, 1, 2, kBenchFast};
+  std::vector<double> stationary_yaws;
   std::vector<std::string> paths{"lateral", "radial", "diagonal"};
   std::string layout = "both", path = "lateral", log_dir, stage = "mcb_parked",
               spin_mode = "firmware",
@@ -88,6 +89,10 @@ inline void parse_options(int &argc, char **argv) {
         options.speeds.push_back(std::stod(s));
     } else if (arg == "--e2e-paths")
       options.paths = split(value());
+    else if (arg == "--stationary-yaws") {
+      for (const auto &s : split(value()))
+        options.stationary_yaws.push_back(std::stod(s));
+    }
     else if (arg == "--e2e-spin")
       options.spin = std::stod(value());
     else if (arg == "--shot-yaw-deg")
@@ -211,8 +216,11 @@ inline std::vector<Cell> cells(bool estimation) {
     };
     if (!options.skip_stationary) {
       add(0, 0);
-      if (estimation)
+      if (estimation) {
         add(0, 45);
+        for (double y : options.stationary_yaws)
+          add(0, y);
+      }
     }
     if (!options.only_stationary)
       for (double s : options.speeds)
