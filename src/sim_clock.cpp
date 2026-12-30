@@ -273,8 +273,8 @@ public:
             } else {
               if (gate.handover_since && ready_epoch_ != seen_epoch) {
                 gate.handover_since.reset();
-                // Step one tick past the held deadline so the new scorer receives its first tick.
-                gate.last_ns = sim_ns_ - gate.period_ns + step_ns_;
+                // Allow one full pacing period so 60 Hz upstream nodes deliver the new scorer's first tick.
+                gate.last_ns = sim_ns_;
                 deadline = now + std::chrono::duration<double>(max_wait_s_);
               } else if (gate.handover_since) {
                 in_handover = true;
