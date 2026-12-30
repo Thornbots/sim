@@ -24,6 +24,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -129,6 +130,7 @@ struct PaceType
 struct Gate
 {
   int64_t period_ns;
+  double max_wait_s;
   std::optional<int64_t> last_ns;
   bool live = false;
 };
@@ -145,7 +147,7 @@ public:
     step_ns_ = static_cast<int64_t>(declare_parameter("step_s", 0.002) * 1e9);
     const auto pace_topics = declare_parameter<std::vector<std::string>>(
       "pace_topics", std::vector<std::string>{""});
-    max_wait_s_ = declare_parameter("max_wait_s", 0.5);
+    const double max_wait_s = declare_parameter("max_wait_s", 0.5);
     publisher_ = create_publisher<rosgraph_msgs::msg::Clock>("/clock", 10);
     last_wall_ = Clock::now();
 
@@ -157,28 +159,31 @@ public:
       return;
     }
 
-    const auto ready_topic = declare_parameter("pacing_ready_topic", std::string{});
-    if (!ready_topic.empty()) {
-      ready_ = false;
-      ready_subscription_ = create_subscription<std_msgs::msg::Header>(
-        ready_topic, rclcpp::QoS(1).reliable().transient_local(),
-        [this](std_msgs::msg::Header::ConstSharedPtr) {
+    for (const auto & topic : declare_parameter<std::vector<std::string>>(
+        "pacing_ready_topics", std::vector<std::string>{}))
+    {
+      pending_ready_.insert(topic);
+      ready_subscriptions_.push_back(create_subscription<std_msgs::msg::Header>(
+        topic, rclcpp::QoS(1).reliable().transient_local(),
+        [this, topic](std_msgs::msg::Header::ConstSharedPtr) {
           std::lock_guard<std::mutex> lock(mutex_);
-          ready_ = true;
+          pending_ready_.erase(topic);
           condition_.notify_one();
-        });
+        }));
     }
 
     for (const auto & spec : pace_topics) {
       std::istringstream stream(spec);
-      std::string topic, type_name, period, extra;
+      std::string topic, type_name, period, max_wait, extra;
       if (!(stream >> topic)) {
         continue;
       }
-      if (!(stream >> type_name >> period) || (stream >> extra)) {
-        throw std::runtime_error("pace_topics entry must be 'topic pkg/msg/Type period_s'");
+      if (!(stream >> type_name >> period) || (stream >> max_wait && stream >> extra)) {
+        throw std::runtime_error(
+                "pace_topics entry must be 'topic pkg/msg/Type period_s [max_wait_s]'");
       }
-      gates_[topic] = {static_cast<int64_t>(std::stod(period) * 1e9), std::nullopt, false};
+      gates_[topic] = {static_cast<int64_t>(std::stod(period) * 1e9),
+        max_wait.empty() ? max_wait_s : std::stod(max_wait), std::nullopt, false};
       auto pace_type = std::make_shared<PaceType>(type_name);
       subscriptions_.push_back(create_generic_subscription(
         topic, type_name, rclcpp::QoS(100).reliable(),
@@ -207,12 +212,12 @@ public:
     {
       std::unique_lock<std::mutex> lock(mutex_);
       const auto deadline = Clock::now() + std::chrono::seconds(10);
-      while (!ready_ && rclcpp::ok() && Clock::now() < deadline) {
+      while (!pending_ready_.empty() && rclcpp::ok() && Clock::now() < deadline) {
         publish();
         condition_.wait_for(lock, std::chrono::milliseconds(50));
       }
       if (!rclcpp::ok()) {return;}
-      if (!ready_) {
+      if (!pending_ready_.empty()) {
         RCLCPP_ERROR(get_logger(), "sim_clock: timed out waiting for pacing readiness");
         rclcpp::shutdown();
         return;
@@ -224,17 +229,24 @@ public:
       bool idle;
       {
         std::unique_lock<std::mutex> lock(mutex_);
-        const auto deadline = Clock::now() + std::chrono::duration<double>(max_wait_s_);
+        const auto since = Clock::now();
         auto waiting = blocking();
-        while (!waiting.empty() && Clock::now() < deadline) {
+        while (!waiting.empty() && rclcpp::ok()) {
+          const double waited = std::chrono::duration<double>(Clock::now() - since).count();
           for (const auto & topic : waiting) {
-            if (count_publishers(topic) == 0) {
-              gates_.at(topic).live = false;
+            auto & gate = gates_.at(topic);
+            const bool gone = count_publishers(topic) == 0;
+            if (gone || waited >= gate.max_wait_s) {
+              gate.live = false;
+              RCLCPP_WARN(get_logger(),
+                "sim_clock: %s %s, no longer pacing on it at %.9f s (last stamp %.9f s, "
+                "waited %.1f s)", topic.c_str(), gone ? "publisher gone" : "silent",
+                sim_ns_ / 1e9, *gate.last_ns / 1e9, waited);
             }
           }
-          const auto remaining = std::chrono::duration<double>(deadline - Clock::now());
-          if (condition_.wait_for(
-              lock, std::min(remaining, std::chrono::duration<double>(0.01))) ==
+          waiting = blocking();
+          if (waiting.empty()) {break;}
+          if (condition_.wait_for(lock, std::chrono::milliseconds(10)) ==
             std::cv_status::timeout)
           {
             // A best-effort /clock reader may have missed the held tick.
@@ -242,12 +254,7 @@ public:
           }
           waiting = blocking();
         }
-        for (const auto & topic : waiting) {
-          gates_.at(topic).live = false;
-          RCLCPP_WARN(get_logger(),
-            "sim_clock: %s silent, no longer pacing on it at %.9f s (last stamp %.9f s)",
-            topic.c_str(), sim_ns_ / 1e9, *gates_.at(topic).last_ns / 1e9);
-        }
+        if (!rclcpp::ok()) {return;}
         idle = std::none_of(gates_.begin(), gates_.end(),
             [](const auto & item) {return item.second.live;});
         sim_ns_ = next_step();
@@ -295,12 +302,10 @@ private:
   {
     std::lock_guard<std::mutex> lock(mutex_);
     auto & gate = gates_.at(topic);
-    if ((gate.last_ns && stamp_ns <= *gate.last_ns) ||
-      (!gate.live && stamp_ns + gate.period_ns <= sim_ns_))
-    {
+    if (gate.last_ns && stamp_ns <= *gate.last_ns) {
       return;
     }
-    gate.last_ns = gate.last_ns ? std::max(*gate.last_ns, stamp_ns) : stamp_ns;
+    gate.last_ns = stamp_ns;
     gate.live = true;
     condition_.notify_one();
   }
@@ -330,13 +335,12 @@ private:
 
   double rate_ = 1.0;
   int64_t step_ns_ = 0;
-  double max_wait_s_ = 0.5;
   int64_t sim_ns_ = 0;
-  bool ready_ = true;
+  std::set<std::string> pending_ready_;
   Clock::time_point last_wall_;
   rclcpp::Publisher<rosgraph_msgs::msg::Clock>::SharedPtr publisher_;
   rclcpp::TimerBase::SharedPtr timer_;
-  rclcpp::Subscription<std_msgs::msg::Header>::SharedPtr ready_subscription_;
+  std::vector<rclcpp::Subscription<std_msgs::msg::Header>::SharedPtr> ready_subscriptions_;
   std::vector<rclcpp::GenericSubscription::SharedPtr> subscriptions_;
   mutable std::mutex mutex_;
   std::condition_variable condition_;
