@@ -719,9 +719,19 @@ private:
             }
             return false;
           };
+        // A followed sample just short of the tick: accept() below names it and fails the run.
+        const auto too_early = [&]() -> std::optional<int64_t> {
+            if (!c.samples) {return std::nullopt;}
+            for (const auto & group : c.acks) {
+              for (size_t i : group) {
+                if (c.samples->too_early(acks_[i]->newest_ns)) {return acks_[i]->newest_ns;}
+              }
+            }
+            return std::nullopt;
+          };
         const auto t1 = std::chrono::steady_clock::now();
         const Waited result = wait(lock, [&] {
-              return !readiness_error_.empty() ||
+              return !readiness_error_.empty() || too_early() ||
               std::all_of(c.acks.begin(), c.acks.end(), satisfied);
             }, [&] {
               for (const auto & group : c.acks) {
@@ -760,6 +770,7 @@ private:
         ++c.ticks;
         if (c.samples) {
           try {
+            if (const auto stamp = too_early()) {c.samples->accept(*stamp);}
             follow(c);
           } catch (const std::exception & error) {
             ++c.timeouts;

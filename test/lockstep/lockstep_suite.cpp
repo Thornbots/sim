@@ -13,6 +13,8 @@
 // limitations under the License.
 
 #include "sim/process.hpp"
+#include "sim/scan_schedule.hpp"
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -21,6 +23,8 @@
 #include <fstream>
 #include <map>
 #include <memory>
+#include <mutex>
+#include <set>
 #include <thread>
 #include <unistd.h>
 #include <diagnostic_msgs/msg/diagnostic_status.hpp>
@@ -29,6 +33,7 @@
 #include <gz/msgs/boolean.pb.h>
 #include <gz/msgs/empty.pb.h>
 #include <gz/msgs/entity_factory.pb.h>
+#include <gz/msgs/laserscan.pb.h>
 #include <gz/msgs/scene.pb.h>
 #include <gz/msgs/time.pb.h>
 #include <gz/transport/Node.hh>
@@ -444,6 +449,75 @@ TEST_F(Lockstep, FollowedSamplesMoveWithTheirStampsAndALostOneIsFatal) {
   ASSERT_TRUE(wait([&] {return exited();}, 5)) << coordinator_->read_log();
   EXPECT_TRUE(log_has("a scan was lost")) << coordinator_->read_log();
   EXPECT_EQ(held_, 78000000);
+}
+
+// A sample stamped a step before its window was answered, so waiting for the guard is pointless.
+TEST_F(Lockstep, AFollowedSampleStampedTooEarlyFailsAtOnce) {
+  auto scan = node_->create_publisher<std_msgs::msg::Header>("/lockstep_test/scan", 100);
+  start(true, true, 60.0);
+  ASSERT_TRUE(wait([&] {return held_ >= 0;}, 15));
+  coordinator(true, {"-p", "chains:=[extra]", "-p", "extra.period_s:=0.0125",
+    "-p", "extra.start_s:=0.024", "-p", "extra.lag_s:=0.004", "-p", "extra.follow_acks:=true",
+    "-p", "extra.acks:=[/lockstep_test/scan]"}, 30.0);
+  ASSERT_TRUE(wait([&] {return scan->get_subscription_count() > 0;}, 5));
+  ASSERT_TRUE(wait([&] {return held_ == 29000000;}, 5)) << coordinator_->read_log();
+  std_msgs::msg::Header h;
+  h.stamp = rclcpp::Time(13000000);  // the sample before start_s is no error
+  scan->publish(h);
+  EXPECT_FALSE(wait([&] {return exited();}, 0.5)) << coordinator_->read_log();
+  h.stamp = rclcpp::Time(24000000);
+  scan->publish(h);
+  ASSERT_TRUE(wait([&] {return exited();}, 5)) << coordinator_->read_log();
+  EXPECT_TRUE(log_has("scan stamped 24000000 ns, expected 25000000")) << coordinator_->read_log();
+  EXPECT_EQ(held_, 29000000);
+}
+
+// The world is paused at zero and the bridge's subscription arrives after gz created the lidar.
+// The gate's own subscription still gives the scan of time zero, and with it the phase
+// ScanSchedule expects; without it the scans came at 90 and 178 ms and a run stalled.
+TEST_F(Lockstep, ALateScanSubscriberDoesNotMoveTheLidarsPhase) {
+  std::ofstream(path_) <<
+    "<sdf version='1.9'><world name='lockstep_test'><physics type='ode'>"
+    "<max_step_size>0.001</max_step_size><real_time_factor>1</real_time_factor></physics>"
+    "<plugin filename='gz-sim-sensors-system' name='gz::sim::systems::Sensors'>"
+    "<render_engine>ogre2</render_engine></plugin>"
+    "<plugin filename='" SIM_LOCKSTEP_GATE "' name='sim::LockstepGate'>"
+    "<max_wait_s>60</max_wait_s><strict_startup>true</strict_startup>"
+    "<epoch_zero_startup>true</epoch_zero_startup>"
+    "<epoch_zero_scan_topic>/scan</epoch_zero_scan_topic></plugin>"
+    "<model name='lidar'><static>true</static><link name='link'>"
+    "<sensor name='lidar' type='gpu_lidar'><always_on>true</always_on>"
+    "<update_rate>11.2</update_rate><topic>scan</topic><lidar><scan><horizontal>"
+    "<samples>90</samples><min_angle>-3.14</min_angle><max_angle>3.14</max_angle>"
+    "</horizontal></scan><range><min>0.05</min><max>12</max></range></lidar></sensor>"
+    "</link></model></world></sdf>";
+  server_ = std::make_unique<sim::LaunchTree>(
+    std::vector<std::string>{SIM_GZ_SERVER, path_}, path_ + ".gz.log");
+  ASSERT_TRUE(wait([&] {
+    std::vector<std::string> topics;
+    gz_->TopicList(topics);
+    return held_ == 0 && std::count(topics.begin(), topics.end(), "/scan/points") > 0;
+  }, 40)) << server_->read_log();
+  std::this_thread::sleep_for(1s);  // the frame that created the lidar has ended
+  std::mutex mutex;
+  std::set<int64_t> stamps;
+  gz_->Subscribe<gz::msgs::LaserScan>("/scan", [&](const auto &m) {
+    std::lock_guard<std::mutex> lock(mutex);
+    stamps.insert(m.header().stamp().sec() * 1000000000LL + m.header().stamp().nsec());
+  });
+  std::this_thread::sleep_for(1s);
+  EXPECT_TRUE(wait([&] {
+    release(400000000);
+    std::lock_guard<std::mutex> lock(mutex);
+    return held_ == 400000000 && stamps.size() >= 4;
+  }, 20)) << server_->read_log();
+  gz_->Unsubscribe("/scan");
+  std::lock_guard<std::mutex> lock(mutex);
+  ASSERT_FALSE(stamps.empty());
+  sim::ScanSchedule schedule(89285714, 170000000, 1000000);
+  for (const int64_t stamp : stamps) {
+    if (stamp >= 170000000) {EXPECT_NO_THROW(schedule.accept(stamp)) << stamp;}
+  }
 }
 
 TEST_F(Lockstep, StrictMissingInitialAckStopsWithoutFreeAdvance) {

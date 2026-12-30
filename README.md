@@ -2129,8 +2129,15 @@ of the true period up (179, 268, 358 ms). So the `scan` chain (`follow_acks`) an
 `scan_odom_gate` share [`ScanSchedule`](include/sim/scan_schedule.hpp): the next scan is due
 one period, rounded down or up to a step, after the stamp of the last one. Physics holds from
 the earlier of the two, so nothing depends on wall time. A lost scan leaves the hold
-unanswered until the `max_wait_s` guard, and an answer stamped outside that window fails the
-run at once.
+unanswered until the `max_wait_s` guard, and an answer stamped outside that window, early or
+late, fails the run at once.
+
+That grid needs a scan at time zero. gz sets the lidar's phase in the frame that creates it:
+with a subscriber it scans at 0 and then at 89, 179 and 268 ms; without one it scans first at
+90 ms and then at 178 ms, a step early. The ROS bridge connects at about the same moment, so
+which one a run got depended on the host. The gate therefore subscribes to the lidar itself
+(`<epoch_zero_scan_topic>`) before any model exists, and keeps the world at zero until that
+scan arrives.
 
 #### Coordinated UART fixtures
 

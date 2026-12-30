@@ -109,6 +109,20 @@ TEST(ScanSchedule, AnUnansweredScanWaitsAndALostOneThrows)
   }
 }
 
+// The 90, 178 ms phase of a lidar gz created before it had a subscriber.
+TEST(ScanSchedule, AScanAStepBeforeItsWindowIsTooEarly)
+{
+  auto expected = schedule();
+  EXPECT_FALSE(expected.too_early(90 * kMs));  // the scan before kStart
+  EXPECT_TRUE(expected.too_early(178 * kMs));
+  EXPECT_THROW(expected.accept(178 * kMs), std::runtime_error);
+  EXPECT_FALSE(expected.too_early(179 * kMs));
+  expected.accept(179 * kMs);
+  EXPECT_FALSE(expected.too_early(179 * kMs));
+  EXPECT_TRUE(expected.too_early(267 * kMs));
+  EXPECT_FALSE(expected.too_early(268 * kMs));
+}
+
 TEST(ScanSchedule, AnExtraScanThrows)
 {
   auto expected = schedule();

@@ -90,7 +90,8 @@ def _world_with_rtf(context):
         epoch_zero = context.launch_configurations['uart_epoch_zero'].lower() in (
             'true', '1', 'yes')
         startup = ('<strict_startup>true</strict_startup>'
-                   '<epoch_zero_startup>true</epoch_zero_startup>' if epoch_zero else '')
+                   '<epoch_zero_startup>true</epoch_zero_startup>'
+                   '<epoch_zero_scan_topic>/scan</epoch_zero_scan_topic>' if epoch_zero else '')
         max_wait = context.launch_configurations['startup_wait_s'] if epoch_zero else '5.0'
         sdf = sdf.replace('</world>',
                           '<plugin filename="lockstep_gate" name="sim::LockstepGate">'

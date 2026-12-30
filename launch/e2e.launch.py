@@ -283,7 +283,7 @@ def _barrier_nodes(stage, lidar_tracker=False):
     be set before TF exists), they are off the hit path, and so keep that gate.
     """
     nodes = ['detector_standin', 'dji_serial_bridge', 'mcb_relay', 'waypoint_nav',
-             'mcb_emulator', 'lidar_scan', 'head_slider_relay', 'opponent_driver',
+             'mcb_emulator', 'scan_bridge', 'lidar_scan', 'head_slider_relay', 'opponent_driver',
              'point_to_cv_target', 'target_selector', 'target_tracker', 'target_manager',
              'pose_translator',
              'odom_tf_broadcaster', 'robot_state_publisher', 'lidar_self_filter',

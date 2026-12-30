@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fix the lockstep startup stall that ended a run after about 70 s with "no ack on
+  /scan_odom/quality /map_pose_publisher/scan_seen". gz's lidar scanned a step early when the
+  ROS bridge subscribed too late, and the coordinator ignored that scan and kept waiting. The
+  gate now subscribes first and holds the world at zero until the lidar's first scan. A scan
+  stamped too early also fails the run at once, with its stamp.
 - Score Sentry shots at 23 m/s, 0.024 rad below the bore, as the firmware now aims (was
   22 m/s and 0.042 rad). A test keeps the scorer's launch bias equal to the firmware's.
 - The tracking bench can send plate normals as `roi_depth_node` would, from that node's own
