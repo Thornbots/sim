@@ -32,8 +32,8 @@ inline std::array<double, 10> aligned_readings(double x = 3, double y = 1,
   double pitch = 0;
   for (int i = 0; i < 10; ++i) {
     const double forward = .173 * std::cos(pitch), up = -.173 * std::sin(pitch);
-    const double vh = 22 * std::cos(pitch + .042),
-                 vz = -22 * std::sin(pitch + .042);
+    const double vh = 23 * std::cos(pitch + .024),
+                 vz = -23 * std::sin(pitch + .024);
     const double t = std::expm1(.02 * (range - forward)) / (.02 * vh);
     pitch += (up + vz * t - 9.80665 * t * t / 2 > z - .4035 ? 1 : -1) *
              hw::kPi / (4 << i);
