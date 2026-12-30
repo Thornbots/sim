@@ -4,10 +4,11 @@
 // Epoch-zero readiness for a stack of nodes we do not own. Publishes one
 // transient-local, stamp-zero Header on ~/ready once every node in `nodes` is in
 // the ROS graph and, for `settle_s` of wall time, no discovery socket in this ROS
-// domain has dropped a packet (discovery_drops.hpp). `settle_s` covers one Fast DDS
-// announcement period (3 s), so by then every node has heard every other and no first
-// message is lost. Gazebo is held at zero by the strict lockstep gate meanwhile, so the
-// wait never reaches the simulation clock. Exits 1 after `timeout_s` wall seconds.
+// domain has dropped a packet (discovery_drops.hpp). By default that is the longest Fast
+// DDS takes to repair a loss: 3 s to the next participant announcement, 1 s to the next
+// endpoint heartbeat and 0.1 s for its answer. Every publisher then knows its readers and
+// no first message is lost. The strict lockstep gate holds Gazebo at zero meanwhile, so
+// the wait never reaches the simulation clock. Exits 1 after `timeout_s` wall seconds.
 
 #include <algorithm>
 #include <chrono>
@@ -33,7 +34,7 @@ public:
     drops_(get_node_base_interface()->get_context()->get_domain_id())
   {
     nodes_ = declare_parameter("nodes", std::vector<std::string>{});
-    settle_ = std::chrono::duration<double>(declare_parameter("settle_s", 3.5));
+    settle_ = std::chrono::duration<double>(declare_parameter("settle_s", 4.5));
     timeout_ = std::chrono::duration<double>(declare_parameter("timeout_s", 120.0));
     if (nodes_.empty() || !std::isfinite(settle_.count()) || settle_.count() < 0 ||
       !std::isfinite(timeout_.count()) || timeout_.count() <= 0)
@@ -107,7 +108,7 @@ private:
   std::vector<std::string> nodes_;
   sim::DiscoveryDrops drops_;
   uint64_t dropped_ = 0;
-  std::chrono::duration<double> settle_{3.5}, timeout_{120.0};
+  std::chrono::duration<double> settle_{4.5}, timeout_{120.0};
   rclcpp::Publisher<std_msgs::msg::Header>::SharedPtr ready_pub_;
   rclcpp::TimerBase::SharedPtr timer_;
   std::chrono::steady_clock::time_point start_;

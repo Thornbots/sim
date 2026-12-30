@@ -26,8 +26,8 @@ namespace sim
 {
 // Packets the kernel dropped, for full receive buffers, on the UDPv4 discovery sockets of one
 // ROS domain, whichever process owns them. When a whole stack starts at once these overflow by
-// tens of thousands. A pair of nodes that loses its first announcements then meets only at the
-// next one, 3 s later, and loses every volatile message in between.
+// tens of thousands. A publisher that misses a reader's announcement learns of it only when
+// Fast DDS repeats it, seconds later, and the reader never gets what was published before.
 class DiscoveryDrops
 {
 public:

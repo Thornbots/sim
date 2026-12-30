@@ -4,10 +4,10 @@
 
 - Fix the lockstep startup stall that ended about 1 run in 100 with "no ack ... producer stuck" on
   a different topic each time ([#220](https://github.com/Thornbots/sim/issues/220)). Starting the
-  whole stack at once overflows the DDS discovery sockets, so some pairs of nodes met up to 3 s
-  late, after the world had been released, and the first message between them was lost.
-  `startup_barrier` now waits until those sockets have gone 3.5 s without dropping a packet,
-  and the E2E harness gets a clock value sent before it joined. A start takes about 2 s longer.
+  whole stack at once overflows the DDS discovery sockets, so some publishers learned of a reader
+  only seconds later, after the world had been released, and their first message was lost.
+  `startup_barrier` now waits until those sockets have gone 4.5 s without dropping a packet,
+  and the E2E harness gets a clock value sent before it joined. A start takes about 3 s longer.
 - Fix the lockstep startup stall that ended a run after about 70 s with "no ack on
   /scan_odom/quality /map_pose_publisher/scan_seen". gz's lidar scanned a step early when the
   ROS bridge subscribed too late, and the coordinator ignored that scan and kept waiting. The
