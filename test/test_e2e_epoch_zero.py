@@ -51,7 +51,7 @@ def partition_pids(partition):
 
 
 def stop(proc, partition):
-    """A gz server that outlives one launch latches stale MCB readiness for the next."""
+    """Stop gz too: a leftover server latches stale MCB readiness for the next launch."""
     try:
         os.killpg(proc.pid, signal.SIGINT)
     except ProcessLookupError:
