@@ -112,18 +112,17 @@ def _point_stack(context, harness, headless):
     pace = ['/cv/manager/input_ack std_msgs/msg/Header 0.020',
             '/dji_serial_bridge/pose dji_serial_bridge/msg/RobotPose 0.020',
             f'/cv/target/tick std_msgs/msg/Header {aim_period}',
-            f'/bench/progress std_msgs/msg/Header {aim_period}']
+            # The scorer isn't spun between cells, so the clock holds there. One
+            # parameter call may wait 20 s before it fails the cell.
+            f'/bench/progress std_msgs/msg/Header {aim_period} 30']
     ready_topics = ['/mcb_aim_standin/pacing_ready']
-    handover_wait_s = 0.0
     if _is_true(context, 'run_tests') or _is_true(context, 'arm_per_case'):
         ready_topics.append('/bench/ready')
-        handover_wait_s = 2.0
     x, y, z = harness.POINT_SHOOTER
     actions = [
         Node(package='sim', executable='sim_clock', name='sim_clock', output='screen',
              parameters=[{'rate': rate, 'pace_topics': pace,
-                          'pacing_ready_topics': ready_topics,
-                          'handover_wait_s': handover_wait_s}]),
+                          'pacing_ready_topics': ready_topics}]),
         # Our chassis: a second target_driver, no spin, bouncing along y
         # through root at shooter_speed (0 holds it at POINT_SHOOTER).
         Node(package='sim', executable='target_driver', name='shooter_driver', output='screen',

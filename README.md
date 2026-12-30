@@ -135,15 +135,17 @@ green hits and red misses. The bench needs the firmware checkout at build time
 the Jetson planner's numbers.
 
 `real_time_factor:=0` (the default) runs it as fast as the stack keeps up.
-`sim_clock` waits for the manager and stand-in to match their DDS endpoints
+`sim_clock` waits for the manager, stand-in and scorer to match their DDS endpoints
 before advancing time. It steps sim time by up to 2 ms and paces on
 `/cv/manager/input_ack`,
 `/dji_serial_bridge/pose`, the stand-in's `/cv/target/tick` and the
 scorer's `/bench/progress`. The scorer reports a tick there once it has handled
 that tick's aim or a later one, so a slow scorer slows the clock instead of losing aims;
 an aim lost anyway stays missing from the score. If a reader misses a held clock tick, the clock
-publishes it again. A topic with no publisher left (the scorer between cases)
-stops holding it. A fixed
+publishes it again. One scorer node serves every case and isn't spun between them, so
+the clock holds there; nothing between cases may wait for sim time. A topic silent for
+0.5 s (30 s for the scorer), or with no publisher left, stops holding it, with a warning.
+`lost truth` in a case's result counts truth samples missing from its window. A fixed
 `real_time_factor` above 0 does not wait. Use `:=1` as the control;
 [dated pacing comparisons](docs/cv-bench-results-2026-09-28.md#clock-pacing-observations-2026-09-25-and-2026-10-01) record the measured tradeoff.
 

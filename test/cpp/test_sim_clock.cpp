@@ -37,7 +37,8 @@ constexpr int64_t kPeriodNs = 20'000'000;
 
 class SimClock : public testing::Test {
 protected:
-  void start(const std::string &max_wait_s, const std::vector<std::string> &extra_args = {}) {
+  void start(const std::string &max_wait_s, const std::vector<std::string> &extra_args = {},
+             const std::string &stage_wait = "") {
     rclcpp::InitOptions init;
     init.set_domain_id(86);
     rclcpp::init(0, nullptr, init);
@@ -55,7 +56,7 @@ protected:
     std::vector<std::string> cmd{
         "env", "ROS_DOMAIN_ID=86", SIM_CLOCK_EXE, "--ros-args",
         "-p", "rate:=0.0", "-p", "max_wait_s:=" + max_wait_s,
-        "-p", "pace_topics:=['/stage std_msgs/msg/Header 0.020']"};
+        "-p", "pace_topics:=['/stage std_msgs/msg/Header 0.020" + stage_wait + "']"};
     cmd.insert(cmd.end(), extra_args.begin(), extra_args.end());
     clock_ = std::make_unique<sim::LaunchTree>("sim_clock", cmd, log_.string());
   }
@@ -120,7 +121,7 @@ TEST_F(SimClock, ReEngagesAfterPublisherLeavesAndReturns) {
   report(now_ns_);
   ASSERT_TRUE(spin_until([&] { return now_ns_ > kPeriodNs; }, milliseconds(5000)));
 
-  // Publisher leaves (between cells); sim_clock must release and advance.
+  // Publisher leaves; sim_clock must release and advance.
   const int64_t left_at = now_ns_;
   stage_.reset();
   ASSERT_TRUE(spin_until([&] { return now_ns_ > left_at + 10 * kPeriodNs; }, milliseconds(10000)));
@@ -138,64 +139,26 @@ TEST_F(SimClock, ReEngagesAfterPublisherLeavesAndReturns) {
   EXPECT_TRUE(spin_until([&] { return now_ns_ >= held + kPeriodNs; }, milliseconds(5000)));
 }
 
-TEST_F(SimClock, HandoverHoldsBetweenCellsWithoutRunaway) {
-  start("60.0", {"-p", "pacing_ready_topics:=['/bench/ready']", "-p", "handover_wait_s:=1.0"});
-  auto ready = node_->create_publisher<std_msgs::msg::Header>(
-      "/bench/ready", rclcpp::QoS(1).reliable().transient_local());
-  ASSERT_TRUE(spin_until([&] {
-    return clock_seen_ && ready->get_subscription_count() > 0 && stage_->get_subscription_count() > 0;
-  }, milliseconds(10000)));
-  ready->publish(std_msgs::msg::Header{});
-  ASSERT_TRUE(spin_until([&] { return now_ns_ > 0; }, milliseconds(5000)));
-
-  auto report = [&](int64_t stamp_ns) {
-    std_msgs::msg::Header h;
-    h.stamp = rclcpp::Time(stamp_ns);
-    stage_->publish(h);
-  };
-  report(now_ns_);
-  ASSERT_TRUE(spin_until([&] { return now_ns_ > kPeriodNs; }, milliseconds(5000)));
-
-  // Cell 1 ends: both stage_ and ready leave. Clock must hold without running away.
-  const int64_t left_at = now_ns_;
-  stage_.reset();
-  ready.reset();
-  spin_until([] { return false; }, milliseconds(150));
-  EXPECT_LE(now_ns_, left_at + kPeriodNs) << "clock ran away between cells";
-
-  // Cell 2 arrives and signals /bench/ready: clock advances 1 step and waits for Cell 2.
-  stage_ = node_->create_publisher<std_msgs::msg::Header>("/stage", 10);
-  ready = node_->create_publisher<std_msgs::msg::Header>(
-      "/bench/ready", rclcpp::QoS(1).reliable().transient_local());
-  ASSERT_TRUE(spin_until([&] {
-    return stage_->get_subscription_count() > 0 && ready->get_subscription_count() > 0;
-  }, milliseconds(5000)));
-  ready->publish(std_msgs::msg::Header{});
-  ASSERT_TRUE(spin_until([&] { return now_ns_ >= left_at + kPeriodNs; }, milliseconds(5000)));
-  const int64_t held = now_ns_;
-  spin_until([] { return false; }, milliseconds(150));
-  EXPECT_EQ(now_ns_, held) << "clock did not re-hold for Cell 2";
-}
-
-TEST_F(SimClock, ReleasesClockAfterHandoverTimeoutWhenScorerDies) {
-  start("60.0", {"-p", "pacing_ready_topics:=['/bench/ready']", "-p", "handover_wait_s:=0.3"});
-  auto ready = node_->create_publisher<std_msgs::msg::Header>(
-      "/bench/ready", rclcpp::QoS(1).reliable().transient_local());
-  ASSERT_TRUE(spin_until([&] {
-    return clock_seen_ && ready->get_subscription_count() > 0 && stage_->get_subscription_count() > 0;
-  }, milliseconds(10000)));
-  ready->publish(std_msgs::msg::Header{});
-  ASSERT_TRUE(spin_until([&] { return now_ns_ > 0; }, milliseconds(5000)));
-
+// The scorer keeps its publisher but isn't spun between cells.
+TEST_F(SimClock, HoldsForAQuietStageUntilItsOwnDeadline) {
+  start("0.2", {}, " 2.0");
+  ASSERT_TRUE(spin_until([&] { return clock_seen_ && stage_->get_subscription_count() > 0; },
+                         milliseconds(10000)));
   std_msgs::msg::Header h;
   h.stamp = rclcpp::Time(now_ns_);
   stage_->publish(h);
-  ASSERT_TRUE(spin_until([&] { return now_ns_ > kPeriodNs; }, milliseconds(5000)));
+  // Well past max_wait_s, the clock is still within one period of the last report.
+  spin_until([] { return false; }, milliseconds(1000));
+  const int64_t held = rclcpp::Time(h.stamp).nanoseconds() + kPeriodNs;
+  EXPECT_EQ(now_ns_, held);
+  EXPECT_EQ(clock_->log_text().find("no longer pacing"), std::string::npos);
 
-  // Scorer dies or last cell ends: clock releases after handover_wait_s with a warning.
-  const int64_t died_at = now_ns_;
-  stage_.reset();
-  ready.reset();
-  EXPECT_TRUE(spin_until([&] { return now_ns_ > died_at + 5 * kPeriodNs; }, milliseconds(5000)));
-  EXPECT_NE(clock_->log_text().find("publisher gone for 0.3 s"), std::string::npos);
+  // The next cell picks up from there.
+  h.stamp = rclcpp::Time(held);
+  stage_->publish(h);
+  EXPECT_TRUE(spin_until([&] { return now_ns_ == held + kPeriodNs; }, milliseconds(1000)));
+
+  // A scorer that never comes back stops holding it, with a warning.
+  EXPECT_TRUE(spin_until([&] { return now_ns_ > held + 10 * kPeriodNs; }, milliseconds(5000)));
+  EXPECT_NE(clock_->log_text().find("/stage silent, no longer pacing"), std::string::npos);
 }

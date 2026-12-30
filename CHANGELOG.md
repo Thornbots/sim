@@ -9,10 +9,11 @@
 - Refuse a CV bench speed that does not print exactly in its cell name
   (`speeds:=4.0000001` ran as `speed4` against speed 4's limits). Tests check
   that the cell filters only select cells; the default sweep is unchanged.
-- Report a tick on the shot bench's `/bench/progress` only once the scorer has handled
-  that tick's aim, target truth and shooter truth, hold `sim_clock` on `/bench/ready`
-  alongside `/mcb_aim_standin/pacing_ready`, and re-engage pacing when a cell's scorer
-  reconnects behind. See [scoring bench](README.md#run-the-tests).
+- Make `sim_clock` wait for a slow shot bench scorer, so a busy machine can't cost a cell
+  its samples. One scorer node now serves the whole suite, so the clock holds between cells,
+  for up to 30 s. A shot also waits for the aim at its exit; a scorer up to 25 ms behind
+  fired along a stale one and missed at 4 m/s. Cells report lost truth samples. See
+  [scoring bench](README.md#run-the-tests).
 - Score the estimation bench at `real_time_factor:=1`. `bench_world` honoured the
   `/bench/pacing` hold only in lockstep, so at a fixed rate every cell failed with
   `bench_world failed to hold` after 60 s.

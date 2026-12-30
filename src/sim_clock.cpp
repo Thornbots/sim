@@ -130,9 +130,9 @@ struct PaceType
 struct Gate
 {
   int64_t period_ns;
+  double max_wait_s;
   std::optional<int64_t> last_ns;
   bool live = false;
-  std::optional<Clock::time_point> handover_since;
 };
 }  // namespace
 
@@ -147,8 +147,7 @@ public:
     step_ns_ = static_cast<int64_t>(declare_parameter("step_s", 0.002) * 1e9);
     const auto pace_topics = declare_parameter<std::vector<std::string>>(
       "pace_topics", std::vector<std::string>{""});
-    max_wait_s_ = declare_parameter("max_wait_s", 0.5);
-    handover_wait_s_ = declare_parameter("handover_wait_s", 0.0);
+    const double max_wait_s = declare_parameter("max_wait_s", 0.5);
     publisher_ = create_publisher<rosgraph_msgs::msg::Clock>("/clock", 10);
     last_wall_ = Clock::now();
 
@@ -160,44 +159,31 @@ public:
       return;
     }
 
-    std::set<std::string> ready_topics;
-    const auto ready_topic = declare_parameter("pacing_ready_topic", std::string{});
-    if (!ready_topic.empty()) {
-      ready_topics.insert(ready_topic);
-    }
     for (const auto & topic : declare_parameter<std::vector<std::string>>(
         "pacing_ready_topics", std::vector<std::string>{}))
     {
-      if (!topic.empty()) {
-        ready_topics.insert(topic);
-      }
-    }
-    if (!ready_topics.empty()) {
-      ready_ = false;
-      pending_ready_ = ready_topics;
-      for (const auto & topic : ready_topics) {
-        ready_subscriptions_.push_back(create_subscription<std_msgs::msg::Header>(
-          topic, rclcpp::QoS(1).reliable().transient_local(),
-          [this, topic](std_msgs::msg::Header::ConstSharedPtr) {
-            std::lock_guard<std::mutex> lock(mutex_);
-            pending_ready_.erase(topic);
-            ready_ = pending_ready_.empty();
-            ++ready_epoch_;
-            condition_.notify_one();
-          }));
-      }
+      pending_ready_.insert(topic);
+      ready_subscriptions_.push_back(create_subscription<std_msgs::msg::Header>(
+        topic, rclcpp::QoS(1).reliable().transient_local(),
+        [this, topic](std_msgs::msg::Header::ConstSharedPtr) {
+          std::lock_guard<std::mutex> lock(mutex_);
+          pending_ready_.erase(topic);
+          condition_.notify_one();
+        }));
     }
 
     for (const auto & spec : pace_topics) {
       std::istringstream stream(spec);
-      std::string topic, type_name, period, extra;
+      std::string topic, type_name, period, max_wait, extra;
       if (!(stream >> topic)) {
         continue;
       }
-      if (!(stream >> type_name >> period) || (stream >> extra)) {
-        throw std::runtime_error("pace_topics entry must be 'topic pkg/msg/Type period_s'");
+      if (!(stream >> type_name >> period) || (stream >> max_wait && stream >> extra)) {
+        throw std::runtime_error(
+                "pace_topics entry must be 'topic pkg/msg/Type period_s [max_wait_s]'");
       }
-      gates_[topic] = {static_cast<int64_t>(std::stod(period) * 1e9), std::nullopt, false};
+      gates_[topic] = {static_cast<int64_t>(std::stod(period) * 1e9),
+        max_wait.empty() ? max_wait_s : std::stod(max_wait), std::nullopt, false};
       auto pace_type = std::make_shared<PaceType>(type_name);
       subscriptions_.push_back(create_generic_subscription(
         topic, type_name, rclcpp::QoS(100).reliable(),
@@ -226,12 +212,12 @@ public:
     {
       std::unique_lock<std::mutex> lock(mutex_);
       const auto deadline = Clock::now() + std::chrono::seconds(10);
-      while (!ready_ && rclcpp::ok() && Clock::now() < deadline) {
+      while (!pending_ready_.empty() && rclcpp::ok() && Clock::now() < deadline) {
         publish();
         condition_.wait_for(lock, std::chrono::milliseconds(50));
       }
       if (!rclcpp::ok()) {return;}
-      if (!ready_) {
+      if (!pending_ready_.empty()) {
         RCLCPP_ERROR(get_logger(), "sim_clock: timed out waiting for pacing readiness");
         rclcpp::shutdown();
         return;
@@ -243,55 +229,24 @@ public:
       bool idle;
       {
         std::unique_lock<std::mutex> lock(mutex_);
-        auto deadline = Clock::now() + std::chrono::duration<double>(max_wait_s_);
-        uint64_t seen_epoch = ready_epoch_;
+        const auto since = Clock::now();
         auto waiting = blocking();
         while (!waiting.empty() && rclcpp::ok()) {
-          const auto now = Clock::now();
-          bool in_handover = false;
+          const double waited = std::chrono::duration<double>(Clock::now() - since).count();
           for (const auto & topic : waiting) {
             auto & gate = gates_.at(topic);
-            if (count_publishers(topic) == 0) {
-              if (handover_wait_s_ <= 0.0) {
-                gate.live = false;
-              } else {
-                if (!gate.handover_since) {
-                  gate.handover_since = now;
-                }
-                if (std::chrono::duration<double>(now - *gate.handover_since).count() >=
-                  handover_wait_s_)
-                {
-                  gate.live = false;
-                  gate.handover_since.reset();
-                  RCLCPP_WARN(get_logger(),
-                    "sim_clock: %s publisher gone for %g s, no longer pacing on it",
-                    topic.c_str(), handover_wait_s_);
-                } else {
-                  in_handover = true;
-                }
-              }
-            } else {
-              if (gate.handover_since && ready_epoch_ != seen_epoch) {
-                gate.handover_since.reset();
-                // Allow one full pacing period so 60 Hz upstream nodes deliver the new scorer's first tick.
-                gate.last_ns = sim_ns_;
-                deadline = now + std::chrono::duration<double>(max_wait_s_);
-              } else if (gate.handover_since) {
-                in_handover = true;
-              }
+            const bool gone = count_publishers(topic) == 0;
+            if (gone || waited >= gate.max_wait_s) {
+              gate.live = false;
+              RCLCPP_WARN(get_logger(),
+                "sim_clock: %s %s, no longer pacing on it at %.9f s (last stamp %.9f s, "
+                "waited %.1f s)", topic.c_str(), gone ? "publisher gone" : "silent",
+                sim_ns_ / 1e9, *gate.last_ns / 1e9, waited);
             }
           }
-          seen_epoch = ready_epoch_;
           waiting = blocking();
-          if (waiting.empty() || (!in_handover && now >= deadline)) {
-            break;
-          }
-          const auto wait_until = in_handover
-            ? now + std::chrono::milliseconds(10)
-            : deadline;
-          const auto remaining = std::chrono::duration<double>(wait_until - now);
-          if (condition_.wait_for(
-              lock, std::min(remaining, std::chrono::duration<double>(0.01))) ==
+          if (waiting.empty()) {break;}
+          if (condition_.wait_for(lock, std::chrono::milliseconds(10)) ==
             std::cv_status::timeout)
           {
             // A best-effort /clock reader may have missed the held tick.
@@ -299,13 +254,7 @@ public:
           }
           waiting = blocking();
         }
-        for (const auto & topic : waiting) {
-          gates_.at(topic).live = false;
-          gates_.at(topic).handover_since.reset();
-          RCLCPP_WARN(get_logger(),
-            "sim_clock: %s silent, no longer pacing on it at %.9f s (last stamp %.9f s)",
-            topic.c_str(), sim_ns_ / 1e9, *gates_.at(topic).last_ns / 1e9);
-        }
+        if (!rclcpp::ok()) {return;}
         idle = std::none_of(gates_.begin(), gates_.end(),
             [](const auto & item) {return item.second.live;});
         sim_ns_ = next_step();
@@ -358,7 +307,6 @@ private:
     }
     gate.last_ns = stamp_ns;
     gate.live = true;
-    gate.handover_since.reset();
     condition_.notify_one();
   }
 
@@ -387,15 +335,11 @@ private:
 
   double rate_ = 1.0;
   int64_t step_ns_ = 0;
-  double max_wait_s_ = 0.5;
-  double handover_wait_s_ = 0.0;
   int64_t sim_ns_ = 0;
-  bool ready_ = true;
-  uint64_t ready_epoch_ = 0;
+  std::set<std::string> pending_ready_;
   Clock::time_point last_wall_;
   rclcpp::Publisher<rosgraph_msgs::msg::Clock>::SharedPtr publisher_;
   rclcpp::TimerBase::SharedPtr timer_;
-  std::set<std::string> pending_ready_;
   std::vector<rclcpp::Subscription<std_msgs::msg::Header>::SharedPtr> ready_subscriptions_;
   std::vector<rclcpp::GenericSubscription::SharedPtr> subscriptions_;
   mutable std::mutex mutex_;
