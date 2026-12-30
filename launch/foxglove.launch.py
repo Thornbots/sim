@@ -41,7 +41,7 @@ def _bridge(context):
             'port': port,
             'address': context.launch_configurations['address'],
             'use_sim_time': True,
-            'capabilities': ['assets'],
+            'capabilities': ['assets'],  # read-only: viewers can't disturb a running test
         }],
     )]
 

@@ -373,6 +373,7 @@ def generate_launch_description():
         on_exit=lambda event, context: finish_suite(event, context, 'robot creation')
         if event.returncode and context.launch_configurations['uart_epoch_zero'].lower() in
         ('true', '1', 'yes') else []))
+    # After the spawn: a GUI started earlier never shows the robot.
     gz_gui = RegisterEventHandler(
         OnProcessExit(
             target_action=spawn_robot,
