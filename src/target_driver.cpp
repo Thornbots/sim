@@ -35,6 +35,7 @@ class TargetDriver : public rclcpp::Node {
     declare_parameter("max_accel", 6.0);
     declare_parameter("max_spin_accel", 20.0);
     declare_parameter("effective_s", -1.0);
+    declare_parameter("reset_seq", 0);
     pub_ = create_publisher<nav_msgs::msg::Odometry>("/target/ground_truth_odom", 10);
     auto start_timer = [this, rate] {
       timer_ = rclcpp::create_timer(this, get_clock(), std::chrono::duration<double>(1.0 / rate),
@@ -88,6 +89,15 @@ class TargetDriver : public rclcpp::Node {
         get_parameter("center_y").as_double(), get_parameter("path_angle_deg").as_double(),
         get_parameter("origin_yaw").as_double(), get_parameter("yaw_offset").as_double()};
     }
+    const int reset_seq = static_cast<int>(get_parameter("reset_seq").as_int());
+    if (reset_seq != reset_seq_) {
+      reset_seq_ = reset_seq;
+      s_ = 0.0;
+      vs_ = 0.0;
+      direction_ = 1.0;
+      yaw_ = 0.0;
+      omega_ = 0.0;
+    }
     if (!last_time_) {
       last_time_ = now;
       publish(0.0, 0.0);
@@ -133,6 +143,7 @@ class TargetDriver : public rclcpp::Node {
 
   double target_speed_{2.0}, spin_hz_{1.5}, target_z_{0.3};
   double s_{0.0}, vs_{0.0}, direction_{1.0}, yaw_{0.0}, omega_{0.0};
+  int reset_seq_{0};
   std::string frame_id_;
   bool deterministic_ = false;
   struct Cfg

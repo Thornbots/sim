@@ -52,6 +52,8 @@ def dds_environment():
     """Process environment for everything this launch starts (list of launch actions)."""
     on, off = IfCondition(PythonExpression(_REMOTE)), UnlessCondition(PythonExpression(_REMOTE))
     return [
+        # rcl lets ROS_LOCALHOST_ONLY=1 override the range, which also adds SHM.
+        UnsetEnvironmentVariable('ROS_LOCALHOST_ONLY'),
         UnsetEnvironmentVariable('ROS_AUTOMATIC_DISCOVERY_RANGE', condition=off),
         SetEnvironmentVariable(
             'FASTRTPS_DEFAULT_PROFILES_FILE', _thornbots_config('fastdds_local.xml'),
@@ -76,7 +78,9 @@ def udp_env():
     """
     additional_env for a node pinned to UDP-only (no SHM).
 
-    SYSTEM_DEFAULT: a discovery range would add SHM back to the UDP-only profile.
+    SYSTEM_DEFAULT: a discovery range would add SHM back to the UDP-only profile. So would
+    ROS_LOCALHOST_ONLY=1, which overrides the range; empty means unset to rcl.
     """
     return {'FASTRTPS_DEFAULT_PROFILES_FILE': udp_profile(),
-            'ROS_AUTOMATIC_DISCOVERY_RANGE': 'SYSTEM_DEFAULT'}
+            'ROS_AUTOMATIC_DISCOVERY_RANGE': 'SYSTEM_DEFAULT',
+            'ROS_LOCALHOST_ONLY': ''}

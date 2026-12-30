@@ -7,7 +7,8 @@
 // (the camera and muzzle chains hang off the same joint states). With `queued_topic` (the EKF's
 // `~/queued_stamps`) it also waits for the EKF to have queued a measurement stamped k, so the
 // EKF's next tick cannot miss it. It reads only
-// stamps, never wall time; a wall timer polls so a held sim clock cannot stall it.
+// stamps, never wall time. Each input answers at once, since physics waits on it; a wall timer
+// also polls, for TF and so a held sim clock cannot stall it.
 
 #include <chrono>
 #include <deque>
@@ -45,16 +46,19 @@ public:
       [this](dji_serial_bridge::msg::RobotPose::ConstSharedPtr m) {
         const int64_t ns = rclcpp::Time(m->header.stamp).nanoseconds();
         pending_.push_back(ns);
+        poll();
       });
     input_sub_ = create_subscription<nav_msgs::msg::Odometry>(
       "/localization/ekf_input", 100, [this](nav_msgs::msg::Odometry::ConstSharedPtr m) {
         input_ns_ = std::max(input_ns_, rclcpp::Time(m->header.stamp).nanoseconds());
+        poll();
       });
     const auto queued_topic = declare_parameter("queued_topic", std::string(""));
     if (!queued_topic.empty()) {
       queued_sub_ = create_subscription<std_msgs::msg::Header>(
         queued_topic, rclcpp::QoS(1000).reliable(), [this](std_msgs::msg::Header::ConstSharedPtr m) {
           queued_ns_ = std::max(queued_ns_, rclcpp::Time(m->stamp).nanoseconds());
+          poll();
         });
     } else {
       queued_ns_ = std::numeric_limits<int64_t>::max();
@@ -64,6 +68,7 @@ public:
       relay_sub_ = create_subscription<std_msgs::msg::Header>(
         relay_topic, rclcpp::QoS(100).reliable(), [this](std_msgs::msg::Header::ConstSharedPtr m) {
           relay_ns_ = std::max(relay_ns_, rclcpp::Time(m->stamp).nanoseconds());
+          poll();
         });
     } else {
       relay_ns_ = std::numeric_limits<int64_t>::max();
@@ -71,6 +76,7 @@ public:
     odom_sub_ = create_subscription<nav_msgs::msg::Odometry>(
       "/odom", 100, [this](nav_msgs::msg::Odometry::ConstSharedPtr m) {
         odom_ns_ = std::max(odom_ns_, rclcpp::Time(m->header.stamp).nanoseconds());
+        poll();
       });
     const auto ready_topic = declare_parameter("boot_ready_topic", std::string(""));
     if (!ready_topic.empty()) {
