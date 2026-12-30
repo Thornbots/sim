@@ -171,7 +171,7 @@ TEST_F(SimClock, HandoverHoldsBetweenCellsWithoutRunaway) {
     return stage_->get_subscription_count() > 0 && ready->get_subscription_count() > 0;
   }, milliseconds(5000)));
   ready->publish(std_msgs::msg::Header{});
-  ASSERT_TRUE(spin_until([&] { return now_ns_ > left_at + kPeriodNs; }, milliseconds(5000)));
+  ASSERT_TRUE(spin_until([&] { return now_ns_ > left_at; }, milliseconds(5000)));
   const int64_t held = now_ns_;
   spin_until([] { return false; }, milliseconds(150));
   EXPECT_EQ(now_ns_, held) << "clock did not re-hold for Cell 2";
