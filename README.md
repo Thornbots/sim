@@ -2192,7 +2192,8 @@ every node of the stage's stack is in the ROS graph and the discovery sockets of
 this ROS domain have gone 4.5 s of wall time without dropping a packet. A whole
 stack starting at once overflows those sockets, and Fast DDS repairs a loss only
 at its next announcement (3 s) and endpoint heartbeat (1 s). A first message
-published before that has no reader, so it is lost and the run stalls. The gate
+published before that has no reader, so it is lost and the run stalls. The wait
+covers one such repair; it doesn't check each publisher and reader. The gate
 holds simulation at zero meanwhile, so no startup step is timed against the
 simulation clock. Parked also waits for
 `target_driver`'s epoch-zero timer; driving and match wait for

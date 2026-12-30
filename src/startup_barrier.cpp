@@ -6,9 +6,10 @@
 // the ROS graph and, for `settle_s` of wall time, no discovery socket in this ROS
 // domain has dropped a packet (discovery_drops.hpp). By default that is the longest Fast
 // DDS takes to repair a loss: 3 s to the next participant announcement, 1 s to the next
-// endpoint heartbeat and 0.1 s for its answer. Every publisher then knows its readers and
-// no first message is lost. The strict lockstep gate holds Gazebo at zero meanwhile, so
-// the wait never reaches the simulation clock. Exits 1 after `timeout_s` wall seconds.
+// endpoint heartbeat and 0.1 s for its answer. That covers one lost packet; it doesn't
+// prove that every publisher has met its readers. The strict lockstep gate holds Gazebo
+// at zero meanwhile, so the wait never reaches the simulation clock. Exits 1 after
+// `timeout_s` wall seconds, or if the drops can't be read.
 
 #include <algorithm>
 #include <chrono>

@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <functional>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -81,6 +82,12 @@ TEST(DiscoveryDrops, CountsOnlyNewDropsOnThisDomainsDiscoverySockets)
   EXPECT_GT(drops.poll(), 0u);
   EXPECT_EQ(drops.poll(), 0u);
   EXPECT_EQ(other.poll(), 0u);
+}
+
+TEST(DiscoveryDrops, AnUnreadableTableIsAnErrorNotZeroDrops)
+{
+  sim::DiscoveryDrops drops(kDomain, "/nonexistent/udp");
+  EXPECT_THROW(drops.poll(), std::runtime_error);
 }
 
 TEST(StartupBarrier, WaitsUntilDiscoveryStopsDroppingPackets)

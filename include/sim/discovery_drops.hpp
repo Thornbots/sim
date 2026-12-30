@@ -19,7 +19,9 @@
 #include <fstream>
 #include <map>
 #include <sstream>
+#include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace sim
@@ -34,12 +36,14 @@ public:
   explicit DiscoveryDrops(size_t domain, std::string table = "/proc/net/udp")
   : first_port_(7400 + 250 * domain), table_(std::move(table)) {}
 
-  // New drops since the last call.
+  // New drops since the last call. Throws if the table can't be read: that isn't "no drops".
   uint64_t poll()
   {
     std::ifstream file(table_);
     std::string line;
-    std::getline(file, line);  // column titles
+    if (!std::getline(file, line)) {  // column titles
+      throw std::runtime_error("cannot read discovery packet drops from " + table_);
+    }
     uint64_t fresh = 0;
     std::map<std::string, uint64_t> now;
     while (std::getline(file, line)) {
