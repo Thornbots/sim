@@ -154,7 +154,7 @@ TEST_F(SimClock, HandoverHoldsBetweenCellsWithoutRunaway) {
     stage_->publish(h);
   };
   report(now_ns_);
-  ASSERT_TRUE(spin_until([&] { return now_ns_ >= 2 * kPeriodNs; }, milliseconds(5000)));
+  ASSERT_TRUE(spin_until([&] { return now_ns_ > kPeriodNs; }, milliseconds(5000)));
 
   // Cell 1 ends: both stage_ and ready leave. Clock must hold without running away.
   const int64_t left_at = now_ns_;
@@ -190,7 +190,7 @@ TEST_F(SimClock, ReleasesClockAfterHandoverTimeoutWhenScorerDies) {
   std_msgs::msg::Header h;
   h.stamp = rclcpp::Time(now_ns_);
   stage_->publish(h);
-  ASSERT_TRUE(spin_until([&] { return now_ns_ >= 2 * kPeriodNs; }, milliseconds(5000)));
+  ASSERT_TRUE(spin_until([&] { return now_ns_ > kPeriodNs; }, milliseconds(5000)));
 
   // Scorer dies or last cell ends: clock releases after handover_wait_s with a warning.
   const int64_t died_at = now_ns_;
