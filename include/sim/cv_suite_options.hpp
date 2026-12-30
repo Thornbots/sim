@@ -25,6 +25,7 @@ namespace sim::cv_bench {
 struct Options {
   double pose_latency_s = 0;
   std::vector<double> speeds{kBenchSlow, 1, 2, kBenchFast};
+  std::vector<double> stationary_yaws;  // deg; extra tracking cells, measured only
   std::vector<std::string> paths{"lateral", "radial", "diagonal"};
   std::string layout = "both", path = "lateral", log_dir, stage = "mcb_parked",
               spin_mode = "firmware",
@@ -88,7 +89,10 @@ inline void parse_options(int &argc, char **argv) {
         options.speeds.push_back(std::stod(s));
     } else if (arg == "--e2e-paths")
       options.paths = split(value());
-    else if (arg == "--e2e-spin")
+    else if (arg == "--stationary-yaws") {
+      for (const auto &s : split(value()))
+        options.stationary_yaws.push_back(std::stod(s));
+    } else if (arg == "--e2e-spin")
       options.spin = std::stod(value());
     else if (arg == "--shot-yaw-deg")
       options.shot_yaw = std::stod(value());
@@ -162,18 +166,26 @@ inline std::vector<rclcpp::Parameter> path_params(const std::string &path) {
             rclcpp::Parameter("half_width", 2.)};
   throw std::runtime_error("unknown target path " + path);
 }
+// The still staggered cell's limits were recorded with the target here on the lateral
+// path (y, m), two panels in view. At the middle only one is, and the pair's height
+// offset and radius can't be seen.
+constexpr double kStaggeredStationaryStart = -2.4;
 struct Cell {
   std::string layout, name;
   double speed = 0, yaw = 0, spin = 0, stagger = 0;
+  bool measured_only = false;  // never held to a limit
+  double start_s = 0;  // target's start along its path, m from the middle; tracking bench only
 };
 inline std::vector<Cell> cells(bool estimation) {
   std::vector<Cell> out;
+  std::set<std::string> names;
   auto layouts = options.layout == "both"
                      ? std::vector<std::string>{"flat", "staggered"}
                      : std::vector<std::string>{options.layout};
   for (const auto &layout : layouts) {
-    auto add = [&](double speed, double yaw) {
+    auto add = [&](double speed, double yaw, bool measured_only = false) {
       Cell c;
+      c.measured_only = measured_only;
       c.layout = layout;
       c.speed = named_exactly(speed);
       c.yaw = yaw;
@@ -182,6 +194,9 @@ inline std::vector<Cell> cells(bool estimation) {
                    ? *options.shot_spin
                    : speed == 0 ? 0
                           : spin_hz(speed, kBenchSlow, kBenchFast);
+      if (estimation && layout == "staggered" && speed == 0 && yaw == 0 &&
+          options.path == "lateral")
+        c.start_s = kStaggeredStationaryStart;
       if (!estimation && options.shot_yaw)
         c.yaw = *options.shot_yaw;
       c.name = cell_id(layout, speed, options.path, options.shooter,
@@ -197,14 +212,19 @@ inline std::vector<Cell> cells(bool estimation) {
         if (options.model_yaw_jitter_rad != 0)
           c.name += "-yawjitter" + number(options.model_yaw_jitter_rad);
       }
+      if (!names.insert(c.name).second)
+        throw std::runtime_error("two cells are named " + c.name);
       if (options.filter.empty() ||
           c.name.find(options.filter) != std::string::npos)
         out.push_back(c);
     };
     if (!options.skip_stationary) {
       add(0, 0);
-      if (estimation)
+      if (estimation) {
         add(0, 45);
+        for (double yaw : options.stationary_yaws)
+          add(0, named_exactly(yaw), true);
+      }
     }
     if (!options.only_stationary)
       for (double s : options.speeds)

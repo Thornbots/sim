@@ -249,7 +249,7 @@ TEST_P(EstimationSuite, Estimation) {
   const auto c = GetParam();
   timing::Case timing_case(
       "test_estimation[" + c.layout + "-" +
-      (c.speed == 0 ? std::string(c.yaw == 45 ? "stationary45" : "stationary")
+      (c.speed == 0 ? "stationary" + (c.yaw ? cb::number(c.yaw) : "")
                     : "speed" + cb::python_float(c.speed)) +
       "]");
   auto s = environment->sampler;
@@ -272,6 +272,7 @@ TEST_P(EstimationSuite, Estimation) {
       {rclcpp::Parameter("target_speed", c.speed),
        rclcpp::Parameter("spin_hz", c.spin),
        rclcpp::Parameter("target_yaw", c.yaw * cb::kPi / 180),
+       rclcpp::Parameter("start_s", c.start_s),
        rclcpp::Parameter("chassis_spin_rad_s", cb::options.chassis),
        rclcpp::Parameter("panel_stagger_m", c.stagger),
        rclcpp::Parameter("detections_enabled", true),
@@ -345,6 +346,10 @@ TEST_P(EstimationSuite, Estimation) {
   ASSERT_GT(summary["states"].get<int>(), 0)
       << "no TargetState scored in " << c.name;
   EXPECT_GE(summary["valid_fraction"].get<double>(), .5);
+  if (c.measured_only) {
+    std::cout << c.name << ": measurement only, no limits\n";
+    return;
+  }
   auto limits = cb::LIMITS.find(c.name);
   if (limits == cb::LIMITS.end()) {
     std::cout << c.name << ": no limits yet, reporting only\n";

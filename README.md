@@ -140,13 +140,17 @@ green hits and red misses. The bench needs the firmware checkout at build time
 the Jetson planner's numbers.
 
 `real_time_factor:=0` (the default) runs it as fast as the stack keeps up.
-`sim_clock` waits for the manager and stand-in to match their DDS endpoints
+`sim_clock` waits for the manager, stand-in and scorer to match their DDS endpoints
 before advancing time. It steps sim time by up to 2 ms and paces on
 `/cv/manager/input_ack`,
 `/dji_serial_bridge/pose`, the stand-in's `/cv/target/tick` and the
-scorer's `/bench/progress`. If a reader misses a held clock tick, the clock
-publishes it again. A topic with no publisher left (the scorer between cases)
-stops holding it. A fixed
+scorer's `/bench/progress`. The scorer reports a tick there once it has handled
+that tick's aim or a later one, so a slow scorer slows the clock instead of losing aims;
+an aim lost anyway stays missing from the score. If a reader misses a held clock tick, the clock
+publishes it again. One scorer node serves every case and isn't spun between them, so
+the clock holds there; nothing between cases may wait for sim time. A topic silent for
+0.5 s (30 s for the scorer), or with no publisher left, stops holding it, with a warning.
+`lost truth` in a case's result counts truth samples missing from its window. A fixed
 `real_time_factor` above 0 does not wait. Use `:=1` as the control;
 [dated pacing comparisons](docs/cv-bench-results-2026-09-28.md#clock-pacing-observations-2026-09-25-and-2026-10-01) record the measured tradeoff.
 
@@ -317,9 +321,32 @@ as on the aiming bench, and `process_noise_accel:=` sets the tracker's.
 the tracker's radius noise, initial radius and radius prior standard deviation;
 empty values use the node defaults declared in `target_tracker.cpp`.
 `log_innovations:=true` opts into the tracker's innovation diagnostics.
-`emit_normal:=true` sends plate normals
-([emulator model](#target-driver--cv-target-emulator)), `normal_flip_probability:=` mirrors some,
-and `use_measured_normal:=false` makes the tracker ignore them.
+**The default bench doesn't cover plate normals yet**: like the runs its limits came from, it
+sends none, so a pass says nothing about how the tracker uses them. `normal_model:=` turns
+them on:
+
+- `node` sends what `roi_depth_node` would. It puts 1 px noise on the four light-bar ends in
+  the robot's 960×540 colour stream, then runs that node's own solver, noise model and flip
+  check (compiled from the `Realsense_ROI_Depth_Rectifier` checkout). A normal whose two
+  solutions it can't tell apart is withheld, so on the placeholder plate about 40% arrive
+  head-on at 3 m and almost none at 45°. The pixel noise is drawn apart from the position
+  noise, though on the robot one causes much of the other.
+- `analytic` sends the [emulator's](#target-driver--cv-target-emulator) noisy normal without
+  that check, dropping only those that face away: about half head-on, nearly none at 45°. That's
+  better than the robot gets. Only here does `normal_flip_probability:=` mirror some.
+
+**With `node`, six head-on still cells fail their 0.02 rad yaw limit.** That's how the tracker
+uses normals, not a bench error
+([Realsense_ROI_Depth_Rectifier#37](https://github.com/Thornbots/Realsense_ROI_Depth_Rectifier/issues/37)).
+Once it's fixed we'll make `node` the default. `use_measured_normal:=false` makes the tracker
+ignore normals.
+
+`stationary_yaws:='10 20 30'` adds still targets turned that many degrees, as `stationary10`
+and so on. They're measurements only, with no limits. Compare them with normals on and off when
+changing the tracker: a head-on target alone can be passed by ignoring normals.
+
+The still `staggered` cell on the lateral path starts the target at y = -2.4 m, where
+its limits were recorded with two panels in view; every other cell starts at the middle.
 The [G.1 investigation](docs/cv-estimation-g1-2026-10-15.md#matched-radius-and-prior-trials)
 records the radius/prior screens and their full-matrix failures; no tuning
 default or estimation limit is changed by that checkpoint.
@@ -1192,7 +1219,8 @@ BS27 visuals ([game context](../docs/ARCC_2026_SENTRY_CONTEXT.md#armor-geometry-
 
 At 0 HP, the armor, strips and Light Indicator go dark. The strips and
 indicator add fixed visual-only links. Masses, inertias and collisions are
-unchanged, and the lidar cannot see the new visuals.
+unchanged. The lidar scans above the new visuals except where
+[noted](#which-robots-the-lidar-sees).
 
 ### sentry_v2.urdf.xacro: motion model
 
@@ -1217,13 +1245,23 @@ instant 4 m/s velocity steps gets past the yaw lock. The real robot is expected
 to drift 1-5 deg in yaw as well; for now the whole stack assumes a fixed
 heading.
 
-### Both robot models: the lidar does not scan its own model
+### Which robots the lidar sees
 
-Both of sim's models, `urdf/sentry.urdf.xacro` and `urdf/sentry_v2.urdf.xacro`,
-do this. Every robot visual carries `visibility_flags=0xFFFFFFFE` against the
-`gpu_lidar`'s `visibility_mask=0x01`, so `(mask & flags) == 0` and the sensor
-renders none of the sentry. Nothing else in the world sets the flags, so the
-field keeps sdformat's default `0xFFFFFFFF` and stays visible.
+The lidar sees opponents and allies, not our own model. The `gpu_lidar` has
+`visibility_mask=0x01` and renders a visual only when `mask & visibility_flags`
+is nonzero:
+
+- **Our own model** (`sentry.urdf.xacro`, and `sentry_v2.urdf.xacro` with
+  `opponent:=false`): every visual has `0xFFFFFFFE`, so it is hidden.
+- **Opponents and allies** (`sentry_v2.urdf.xacro opponent:=true`): `0xFFFFFFFF`,
+  as sdformat gives the field by default. The scan plane is 0.369 m up and cuts
+  their heads, 0.18-0.39 m wide by direction. The chassis CAD stays 6 cm below it.
+- **Opponents drawn with collision shapes** (every stage but `mcb_match`): the head
+  hull is 0.19-0.39 m wide there. The chassis hull reaches within 1 cm of the plane,
+  so `opponent_driver` hides it from the lidar rather than let a tilt show it.
+
+`test_lidar_visibility` checks the flags, the hidden hull and the section. The cameras have no
+mask and see every robot.
 
 Both models use the angle-compensated A2M8 grid [below](#lidar-format-and-model-limits).
 The [self-visibility trial](docs/simulation-history-2026-11-02.md#lidar-self-visibility-trial) records why self-rendering is excluded.
@@ -1724,8 +1762,10 @@ the placeholder plate at the D435's 615 px focal length, floored at
 pi, and about 0.05 rad at 45 degrees and 3 m. A noisy normal facing away from
 the camera is withheld, as the node drops that solve. With
 `normal_flip_probability` (0) the normal is replaced by IPPE's mirrored
-solution, reflected about the line of sight. `bench_world` takes the same
-parameters, drawn after its position noise so those draws are unchanged.
+solution, reflected about the line of sight. `bench_world` does the same with
+`normal_model:=analytic`, and runs the node's own solver with `normal_model:=node`
+([tracking bench](#run-the-tests)). It draws normals after its position noise, so
+those draws are unchanged.
 
 ### target_state_truth: the aiming bench's perfect knowledge
 

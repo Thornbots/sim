@@ -257,7 +257,25 @@ def _uart_coordinated(context):
     return _is_true(context, 'uart_deterministic')
 
 
-def _barrier_nodes(stage):
+LIDAR_ARGS = ('enable_lidar_tracker', 'lidar_looks')
+
+
+def _lidar_args(context):
+    """Return the lidar features asked for; fail if the installed thornbots_pkg lacks one."""
+    asked = [name for name in LIDAR_ARGS if _is_true(context, name)]
+    if asked:
+        # An include drops arguments its file does not declare without a word.
+        path = os.path.join(
+            get_package_share_directory('thornbots_pkg'), 'launch', 'auto.launch.py')
+        declared = {argument.name for argument in PythonLaunchDescriptionSource(
+            path).get_launch_description(context).get_launch_arguments()}
+        missing = [name for name in asked if name not in declared]
+        if missing:
+            raise RuntimeError(f"{path} does not support {', '.join(missing)}")
+    return asked
+
+
+def _barrier_nodes(stage, lidar_tracker=False):
     """
     Return the nodes whose graph presence marks the stack as constructed.
 
@@ -274,6 +292,8 @@ def _barrier_nodes(stage):
     nodes.append('match_environment' if stage in DRIVING else 'target_driver')
     if stage == 'mcb_match':
         nodes += ['opponent_driver_opponent_1', 'opponent_driver_ally_0']
+    if lidar_tracker:
+        nodes.append('lidar_tracker')
     return nodes
 
 
@@ -284,7 +304,8 @@ SUITE_OPTIONS = {
     'duration', 'log_dir', 'headless', 'projectile_balls', 'armor_hit_blinks', 'firmware_fixes',
     'lockstep', 'pytest_args', 'route_team', 'nav_planner'}
 STACK_ARGS = {
-    'amcl_seed', 'red_delay_s', 'detector_seed', 'detector_noise', 'firmware_binary', 'foxglove',
+    'amcl_seed', 'red_delay_s', 'detector_seed', 'detector_noise', 'enable_lidar_tracker',
+    'lidar_looks', 'firmware_binary', 'foxglove',
     'referee_hud', 'mcb_device_link', 'producer_chains', 'epoch_startup_timeout_s'}
 REFUSED_ARGS = {
     # Transport fixtures and startup diagnostics: the scores assume neither.
@@ -452,6 +473,8 @@ def generate_launch_description():
         launch_arguments={**team_start_args(),
                           'real_hardware': 'false', 'localization_mode': 'amcl',
                           'enable_target_manager': 'true',
+                          'enable_lidar_tracker': LaunchConfiguration('enable_lidar_tracker'),
+                          'lidar_looks': LaunchConfiguration('lidar_looks'),
                           'allow_latest_tf': PythonExpression([
                               "'false' if '", LaunchConfiguration('deterministic_epoch_zero'),
                               "' == 'true' else 'true'"]),
@@ -692,7 +715,8 @@ def generate_launch_description():
         barrier = Node(
             package='sim', executable='startup_barrier', name='startup_barrier',
             output='screen',
-            parameters=[{'nodes': _barrier_nodes(stage), 'settle_s': 2.0,
+            parameters=[{'nodes': _barrier_nodes(stage, bool(_lidar_args(context))),
+                         'settle_s': 2.0,
                          'timeout_s': startup_timeout}]) if deterministic else None
         # With epoch-zero startup AMCL starts before any TF, so it is given its pose later.
         pose_setter = Node(
@@ -734,6 +758,7 @@ def generate_launch_description():
                    [TimerAction(period=ROBOT_DELAY_S, actions=[robot_bringup])]))
 
     def entry(context):
+        _lidar_args(context)
         if _is_true(context, 'run_tests'):
             return _tests(context, {
                 action.name: perform_substitutions(context, action.default_value)
@@ -760,6 +785,14 @@ def generate_launch_description():
                               description="detector_standin's detection-noise seed"),
         DeclareLaunchArgument('detector_noise', default_value='false',
                               description='Add the D435-shaped ray noise to detections'),
+        DeclareLaunchArgument('enable_lidar_tracker', default_value='false',
+                              choices=['true', 'false'],
+                              description='Publish lidar robot tracks; they do not hold '
+                                          'lockstep'),
+        DeclareLaunchArgument('lidar_looks', default_value='false',
+                              choices=['true', 'false'],
+                              description='Idle head looks at lidar tracks, so equal seeds '
+                                          'can give different runs'),
         DeclareLaunchArgument('red_delay_s', default_value='0.0',
                               description='mcb_drive/mcb_match: start the red robots '
                               'this much later, to vary the encounter'),

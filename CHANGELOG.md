@@ -4,6 +4,18 @@
 
 - Score Sentry shots at 23 m/s, 0.024 rad below the bore, as the firmware now aims (was
   22 m/s and 0.042 rad). A test keeps the scorer's launch bias equal to the firmware's.
+- The tracking bench can send plate normals as `roi_depth_node` would, from that node's own
+  solver on noisy keypoints, withheld when it can't resolve the flip: `normal_model:=node`.
+  **The default is still no normals, so a passing default run says nothing about how the tracker
+  uses them.** With `node`, six head-on still cells miss their yaw limit
+  ([Realsense_ROI_Depth_Rectifier#37](https://github.com/Thornbots/Realsense_ROI_Depth_Rectifier/issues/37)).
+  `normal_model:=analytic` replaces `emit_normal:=true`, and passing `emit_normal` is now an error.
+  `sim` now builds against OpenCV when `Realsense_ROI_Depth_Rectifier` is checked out.
+- `stationary_yaws:='10 20 30'` adds still targets turned that far to the tracking bench. They're
+  measurements only: off by default and never held to a limit.
+- The tracking bench's still staggered cell on the lateral path starts at y = -2.4 m again, where
+  its limits were recorded. Since each case began restarting its target it had sat at y = 0, with
+  one panel in view.
 - The drift suite caps the sim at 2x real time by default. Uncapped, a fast machine ran it
   at 3.8x, where `jerk_with_motion`'s typical error doubled, and all 5 runs failed once a bag
   recorder shared the machine. Pass `real_time_factor:=0` for the old behaviour; the ekf suite
@@ -20,6 +32,11 @@
 - Refuse a CV bench speed that does not print exactly in its cell name
   (`speeds:=4.0000001` ran as `speed4` against speed 4's limits). Tests check
   that the cell filters only select cells; the default sweep is unchanged.
+- Make `sim_clock` wait for a slow shot bench scorer, so a busy machine can't cost a cell
+  its samples. One scorer node now serves the whole suite, so the clock holds between cells,
+  for up to 30 s. A shot also waits for the aim at its exit; a scorer up to 25 ms behind
+  fired along a stale one and missed at 4 m/s. Cells report lost truth samples. See
+  [scoring bench](README.md#run-the-tests).
 - Score the estimation bench at `real_time_factor:=1`. `bench_world` honoured the
   `/bench/pacing` hold only in lockstep, so at a fixed rate every cell failed with
   `bench_world failed to hold` after 60 s.
@@ -45,6 +62,11 @@
   stamps scans at the true 1/11.2 s period; `scan_odom_gate` and the `scan` chain expected
   a fixed 89 ms grid and stalled at 0.408 s. Both now follow the scan stamps at the URDF's
   rate, and a lost scan fails the run. See [scan schedule](README.md#lidar-scan-schedule).
+- The simulated lidar sees opponents and allies. Every robot was hidden from it,
+  so localization never met the moving returns a match has. Our own model stays
+  hidden from its own lidar. E2E stages take `enable_lidar_tracker` and
+  `lidar_looks`, both off by default.
+  See [which robots the lidar sees](README.md#which-robots-the-lidar-sees).
 - Show every timed phase in the `suite timing` table. E2E's `ingress` had no
   column, and its time was counted twice in the total and the RTF because it
   runs inside bring-up.
