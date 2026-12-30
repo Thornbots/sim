@@ -17,6 +17,7 @@
 #include "sim/cv_model_constants.hpp"
 #include "sim/cv_suite_options.hpp"
 #include "sim/e2e_test_core.hpp"
+#include "sim/estimation_limits_data.hpp"
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
@@ -360,8 +361,10 @@ TEST(CvBenchCells, SpinDependsOnlyOnTheSpeedInTheName) {
 // Everything a CV bench cell feeds the stack, besides suite-wide options that are
 // not filters. The noise seed (crc32 of the name) and path parameters
 // (options.path, in the name) follow from the name.
-using CellInputs = std::tuple<std::string, double, double, double, double>;
-CellInputs inputs(const cb::Cell &c) { return {c.layout, c.speed, c.yaw, c.spin, c.stagger}; }
+using CellInputs = std::tuple<std::string, double, double, double, double, double>;
+CellInputs inputs(const cb::Cell &c) {
+  return {c.layout, c.speed, c.yaw, c.spin, c.stagger, c.start_s};
+}
 std::map<std::string, CellInputs> by_name(const std::vector<cb::Cell> &cells) {
   std::map<std::string, CellInputs> out;
   for (const auto &c : cells)
@@ -381,10 +384,12 @@ TEST(CvBenchCells, DefaultSweepIsUnchanged) {
     std::vector<std::pair<std::string, CellInputs>> want;
     for (const std::string layout : {"flat", "staggered"}) {
       const double st = layout == "flat" ? 0 : -.1038846;
-      auto add = [&](const std::string &label, double speed, double yaw, double spin) {
-        want.push_back({layout + "-" + label + "-lateral-shooter0", {layout, speed, yaw, spin, st}});
+      auto add = [&](const std::string &label, double speed, double yaw, double spin,
+                     double start = 0) {
+        want.push_back({layout + "-" + label + "-lateral-shooter0",
+                        {layout, speed, yaw, spin, st, start}});
       };
-      add("stationary", 0, 0, 0);
+      add("stationary", 0, 0, 0, estimation && layout == "staggered" ? -2.4 : 0);
       if (estimation) add("stationary45", 0, 45, 0);
       add("speed0.5", .5, 0, 2);
       add("speed1", 1, 0, s1);
@@ -497,6 +502,33 @@ TEST(CvBenchCells, ShotOverridesKeepTheirMeaningUnderFilters) {
   for (double s : guard.saved.speeds) {
     cb::options.speeds = {s};
     for (const auto &[name, in] : by_name(cb::cells(false))) EXPECT_EQ(in, full.at(name)) << name;
+  }
+}
+
+// stationary_yaws only adds cells, each marked measured-only, with no limits to its name.
+TEST(CvBenchCells, TurnedTargetsAreExtraAndNeverLimited) {
+  OptionsGuard guard;
+  const auto standard = by_name(cb::cells(true));
+  for (const auto &c : cb::cells(true)) EXPECT_FALSE(c.measured_only) << c.name;
+  cb::options.stationary_yaws = {10, 20, 30};
+  std::map<std::string, CellInputs> turned;
+  for (const auto &c : cb::cells(true)) {
+    if (!c.measured_only) continue;
+    turned.emplace(c.name, inputs(c));
+    EXPECT_EQ(cb::LIMITS.count(c.name), 0u) << c.name;
+  }
+  std::map<std::string, CellInputs> want;
+  for (const std::string layout : {"flat", "staggered"})
+    for (const int yaw : {10, 20, 30})
+      want.emplace(layout + "-stationary" + std::to_string(yaw) + "-lateral-shooter0",
+                   CellInputs{layout, 0, yaw, 0, layout == "flat" ? 0 : -.1038846, 0});
+  EXPECT_EQ(turned, want);
+  want.insert(standard.begin(), standard.end());
+  EXPECT_EQ(by_name(cb::cells(true)), want);
+  EXPECT_EQ(cb::cells(false).size(), 10u);  // not the aiming bench
+  for (const auto &bad : std::vector<std::vector<double>>{{0}, {45}, {10, 10}, {10.0000001}}) {
+    cb::options.stationary_yaws = bad;
+    EXPECT_THROW(cb::cells(true), std::runtime_error);
   }
 }
 

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- The tracking bench can send plate normals as `roi_depth_node` would, from that node's own
+  solver on noisy keypoints, withheld when it can't resolve the flip: `normal_model:=node`.
+  **The default is still no normals, so a passing default run says nothing about how the tracker
+  uses them.** With `node`, six head-on still cells miss their yaw limit
+  ([Realsense_ROI_Depth_Rectifier#37](https://github.com/Thornbots/Realsense_ROI_Depth_Rectifier/issues/37)).
+  `normal_model:=analytic` replaces `emit_normal:=true`, and passing `emit_normal` is now an error.
+  `sim` now builds against OpenCV when `Realsense_ROI_Depth_Rectifier` is checked out.
+- `stationary_yaws:='10 20 30'` adds still targets turned that far to the tracking bench. They're
+  measurements only: off by default and never held to a limit.
+- The tracking bench's still staggered cell on the lateral path starts at y = -2.4 m again, where
+  its limits were recorded. Since each case began restarting its target it had sat at y = 0, with
+  one panel in view.
 - The drift suite caps the sim at 2x real time by default. Uncapped, a fast machine ran it
   at 3.8x, where `jerk_with_motion`'s typical error doubled, and all 5 runs failed once a bag
   recorder shared the machine. Pass `real_time_factor:=0` for the old behaviour; the ekf suite

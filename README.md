@@ -317,9 +317,32 @@ as on the aiming bench, and `process_noise_accel:=` sets the tracker's.
 the tracker's radius noise, initial radius and radius prior standard deviation;
 empty values use the node defaults declared in `target_tracker.cpp`.
 `log_innovations:=true` opts into the tracker's innovation diagnostics.
-`emit_normal:=true` sends plate normals
-([emulator model](#target-driver--cv-target-emulator)), `normal_flip_probability:=` mirrors some,
-and `use_measured_normal:=false` makes the tracker ignore them.
+**The default bench doesn't cover plate normals yet**: like the runs its limits came from, it
+sends none, so a pass says nothing about how the tracker uses them. `normal_model:=` turns
+them on:
+
+- `node` sends what `roi_depth_node` would. It puts 1 px noise on the four light-bar ends in
+  the robot's 960×540 colour stream, then runs that node's own solver, noise model and flip
+  check (compiled from the `Realsense_ROI_Depth_Rectifier` checkout). A normal whose two
+  solutions it can't tell apart is withheld, so on the placeholder plate about 40% arrive
+  head-on at 3 m and almost none at 45°. The pixel noise is drawn apart from the position
+  noise, though on the robot one causes much of the other.
+- `analytic` sends the [emulator's](#target-driver--cv-target-emulator) noisy normal without
+  that check, dropping only those that face away: about half head-on, nearly none at 45°. That's
+  better than the robot gets. Only here does `normal_flip_probability:=` mirror some.
+
+**With `node`, six head-on still cells fail their 0.02 rad yaw limit.** That's how the tracker
+uses normals, not a bench error
+([Realsense_ROI_Depth_Rectifier#37](https://github.com/Thornbots/Realsense_ROI_Depth_Rectifier/issues/37)).
+Once it's fixed we'll make `node` the default. `use_measured_normal:=false` makes the tracker
+ignore normals.
+
+`stationary_yaws:='10 20 30'` adds still targets turned that many degrees, as `stationary10`
+and so on. They're measurements only, with no limits. Compare them with normals on and off when
+changing the tracker: a head-on target alone can be passed by ignoring normals.
+
+The still `staggered` cell on the lateral path starts the target at y = -2.4 m, where
+its limits were recorded with two panels in view; every other cell starts at the middle.
 The [G.1 investigation](docs/cv-estimation-g1-2026-10-15.md#matched-radius-and-prior-trials)
 records the radius/prior screens and their full-matrix failures; no tuning
 default or estimation limit is changed by that checkpoint.
@@ -1735,8 +1758,10 @@ the placeholder plate at the D435's 615 px focal length, floored at
 pi, and about 0.05 rad at 45 degrees and 3 m. A noisy normal facing away from
 the camera is withheld, as the node drops that solve. With
 `normal_flip_probability` (0) the normal is replaced by IPPE's mirrored
-solution, reflected about the line of sight. `bench_world` takes the same
-parameters, drawn after its position noise so those draws are unchanged.
+solution, reflected about the line of sight. `bench_world` does the same with
+`normal_model:=analytic`, and runs the node's own solver with `normal_model:=node`
+([tracking bench](#run-the-tests)). It draws normals after its position noise, so
+those draws are unchanged.
 
 ### target_state_truth: the aiming bench's perfect knowledge
 

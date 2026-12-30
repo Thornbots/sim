@@ -23,6 +23,7 @@
 // see README.md for design rationale
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -62,6 +63,9 @@
 #include "std_srvs/srv/set_bool.hpp"
 #include "visualization_msgs/msg/marker_array.hpp"
 #include "sim/normal_noise_model.hpp"
+#ifdef SIM_HAVE_PLATE_POSE
+#include "sim/plate_normal.hpp"
+#endif
 
 namespace
 {
@@ -190,13 +194,14 @@ public:
         {"target_speed", 0.0}, {"spin_hz", 0.0}, {"center_x", 3.0}, {"center_y", 0.0},
         {"half_width", 2.4}, {"path_angle_deg", 0.0}, {"target_z", 0.3},
         {"max_accel", 6.0}, {"max_spin_accel", 20.0},
+        {"start_s", 0.0},  // where on its path (m from the middle) a case starts the target
         // Detections (cv_target_emulator.py), read live.
         {"noise_pos_stddev", 0.005}, {"noise_depth_range_coeff", 0.0036},
         {"noise_lateral_rad", 0.003}, {"dropout_probability", 0.03},
         {"publish_latency_s", 0.06}, {"camera_latency_s", 0.0},
         {"blackout_period_s", 0.0}, {"blackout_s", 0.0},
         {"panel_radius_x", 0.253729}, {"panel_radius_y", 0.249716}, {"panel_stagger_m", 0.0},
-        // Plate normals, when emit_normal: as cv_target_emulator's.
+        // Plate normals, per normal_model. The flip is the analytic model's only.
         {"normal_keypoint_px_std", 1.0}, {"normal_yaw_std_floor_rad", 0.03},
         {"normal_flip_probability", 0.0},
         // Each case: detections off this long while the head aims at the
@@ -209,7 +214,26 @@ public:
       live_[name] = declare_parameter(name, value);
     }
     detections_enabled_ = declare_parameter("detections_enabled", true);
-    emit_normal_ = declare_parameter("emit_normal", false);
+    // none: no normals. analytic: cv_target_emulator's, noisy, dropped only if facing away.
+    // node: roi_depth_node's solver, which withholds normals it can't resolve.
+    const auto normal_model = declare_parameter("normal_model", std::string("none"));
+    if (normal_model == "node") {
+      normal_model_ = NormalModel::kNode;
+    } else if (normal_model == "analytic") {
+      normal_model_ = NormalModel::kAnalytic;
+    } else if (normal_model != "none") {
+      throw std::invalid_argument("normal_model must be none, analytic or node");
+    }
+    if (normal_model_ == NormalModel::kNode) {
+#ifndef SIM_HAVE_PLATE_POSE
+      throw std::runtime_error("normal_model node needs sim built beside "
+              "Realsense_ROI_Depth_Rectifier");
+#endif
+      // roi_depth_node refuses to start on this too.
+      if (!(live_["normal_keypoint_px_std"] > 0.0)) {
+        throw std::invalid_argument("normal_model node needs normal_keypoint_px_std > 0");
+      }
+    }
     // Setting it jumps the target to this yaw at the commanded spin rate,
     // and each case starts there.
     declare_parameter("target_yaw", 0.0);
@@ -787,7 +811,7 @@ private:
     case_n0_ = n_;
     noise_key_ = mix(seed_, static_cast<uint64_t>(case_seed));
     target_yaw_ = case_yaw_;
-    s_ = 0.0;
+    s_ = clamp(live_["start_s"], -live_["half_width"], live_["half_width"]);
     direction_ = 1.0;
     vs_ = std::min(live_["target_speed"],
         std::sqrt(2.0 * live_["max_accel"] * live_["half_width"]));
@@ -1090,7 +1114,24 @@ private:
       d.depth_m = c.x();
       d.confidence = 1.0;
       d.class_id = class_id_;
-      if (emit_normal_) {
+      if (normal_model_ == NormalModel::kNode) {
+#ifdef SIM_HAVE_PLATE_POSE
+        // Drawn after the position noise, so those draws match runs without normals.
+        const double px_std = live_["normal_keypoint_px_std"];
+        std::array<double, 8> pixel_noise;
+        for (double & px : pixel_noise) {px = px_std * unit(rng);}
+        const auto measured = sim::measure_plate_normal(
+          rel, rot.transpose() * p.right, rot.transpose() * p.up, pixel_noise, px_std,
+          live_["normal_yaw_std_floor_rad"]);
+        if (measured) {
+          d.normal.x = measured->normal.x();
+          d.normal.y = measured->normal.y();
+          d.normal.z = measured->normal.z();
+          d.has_normal = true;
+          d.normal_yaw_std = measured->yaw_std;
+        }
+#endif
+      } else if (normal_model_ == NormalModel::kAnalytic) {
         // Drawn after the position noise, so those draws match runs without normals.
         const double yaw_std = sim::plate_normal_yaw_std(p.normal, to_cam, range,
           live_["normal_keypoint_px_std"], live_["normal_yaw_std_floor_rad"]);
@@ -1240,7 +1281,8 @@ private:
   int substeps_;
   std::map<std::string, double> live_;  // changed at runtime by the bench
   bool detections_enabled_;
-  bool emit_normal_ = false;
+  enum class NormalModel {kNone, kAnalytic, kNode};
+  NormalModel normal_model_ = NormalModel::kNone;
   double frame_rate_hz_, hfov_, vfov_, range_near_, range_far_, view_half_angle_;
   int64_t class_id_;
   int image_width_, image_height_;

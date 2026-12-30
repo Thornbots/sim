@@ -107,6 +107,20 @@ ament_target_dependencies(bench_world
   tf2_ros visualization_msgs)
 install(TARGETS bench_world DESTINATION lib/${PROJECT_NAME})
 
+# The tracking bench's normal_model:=node runs roi_depth_node's own solver, compiled
+# from the checkout (never copied); without it that model refuses to start.
+set(PLATE_POSE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../Realsense_ROI_Depth_Rectifier/src")
+if(EXISTS "${PLATE_POSE_DIR}/plate_pose.cpp")
+  find_package(OpenCV REQUIRED COMPONENTS core calib3d)
+  add_library(plate_normal STATIC src/plate_normal.cpp "${PLATE_POSE_DIR}/plate_pose.cpp")
+  target_compile_features(plate_normal PUBLIC cxx_std_17)
+  target_include_directories(plate_normal PUBLIC include
+    PRIVATE "${PLATE_POSE_DIR}" ${OpenCV_INCLUDE_DIRS})
+  target_link_libraries(plate_normal PUBLIC Eigen3::Eigen PRIVATE ${OpenCV_LIBS})
+  target_link_libraries(bench_world plate_normal)
+  target_compile_definitions(bench_world PRIVATE SIM_HAVE_PLATE_POSE)
+endif()
+
 add_library(panel_renderer STATIC src/panel_renderer.cpp)
 target_compile_features(panel_renderer PUBLIC cxx_std_17)
 target_include_directories(panel_renderer PUBLIC include)
@@ -548,6 +562,13 @@ if(BUILD_TESTING)
   ament_add_gtest(test_normal_noise_model test/cpp/test_normal_noise_model.cpp)
   target_include_directories(test_normal_noise_model PRIVATE include)
   target_link_libraries(test_normal_noise_model Eigen3::Eigen)
+  if(TARGET plate_normal)
+    ament_add_gtest(test_plate_normal test/cpp/test_plate_normal.cpp)
+    target_link_libraries(test_plate_normal plate_normal)
+  endif()
+  ament_add_pytest_test(sim_tracking_bench_inputs test/test_tracking_bench_inputs.py TIMEOUT 30
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    ENV "PYTEST_ADDOPTS=-p no:anyio")
   ament_add_gtest(test_follow_camera test/cpp/test_follow_camera.cpp)
   target_include_directories(test_follow_camera PRIVATE include)
   target_link_libraries(test_follow_camera gz-math::gz-math)
@@ -648,6 +669,12 @@ if(BUILD_TESTING)
   target_link_libraries(test_bench_world_pacing suite_support)
   ament_target_dependencies(test_bench_world_pacing
     rclcpp rosgraph_msgs std_msgs std_srvs)
+  ament_add_gtest(test_bench_world_normals test/cpp/test_bench_world_normals.cpp TIMEOUT 120)
+  add_dependencies(test_bench_world_normals bench_world)
+  target_compile_definitions(test_bench_world_normals PRIVATE
+    BENCH_WORLD_EXE="$<TARGET_FILE:bench_world>" $<$<TARGET_EXISTS:plate_normal>:SIM_HAVE_PLATE_POSE>)
+  target_link_libraries(test_bench_world_normals suite_support)
+  ament_target_dependencies(test_bench_world_normals rclcpp dji_serial_bridge)
   ament_add_gtest(test_scan_schedule test/cpp/test_scan_schedule.cpp TIMEOUT 90)
   add_dependencies(test_scan_schedule scan_odom_gate)
   target_compile_definitions(test_scan_schedule PRIVATE
