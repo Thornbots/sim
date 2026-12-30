@@ -14,6 +14,9 @@
 
 #include "sim/suite_timing.hpp"
 #include <gtest/gtest.h>
+#include <sstream>
+#include <string>
+#include <vector>
 namespace {
 namespace timing = sim::suite_timing;
 class SuiteTiming : public testing::Test {
@@ -70,6 +73,41 @@ TEST_F(SuiteTiming, RtfUsesOnlySimTimedSpans) {
   EXPECT_EQ(lines[0].rfind("s:", 0), 0U);
   EXPECT_EQ(lines[2].substr(lines[2].size() - 4), "2.00");
   EXPECT_NE(lines.back().find("total"), std::string::npos);
+}
+TEST_F(SuiteTiming, NestedPhaseHasItsColumnAndCountsOnce) {
+  {
+    timing::Suite suite("s");
+    {
+      timing::Phase bringup("bringup");
+      wall += 10;
+      timing::set_sim_clock([this] { return sim; });
+      sim = 1;
+      {
+        timing::Phase ingress("ingress");
+        wall += 4;
+        sim += 8;
+      }
+      wall += 2;
+      sim += 4;
+    }
+    timing::Case test("c");
+    wall += 6;
+    sim += 12;
+  }
+  const auto lines = timing::report();
+  ASSERT_EQ(lines.size(), 5U);
+  EXPECT_NE(lines[1].find("scored   ingress  teardown"), std::string::npos) << lines[1];
+  const auto fields = [](const std::string &text) {
+    std::istringstream in(text);
+    std::vector<std::string> out;
+    for (std::string field; in >> field;) out.push_back(field);
+    return out;
+  };
+  // Bring-up without its ingress, ingress, total, RTF.
+  EXPECT_EQ(fields(lines[2]),
+            (std::vector<std::string>{"(setup)", "12.0", "4.0", "16.0", "2.00"}));
+  EXPECT_EQ(fields(lines.back()),
+            (std::vector<std::string>{"total", "12.0", "6.0", "4.0", "22.0", "2.00"}));
 }
 TEST_F(SuiteTiming, ReportEmptyBeforeAnyCase) {
   EXPECT_TRUE(timing::report().empty());

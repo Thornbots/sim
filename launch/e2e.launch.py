@@ -114,6 +114,8 @@ def _sim(context):
     spawn = {'x': str(start[0]), 'y': str(start[1]), 'yaw': str(SPAWN_YAW)}
     if config['route_team'] == 'red' and config['stage'] != 'mcb_route':
         raise ValueError('route_team:=red is only supported by stage:=mcb_route')
+    if config['nav_planner'] == 'nav2' and config['stage'] != 'mcb_route':
+        raise ValueError('nav_planner:=nav2 is only supported by stage:=mcb_route')
     view = 'e2e-parked' if config['stage'] == 'mcb_parked' else 'e2e'
     share = get_package_share_directory('sim')
     return [IncludeLaunchDescription(
@@ -300,7 +302,7 @@ def _barrier_nodes(stage, lidar_tracker=False):
 SUITE_OPTIONS = {
     'run_tests', 'stage', 'backend', 'speeds', 'paths', 'pose_latency_s', 'real_time_factor',
     'duration', 'log_dir', 'headless', 'projectile_balls', 'armor_hit_blinks', 'firmware_fixes',
-    'lockstep', 'pytest_args', 'route_team'}
+    'lockstep', 'pytest_args', 'route_team', 'nav_planner'}
 STACK_ARGS = {
     'amcl_seed', 'red_delay_s', 'detector_seed', 'detector_noise', 'enable_lidar_tracker',
     'lidar_looks', 'firmware_binary', 'foxglove',
@@ -329,10 +331,13 @@ def _tests(context, defaults):
                                            'duration'}) if route else []
     if ignored:
         raise RuntimeError(f"stage:=mcb_route does not support {', '.join(ignored)}")
+    route_only = [] if route else _changed(context, defaults, {'route_team', 'nav_planner'})
+    if route_only:
+        raise RuntimeError(f"only stage:=mcb_route supports {', '.join(route_only)}")
     cmd = [*suite_command('route_suite' if route else 'e2e_suite'), '--stage', config['stage'],
            '--backend', config['backend']]
     if route:
-        cmd += ['--team', config['route_team']]
+        cmd += ['--team', config['route_team'], '--planner', config['nav_planner']]
     for arg, opt in (('speeds', '--e2e-speeds'), ('paths', '--e2e-paths'),
                      ('pose_latency_s', '--pose-latency-s'),
                      ('real_time_factor', '--real-time-factor'),
@@ -414,7 +419,7 @@ def generate_launch_description():
         output='screen',
         arguments=[f'/model/{OPPONENT}/path@nav_msgs/msg/Odometry]gz.msgs.Odometry'],
         remappings=[(f'/model/{OPPONENT}/path', path_topic)],
-        parameters=[{'use_sim_time': True}])
+        parameters=[{'use_sim_time': False}])
     # The hosted firmware parked (DrivetrainStopCommand) on a pty, as
     # auto.launch.py starts the bridge and relay with real_hardware:=true.
     marks = LaunchConfiguration('producer_chains')
@@ -438,17 +443,29 @@ def generate_launch_description():
                      'raw_odom_ack_topic': PythonExpression([
                          "'/sim/e2e/relay_odom' if '", marks, "' == 'true' else ''"])}])
     # auto.launch.py starts waypoint_nav only with real_hardware:=true, like the relay.
+    nav_config = os.path.join(get_package_share_directory('thornbots_nav'), 'config')
     waypoint_nav = Node(
         package='thornbots_nav', executable='waypoint_nav', name='waypoint_nav', output='screen',
         additional_env=udp_env(),
-        parameters=[os.path.join(get_package_share_directory('thornbots_nav'), 'config',
-                                 'route.yaml'), {
+        parameters=[os.path.join(nav_config, 'route.yaml'),
+                    os.path.join(nav_config, 'nav2.yaml'), {
                                      'use_sim_time': True,
+                                     'planner': LaunchConfiguration('nav_planner'),
+                                     'planning_map_dir': os.path.join(
+                                         get_package_share_directory('sentry_localization'),
+                                         'map'),
                                      **RELIABLE_CLOCK,
                                      'epoch_zero_ready': ParameterValue(marks, value_type=bool),
                                      'nav_goal_none_topic': PythonExpression([
                                          "'/sim/e2e/nav_goal_none' if '", marks,
                                          "' == 'true' else ''"])}])
+    # No name: it would rename every node in the process.
+    nav2_planner = Node(
+        package='thornbots_nav', executable='nav2_planner_host', output='screen',
+        additional_env=udp_env(),
+        condition=IfCondition(PythonExpression([
+            "'", LaunchConfiguration('nav_planner'), "' == 'nav2'"])),
+        parameters=[os.path.join(nav_config, 'nav2.yaml'), {'use_sim_time': True}])
 
     robot = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
@@ -507,7 +524,7 @@ def generate_launch_description():
     uart_start = RegisterEventHandler(OnProcessExit(
         target_action=uart_ready,
         on_exit=lambda event, context: [
-            bridge, mcb_relay, waypoint_nav] if event.returncode == 0 else [
+            bridge, mcb_relay, waypoint_nav, nav2_planner] if event.returncode == 0 else [
             OpaqueFunction(function=lambda context: finish_suite(
                 event, context, 'MCB UART readiness')
                            if _is_true(context, 'deterministic_epoch_zero') else [
@@ -630,7 +647,7 @@ def generate_launch_description():
                     name=f'path_bridge_{name}', output='screen',
                     arguments=[f'/model/{name}/path@nav_msgs/msg/Odometry]gz.msgs.Odometry'],
                     remappings=[(f'/model/{name}/path', topic)],
-                    parameters=[{'use_sim_time': True}])]
+                    parameters=[{'use_sim_time': False}])]
         robot_bringup = robot
         producers = _is_true(context, 'producer_chains')
         start_pose = f'[{_start(context)[0]}, {_start(context)[1]}, 0.0]'
@@ -801,6 +818,8 @@ def generate_launch_description():
                                           'mcb_route: the field route over two games'),
         DeclareLaunchArgument('route_team', default_value='blue', choices=['red', 'blue'],
                               description='mcb_route only may run red'),
+        DeclareLaunchArgument('nav_planner', default_value='fixed', choices=['fixed', 'nav2'],
+                              description='thornbots_nav planner, for mcb_route only'),
         DeclareLaunchArgument('firmware_fixes', default_value='true',
                               description='Deprecated: the native MCB runs its checked-out code'),
         DeclareLaunchArgument('firmware_binary', default_value='',

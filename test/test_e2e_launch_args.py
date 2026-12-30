@@ -110,3 +110,15 @@ def test_the_scan_chain_follows_the_lidar_the_model_defines(e2e):
     chain = e2e.PRODUCER_CHAINS['scan']
     assert chain['period_s'] == e2e.LIDAR_PERIOD_S
     assert chain['follow_acks']
+
+
+def test_the_nav2_planner_reaches_the_route_suite_only(e2e):
+    command = suite_command(e2e, stage='mcb_route', nav_planner='nav2')
+    assert command[command.index('--planner') + 1] == 'nav2'
+
+
+@pytest.mark.parametrize('stage', ['mcb_parked', 'mcb_drive', 'mcb_match'])
+@pytest.mark.parametrize('name, value', [('nav_planner', 'nav2'), ('route_team', 'red')])
+def test_other_stages_refuse_the_route_arguments(e2e, stage, name, value):
+    with pytest.raises(RuntimeError, match=name):
+        suite_command(e2e, stage=stage, **{name: value})

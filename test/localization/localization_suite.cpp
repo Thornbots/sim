@@ -22,9 +22,11 @@
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/joint_state.hpp"
 #include "sensor_msgs/msg/laser_scan.hpp"
+#include "sim/combat.hpp"
 #include "sim/drift_score.hpp"
 #include "sim/gazebo_helpers.hpp"
 #include "sim/field.hpp"
+#include "sim/field_clearance.hpp"
 #include "sim/match_scenario.hpp"
 #include "sim/process.hpp"
 #include "sim/suite_timing.hpp"
@@ -33,6 +35,7 @@
 #include "tf2_ros/buffer.h"
 #include "tf2_ros/transform_listener.h"
 #include <algorithm>
+#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <array>
 #include <cctype>
 #include <chrono>
@@ -82,6 +85,15 @@ constexpr double kLoopSide = 2.0;
 std::array<Leg, 4> loop_legs() {
   const double s = options.speed, d = kLoopSide / s;
   return {{{0.0, -s, d}, {s, 0.0, d}, {0.0, s, d}, {-s, 0.0, d}}};
+}
+// The corner leg i ends at, in the frame of Helper::truth (spawn-relative when mapping).
+Point loop_corner(size_t i) {
+  constexpr double kSide[4][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
+  const bool booted = options.backend == "mapping";
+  return {sim::field::kLoopCentre[0] - (booted ? options.spawn_x : 0.0) +
+              kSide[i % 4][0] * kLoopSide / 2,
+          sim::field::kLoopCentre[1] - (booted ? options.spawn_y : 0.0) +
+              kSide[i % 4][1] * kLoopSide / 2};
 }
 std::string fixed(double value, int precision = 4) {
   std::ostringstream out;
@@ -175,6 +187,7 @@ public:
                                  1 - 2 * (q.y * q.y + q.z * q.z));
           yaw_range[0] = std::min(yaw_range[0], truth_yaw);
           yaw_range[1] = std::max(yaw_range[1], truth_yaw);
+          track_posture(msg->pose.pose, rclcpp::Time(msg->header.stamp).seconds());
         });
     joint_sub = create_subscription<sensor_msgs::msg::JointState>(
         "/sim/raw_joint_states", 10,
@@ -357,6 +370,16 @@ public:
   void reset_yaw_range() {
     yaw_range = {INFINITY, -INFINITY, 0};
     head_range = {INFINITY, -INFINITY, 0};
+    reset_posture();
+  }
+  void reset_posture() { posture = {}; }
+  // Diagnostic only: a robot pressed against a wall tilts, and its lidar with it.
+  std::string posture_summary() const {
+    std::string text = "max tilt " + fixed(posture.tilt * 180 / kPi, 1) + " deg";
+    if (!std::isfinite(posture.gap)) return text + ", no wall within reach";
+    return text + ", min wall gap " + fixed(posture.gap, 3) + " m at (" +
+           fixed(posture.at[0], 2) + ", " + fixed(posture.at[1], 2) + ")" +
+           (posture.gap < sim::field::kContactMargin ? ", WALL CONTACT" : "");
   }
   std::string yaw_ranges() {
     const auto fmt = [](const Pose &range) {
@@ -364,17 +387,14 @@ public:
                                  : fixed(range[0] * 180 / kPi, 2) + ".." +
                                        fixed(range[1] * 180 / kPi, 2) + " deg";
     };
-    return "true yaw " + fmt(yaw_range) + ", head yaw " + fmt(head_range);
+    return "true yaw " + fmt(yaw_range) + ", head yaw " + fmt(head_range) + ", " +
+           posture_summary();
   }
   void drive(double vx, double vy, double duration, double accel = -1.0) {
     if (accel < 0.0) {
       accel = options.accel;
     }
-    const double speed = std::hypot(vx, vy), period = 0.1;
-    double safety = now_s() + std::max(duration * 3.0, duration + 5.0);
-    if (accel != 0.0) {
-      safety += 2 * std::sqrt(speed * duration / accel);
-    }
+    const double speed = std::hypot(vx, vy);
     if (speed <= 1e-6 || !wait_truth()) {
       geometry_msgs::msg::Twist msg;
       msg.linear.x = vx;
@@ -388,8 +408,16 @@ public:
       spin_for(0.2);
       return;
     }
-    const Point target{(*truth)[0] + vx * duration,
-                       (*truth)[1] + vy * duration};
+    drive_to({(*truth)[0] + vx * duration, (*truth)[1] + vy * duration}, speed, accel);
+  }
+  // `target` is in the frame of `truth`, which must have arrived.
+  void drive_to(const Point &target, double speed, double accel) {
+    constexpr double period = 0.1;
+    const double duration = distance(target, *truth) / speed;
+    double safety = now_s() + std::max(duration * 3.0, duration + 5.0);
+    if (accel != 0.0) {
+      safety += 2 * std::sqrt(speed * duration / accel);
+    }
     double speed_cmd = 0.0;
     while (now_s() < safety) {
       const double dx = target[0] - (*truth)[0], dy = target[1] - (*truth)[1],
@@ -413,16 +441,35 @@ public:
     }
     if (now_s() >= safety) {
       RCLCPP_WARN(get_logger(),
-                  "drive(%g, %g, %g): hit safety cap %.3fm short of intended "
+                  "drive: hit safety cap %.3fm short of intended "
                   "endpoint (%.3f, %.3f)",
-                  vx, vy, duration, distance(target, *truth), target[0],
-                  target[1]);
+                  distance(target, *truth), target[0], target[1]);
     }
     command->publish(geometry_msgs::msg::Twist{});
     spin_for(0.2);
   }
 
 private:
+  struct Posture {
+    double tilt = 0.0, gap = INFINITY;  // rad, m
+    Point at{};                         // field position of the smallest gap
+  } posture;
+  sim::field::ClearanceMap walls{ament_index_cpp::get_package_share_directory("sim")};
+  double gap_stamp = -1.0;
+  void track_posture(const geometry_msgs::msg::Pose &pose, double stamp) {
+    const auto &q = pose.orientation;
+    posture.tilt = std::max(posture.tilt, std::acos(std::clamp(
+        1.0 - 2.0 * (q.x * q.x + q.y * q.y), -1.0, 1.0)));
+    if (std::abs(stamp - gap_stamp) < 0.05) return;  // the gap costs more than the tilt
+    gap_stamp = stamp;
+    const auto &p = pose.position;
+    const double gap = walls.clearance(sim::combat::pose_matrix(
+        {p.x, p.y, p.z}, Eigen::Quaterniond(q.w, q.x, q.y, q.z))).distance;
+    if (gap < posture.gap) {
+      posture.gap = gap;
+      posture.at = {p.x, p.y};
+    }
+  }
   void check_scan(const sensor_msgs::msg::LaserScan &scan) {
     const bool valid = scan.ranges.size() == 720 &&
         scan.intensities.size() == scan.ranges.size() &&
@@ -1037,6 +1084,7 @@ void jerk_with_motion(Scenario &sc) {
       continue;
     }
     sc.log(edge + " before jerk = " + pose_string(*before));
+    helper.reset_posture();
     const auto response = helper.trigger("/pose_emulator/trigger_jerk");
     const auto dx_start = response.find("dx="), dy_start = response.find("dy=");
     if (dx_start == std::string::npos || dy_start == std::string::npos) {
@@ -1050,14 +1098,10 @@ void jerk_with_motion(Scenario &sc) {
     const double magnitude = std::hypot(dx, dy);
     sc.log("trigger_jerk called, actual applied (dx, dy) = (" + fixed(dx) +
            ", " + fixed(dy) + "), |jerk| = " + fixed(magnitude) + " m");
-    const auto leg = loop_legs()[static_cast<size_t>(trial - 1) % 4];
-    const double x = leg[0] * leg[2] - dx, y = leg[1] * leg[2] - dy,
-                 dist = std::hypot(x, y);
-    if (dist < 1e-6) {
-      helper.drive(0, 0, 0);
-    } else {
-      helper.drive(4 * x / dist, 4 * y / dist, dist / 4);
-    }
+    // A fixed corner: `truth` can still be the sample from before the teleport, and a
+    // target computed from it ends one jerk outside the loop, against the Central Wall.
+    const Point corner = loop_corner(static_cast<size_t>(trial - 1));
+    helper.drive_to(corner, 4.0, options.accel);
     const auto p = helper.correction(5.0);
     const double delta = p ? distance(xy(*p), xy(*before)) : 0.0;
     if (p) {
@@ -1072,6 +1116,8 @@ void jerk_with_motion(Scenario &sc) {
     const auto moving_error = truth_error(helper);
     helper.spin_for(1.0);
     const auto error = truth_error(helper);
+    sc.log("corner (" + fixed(corner[0], 2) + ", " + fixed(corner[1], 2) + ") missed by " +
+           fixed(distance(corner, *helper.truth), 3) + " m, " + helper.posture_summary());
     sc.log("truth error on arrival " + (moving_error ? fixed(*moving_error) : "None") +
            " m, after 1 s " + (error ? fixed(*error) : "None") + " m");
     const double limit = sim::drift::jerk_limit(magnitude);
@@ -1303,6 +1349,120 @@ void scan_degraded(Scenario &sc) {
   const auto errors = log_errors(stack->log_text());
   sc.result(ok && errors.empty(), "max truth error " + text + ", log_errors=" +
                                       std::to_string(errors.size()));
+}
+// Opt-in: the MCB reboots mid-leg, so /odom goes silent and restarts at zero. Scores
+// rf2o's own displacement against truth; what AMCL and the relay do then is only logged.
+void reboot_after_silence(Scenario &sc, double silence_s) {
+  constexpr double kSpeed = 2.0, kLimit = 0.20;
+  auto stack = run_stack(false);
+  auto &helper = *stack->helper;
+  if (!ready(sc, helper)) return;
+  std::optional<Pose> correction;
+  if (!correction_ready(sc, helper, correction)) return;
+  reposition(helper);
+  helper.spin_for(1.0);
+  helper.set_params("/pose_emulator/set_parameters",
+                    {rclcpp::Parameter("odom_reboot_silence_s", silence_s)});
+  struct Sample { double t; Point p; };
+  std::vector<Sample> truth, scan, odom;
+  const auto record = [&](const char *topic, std::vector<Sample> &out) {
+    return helper.create_subscription<nav_msgs::msg::Odometry>(
+        topic, 200, [&out](nav_msgs::msg::Odometry::ConstSharedPtr msg) {
+          out.push_back({rclcpp::Time(msg->header.stamp).seconds(),
+                         {msg->pose.pose.position.x, msg->pose.pose.position.y}});
+        });
+  };
+  const auto truth_sub = record("/sim/raw_odom", truth);
+  const auto scan_sub = record("/scan_odom", scan);
+  const auto odom_sub = record("/odom", odom);
+  const auto reboot = helper.create_client<std_srvs::srv::Trigger>("/pose_emulator/trigger_reboot");
+  if (!reboot->wait_for_service(std::chrono::seconds(10))) {
+    sc.result(false, "/pose_emulator/trigger_reboot not available");
+    return;
+  }
+  helper.spin_for(0.5);
+  if (!helper.truth || scan.empty() || truth.empty() || odom.empty()) {
+    sc.result(false, "missing truth, /scan_odom or /odom");
+    return;
+  }
+  const Sample scan_start = scan.back();
+  const Point start = *helper.truth;
+  bool asked = false;
+  // 0.6 m into the first leg, while drive() is still commanding full speed.
+  const auto trigger_sub = helper.create_subscription<nav_msgs::msg::Odometry>(
+      "/sim/raw_odom", 10, [&](nav_msgs::msg::Odometry::ConstSharedPtr) {
+        if (asked || !helper.truth || distance(*helper.truth, start) < 0.6) return;
+        asked = true;
+        reboot->async_send_request(std::make_shared<std_srvs::srv::Trigger::Request>());
+      });
+  for (int i = 0; i < 6; ++i) {
+    const auto leg = loop_legs()[static_cast<size_t>(i) % 4];
+    helper.drive(leg[0] * kSpeed / options.speed, leg[1] * kSpeed / options.speed,
+                 kLoopSide / kSpeed);
+  }
+  helper.spin_for(1.0);
+  // The restart: the largest /odom step, which must span the silence to be the fault.
+  double back = -1.0, step = 0.0, silence = 0.0;
+  for (size_t i = 1; i < odom.size(); ++i) {
+    const double moved = distance(odom[i].p, odom[i - 1].p);
+    if (moved > step) {
+      step = moved;
+      back = odom[i].t;
+      silence = odom[i].t - odom[i - 1].t;
+    }
+  }
+  const auto truth_at = [&](double t) -> std::optional<Point> {
+    const auto after = std::lower_bound(truth.begin(), truth.end(), t,
+        [](const Sample &s, double value) { return s.t < value; });
+    if (after == truth.end() || after == truth.begin()) return std::nullopt;
+    const auto before = after - 1;
+    const double f = (t - before->t) / (after->t - before->t);
+    return Point{before->p[0] + f * (after->p[0] - before->p[0]),
+                 before->p[1] + f * (after->p[1] - before->p[1])};
+  };
+  const auto origin = truth_at(scan_start.t);
+  double before = 0.0, worst = 0.0, last = NAN, end = 0.0;
+  int scored = 0;
+  for (const auto &s : scan) {
+    const auto t = truth_at(s.t);
+    if (!origin || !t || s.t < scan_start.t) continue;
+    const double miss = std::hypot((s.p[0] - scan_start.p[0]) - ((*t)[0] - (*origin)[0]),
+                                   (s.p[1] - scan_start.p[1]) - ((*t)[1] - (*origin)[1]));
+    if (s.t < back - silence) {
+      before = std::max(before, miss);
+    } else if (s.t >= back) {
+      worst = std::max(worst, miss);
+      last = miss;
+      end = s.t;
+      ++scored;
+    }
+  }
+  const auto map_error = truth_error(helper);
+  sc.log("/odom silent " + fixed(silence, 2) + " s, then stepped " + fixed(step, 2) + " m");
+  sc.log("/scan_odom error: before " + fixed(before) + " m, worst after " + fixed(worst) +
+         " m, last " + fixed(last) + " m over " + std::to_string(scored) + " scans");
+  sc.log("not scored: map->root truth error at the end = " +
+         (map_error ? fixed(*map_error) + " m" : "unavailable") + ", log_errors=" +
+         std::to_string(log_errors(stack->log_text()).size()));
+  const bool faulted = asked && step > 2.0 && silence >= silence_s;
+  sc.result(faulted && scored >= 20 && end - back > 2.0 && last < kLimit,
+            std::string(faulted ? "" : "the reboot was not reproduced; ") +
+                "/scan_odom missed truth's displacement by " + fixed(last) + " m after a reboot at " +
+                fixed(kSpeed, 1) + " m/s and " + fixed(silence_s, 1) + " s silent (limit " +
+                fixed(kLimit, 2) + " m)");
+}
+void reboot_while_driving(Scenario &sc) {
+  if (!options.rf2o || options.backend != "amcl") {
+    sc.result(false, "reboot_while_driving requires use_rf2o:=true backend:=amcl");
+    return;
+  }
+  // The shorter silence is the harder case: the step then reads as a speed no match can correct.
+  bool passed = true;
+  for (const double silence_s : {0.3, 1.0}) {
+    reboot_after_silence(sc, silence_s);
+    passed = passed && sc.passed;
+  }
+  sc.passed = passed;
 }
 struct Stats {
   double mean, rms, maximum;
@@ -1617,6 +1777,8 @@ TEST_P(DriftSuite, Scenario) {
       parked_push(sc);
     } else if (name == "long_park_patrol") {
       long_park_patrol(sc);
+    } else if (name == "reboot_while_driving") {
+      reboot_while_driving(sc);
     } else {
       cornering(sc,
                 name == "drift_correction_obstacle" ? "box"
@@ -1901,7 +2063,8 @@ void parse_options(int &argc, char **argv) {
   if (!options.scenario.empty()) {
     if (std::find(scenario_names.begin(), scenario_names.end(),
                   options.scenario) == scenario_names.end() &&
-        options.scenario != "long_park_patrol") {
+        options.scenario != "long_park_patrol" &&
+        options.scenario != "reboot_while_driving") {
       throw std::invalid_argument("unknown --scenario: " + options.scenario);
     }
     scenario_names = {options.scenario};
