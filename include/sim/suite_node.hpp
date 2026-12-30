@@ -27,11 +27,15 @@
 namespace sim {
 class SimTimeNode : public rclcpp::Node {
 public:
+  // A reliable clock is also latched: a held clock isn't sent again, so a node the clock
+  // bridge meets late would otherwise never see it.
   explicit SimTimeNode(const std::string &name, bool reliable_clock = false)
       : Node(name, rclcpp::NodeOptions().parameter_overrides({
                        rclcpp::Parameter("use_sim_time", true),
                        rclcpp::Parameter("qos_overrides./clock.subscription.reliability",
-                                         reliable_clock ? "reliable" : "best_effort")})) {
+                                         reliable_clock ? "reliable" : "best_effort"),
+                       rclcpp::Parameter("qos_overrides./clock.subscription.durability",
+                                         reliable_clock ? "transient_local" : "volatile")})) {
     executor_.add_node(get_node_base_interface());
   }
   template <class Stamp> static double stamp_s(const Stamp &stamp) {
