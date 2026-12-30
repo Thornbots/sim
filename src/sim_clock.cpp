@@ -132,6 +132,7 @@ struct Gate
   int64_t period_ns;
   std::optional<int64_t> last_ns;
   bool live = false;
+  std::optional<Clock::time_point> handover_since;
 };
 }  // namespace
 
@@ -147,6 +148,7 @@ public:
     const auto pace_topics = declare_parameter<std::vector<std::string>>(
       "pace_topics", std::vector<std::string>{""});
     max_wait_s_ = declare_parameter("max_wait_s", 0.5);
+    handover_wait_s_ = declare_parameter("handover_wait_s", 0.0);
     publisher_ = create_publisher<rosgraph_msgs::msg::Clock>("/clock", 10);
     last_wall_ = Clock::now();
 
@@ -180,9 +182,8 @@ public:
             std::lock_guard<std::mutex> lock(mutex_);
             pending_ready_.erase(topic);
             ready_ = pending_ready_.empty();
-            if (ready_) {
-              condition_.notify_one();
-            }
+            ++ready_epoch_;
+            condition_.notify_one();
           }));
       }
     }
@@ -242,15 +243,53 @@ public:
       bool idle;
       {
         std::unique_lock<std::mutex> lock(mutex_);
-        const auto deadline = Clock::now() + std::chrono::duration<double>(max_wait_s_);
+        auto deadline = Clock::now() + std::chrono::duration<double>(max_wait_s_);
+        uint64_t seen_epoch = ready_epoch_;
         auto waiting = blocking();
-        while (!waiting.empty() && Clock::now() < deadline) {
+        while (!waiting.empty() && rclcpp::ok()) {
+          const auto now = Clock::now();
+          bool in_handover = false;
           for (const auto & topic : waiting) {
+            auto & gate = gates_.at(topic);
             if (count_publishers(topic) == 0) {
-              gates_.at(topic).live = false;
+              if (handover_wait_s_ <= 0.0) {
+                gate.live = false;
+              } else {
+                if (!gate.handover_since) {
+                  gate.handover_since = now;
+                }
+                if (std::chrono::duration<double>(now - *gate.handover_since).count() >=
+                  handover_wait_s_)
+                {
+                  gate.live = false;
+                  gate.handover_since.reset();
+                  RCLCPP_WARN(get_logger(),
+                    "sim_clock: %s publisher gone for %g s, no longer pacing on it",
+                    topic.c_str(), handover_wait_s_);
+                } else {
+                  in_handover = true;
+                }
+              }
+            } else {
+              if (gate.handover_since && ready_epoch_ != seen_epoch) {
+                gate.handover_since.reset();
+                // Step one tick past the held deadline so the new scorer receives its first tick.
+                gate.last_ns = sim_ns_ - gate.period_ns + step_ns_;
+                deadline = now + std::chrono::duration<double>(max_wait_s_);
+              } else if (gate.handover_since) {
+                in_handover = true;
+              }
             }
           }
-          const auto remaining = std::chrono::duration<double>(deadline - Clock::now());
+          seen_epoch = ready_epoch_;
+          waiting = blocking();
+          if (waiting.empty() || (!in_handover && now >= deadline)) {
+            break;
+          }
+          const auto wait_until = in_handover
+            ? now + std::chrono::milliseconds(10)
+            : deadline;
+          const auto remaining = std::chrono::duration<double>(wait_until - now);
           if (condition_.wait_for(
               lock, std::min(remaining, std::chrono::duration<double>(0.01))) ==
             std::cv_status::timeout)
@@ -262,6 +301,7 @@ public:
         }
         for (const auto & topic : waiting) {
           gates_.at(topic).live = false;
+          gates_.at(topic).handover_since.reset();
           RCLCPP_WARN(get_logger(),
             "sim_clock: %s silent, no longer pacing on it at %.9f s (last stamp %.9f s)",
             topic.c_str(), sim_ns_ / 1e9, *gates_.at(topic).last_ns / 1e9);
@@ -318,6 +358,7 @@ private:
     }
     gate.last_ns = stamp_ns;
     gate.live = true;
+    gate.handover_since.reset();
     condition_.notify_one();
   }
 
@@ -347,8 +388,10 @@ private:
   double rate_ = 1.0;
   int64_t step_ns_ = 0;
   double max_wait_s_ = 0.5;
+  double handover_wait_s_ = 0.0;
   int64_t sim_ns_ = 0;
   bool ready_ = true;
+  uint64_t ready_epoch_ = 0;
   Clock::time_point last_wall_;
   rclcpp::Publisher<rosgraph_msgs::msg::Clock>::SharedPtr publisher_;
   rclcpp::TimerBase::SharedPtr timer_;

@@ -137,3 +137,65 @@ TEST_F(SimClock, ReEngagesAfterPublisherLeavesAndReturns) {
   report(held);
   EXPECT_TRUE(spin_until([&] { return now_ns_ >= held + kPeriodNs; }, milliseconds(5000)));
 }
+
+TEST_F(SimClock, HandoverHoldsBetweenCellsWithoutRunaway) {
+  start("60.0", {"-p", "pacing_ready_topics:=['/bench/ready']", "-p", "handover_wait_s:=1.0"});
+  auto ready = node_->create_publisher<std_msgs::msg::Header>(
+      "/bench/ready", rclcpp::QoS(1).reliable().transient_local());
+  ASSERT_TRUE(spin_until([&] {
+    return clock_seen_ && ready->get_subscription_count() > 0 && stage_->get_subscription_count() > 0;
+  }, milliseconds(10000)));
+  ready->publish(std_msgs::msg::Header{});
+  ASSERT_TRUE(spin_until([&] { return now_ns_ > 0; }, milliseconds(5000)));
+
+  auto report = [&](int64_t stamp_ns) {
+    std_msgs::msg::Header h;
+    h.stamp = rclcpp::Time(stamp_ns);
+    stage_->publish(h);
+  };
+  report(now_ns_);
+  ASSERT_TRUE(spin_until([&] { return now_ns_ >= 2 * kPeriodNs; }, milliseconds(5000)));
+
+  // Cell 1 ends: both stage_ and ready leave. Clock must hold without running away.
+  const int64_t left_at = now_ns_;
+  stage_.reset();
+  ready.reset();
+  spin_until([] { return false; }, milliseconds(150));
+  EXPECT_LE(now_ns_, left_at + kPeriodNs) << "clock ran away between cells";
+
+  // Cell 2 arrives and signals /bench/ready: clock advances 1 step and waits for Cell 2.
+  stage_ = node_->create_publisher<std_msgs::msg::Header>("/stage", 10);
+  ready = node_->create_publisher<std_msgs::msg::Header>(
+      "/bench/ready", rclcpp::QoS(1).reliable().transient_local());
+  ASSERT_TRUE(spin_until([&] {
+    return stage_->get_subscription_count() > 0 && ready->get_subscription_count() > 0;
+  }, milliseconds(5000)));
+  ready->publish(std_msgs::msg::Header{});
+  ASSERT_TRUE(spin_until([&] { return now_ns_ > left_at + kPeriodNs; }, milliseconds(5000)));
+  const int64_t held = now_ns_;
+  spin_until([] { return false; }, milliseconds(150));
+  EXPECT_EQ(now_ns_, held) << "clock did not re-hold for Cell 2";
+}
+
+TEST_F(SimClock, ReleasesClockAfterHandoverTimeoutWhenScorerDies) {
+  start("60.0", {"-p", "pacing_ready_topics:=['/bench/ready']", "-p", "handover_wait_s:=0.3"});
+  auto ready = node_->create_publisher<std_msgs::msg::Header>(
+      "/bench/ready", rclcpp::QoS(1).reliable().transient_local());
+  ASSERT_TRUE(spin_until([&] {
+    return clock_seen_ && ready->get_subscription_count() > 0 && stage_->get_subscription_count() > 0;
+  }, milliseconds(10000)));
+  ready->publish(std_msgs::msg::Header{});
+  ASSERT_TRUE(spin_until([&] { return now_ns_ > 0; }, milliseconds(5000)));
+
+  std_msgs::msg::Header h;
+  h.stamp = rclcpp::Time(now_ns_);
+  stage_->publish(h);
+  ASSERT_TRUE(spin_until([&] { return now_ns_ >= 2 * kPeriodNs; }, milliseconds(5000)));
+
+  // Scorer dies or last cell ends: clock releases after handover_wait_s with a warning.
+  const int64_t died_at = now_ns_;
+  stage_.reset();
+  ready.reset();
+  EXPECT_TRUE(spin_until([&] { return now_ns_ > died_at + 5 * kPeriodNs; }, milliseconds(5000)));
+  EXPECT_NE(clock_->log_text().find("publisher gone for 0.3 s"), std::string::npos);
+}
