@@ -66,6 +66,36 @@ def test_stack_arguments_reach_the_suites_stack(e2e, name, value):
     assert command[command.index('--stack-arg') + 1] == f'{name}:={value}'
 
 
+def installed_auto_launch(e2e, monkeypatch, tmp_path, *names):
+    """Install a thornbots_pkg whose auto.launch.py declares only these arguments."""
+    (tmp_path / 'launch').mkdir()
+    (tmp_path / 'launch/auto.launch.py').write_text(
+        'from launch import LaunchDescription\n'
+        'from launch.actions import DeclareLaunchArgument\n\n\n'
+        'def generate_launch_description():\n    return LaunchDescription([\n'
+        f'        DeclareLaunchArgument(name) for name in {names!r}])\n')
+    monkeypatch.setattr(e2e, 'get_package_share_directory', lambda package: (
+        str(tmp_path) if package == 'thornbots_pkg' else get_package_share_directory(package)))
+
+
+@pytest.mark.parametrize('run_tests', ['true', 'false'])
+@pytest.mark.parametrize('name, declared', [
+    ('enable_lidar_tracker', ()), ('lidar_looks', ('enable_lidar_tracker',))])
+def test_a_thornbots_pkg_without_a_lidar_feature_fails(
+        e2e, monkeypatch, tmp_path, name, declared, run_tests):
+    installed_auto_launch(e2e, monkeypatch, tmp_path, *declared)
+    with pytest.raises(RuntimeError, match=f'does not support {name}'):
+        suite_command(e2e, run_tests=run_tests, **{name: 'true'})
+
+
+def test_lidar_features_reach_the_stack_and_its_startup_barrier(e2e, monkeypatch, tmp_path):
+    installed_auto_launch(e2e, monkeypatch, tmp_path, 'enable_lidar_tracker', 'lidar_looks')
+    command = suite_command(e2e, lidar_looks='true')
+    assert command[command.index('--stack-arg') + 1] == 'lidar_looks:=true'
+    assert 'lidar_tracker' in e2e._barrier_nodes('mcb_match', lidar_tracker=True)
+    assert 'lidar_tracker' not in e2e._barrier_nodes('mcb_match')
+
+
 @pytest.mark.parametrize('name, value', [
     ('target_speed', '1.0'), ('target_spin_hz', '0.5'), ('harness_chain', 'true'),
     ('uart_baud', '921600'), ('uart_relay_fixture', 'true'), ('uart_deterministic', 'false'),

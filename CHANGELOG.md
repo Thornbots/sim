@@ -43,6 +43,11 @@
   stamps scans at the true 1/11.2 s period; `scan_odom_gate` and the `scan` chain expected
   a fixed 89 ms grid and stalled at 0.408 s. Both now follow the scan stamps at the URDF's
   rate, and a lost scan fails the run. See [scan schedule](README.md#lidar-scan-schedule).
+- The simulated lidar sees opponents and allies. Every robot was hidden from it,
+  so localization never met the moving returns a match has. Our own model stays
+  hidden from its own lidar. E2E stages take `enable_lidar_tracker` and
+  `lidar_looks`, both off by default.
+  See [which robots the lidar sees](README.md#which-robots-the-lidar-sees).
 - Show every timed phase in the `suite timing` table. E2E's `ingress` had no
   column, and its time was counted twice in the total and the RTF because it
   runs inside bring-up.
