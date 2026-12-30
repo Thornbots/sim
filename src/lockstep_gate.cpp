@@ -20,8 +20,10 @@
 // repeats its release while it waits on slow producers, so only <max_wait_s>
 // wall with no release at all (a dead coordinator) is a lockstep timeout:
 // logged, sent on <timeout_topic>, and physics runs free until the next
-// release. see README.md for design rationale
+// release. With <epoch_zero_scan_topic> the paused world also waits for that
+// lidar's scan of time zero. see README.md for design rationale
 
+#include <gz/msgs/laserscan.pb.h>
 #include <gz/msgs/time.pb.h>
 
 #include <algorithm>
@@ -88,6 +90,23 @@ public:
     if (epoch_zero_pending_ && !strict_startup_) {
       throw std::invalid_argument("epoch_zero_startup requires strict_startup");
     }
+    // gz sets a lidar's phase in the frame that creates it: with a subscriber it scans at zero,
+    // without one its first scans come a step late. A subscription made here, before any model
+    // exists, is always there; the ROS bridge's sometimes was not.
+    scan_topic_ = sdf->Get<std::string>("epoch_zero_scan_topic", "").first;
+    if (!scan_topic_.empty()) {
+      if (!epoch_zero_pending_) {
+        throw std::invalid_argument("epoch_zero_scan_topic requires epoch_zero_startup");
+      }
+      const std::function<void(const gz::msgs::LaserScan &)> on_scan =
+        [scanned = scanned_](const gz::msgs::LaserScan & msg) {
+          const auto & stamp = msg.header().stamp();
+          if (stamp.sec() == 0 && stamp.nsec() == 0) {*scanned = true;}
+        };
+      if (!node_.Subscribe(scan_topic_, on_scan)) {
+        throw std::invalid_argument("epoch_zero_scan_topic cannot be subscribed: " + scan_topic_);
+      }
+    }
     const bool hold_at_start = strict_startup_ || sdf->Get<bool>("hold_at_start", false).first;
     release_->ns = hold_at_start ? 0 : kFree;
     const std::function<void(const gz::msgs::Time &)> on_release =
@@ -117,13 +136,14 @@ public:
           std::chrono::duration_cast<std::chrono::steady_clock::duration>(max_wait_);
       }
       if (now >= *startup_deadline_) {
-        gzerr << "LockstepGate: lockstep timeout held at epoch zero; stopping strict session"
-              << std::endl;
+        gzerr << "LockstepGate: lockstep timeout held at epoch zero"
+              << (scanned() ? "" : " with no scan stamped 0 on " + scan_topic_)
+              << "; stopping strict session" << std::endl;
         timeout_pub_.Publish(to_msg(0));
         events_->Emit<gz::sim::events::Stop>();
         return;
       }
-      if (release_->ns > 0) {
+      if (release_->ns > 0 && scanned()) {
         epoch_zero_pending_ = false;
         events_->Emit<gz::sim::events::Pause>(false);
       } else {
@@ -167,6 +187,8 @@ public:
   }
 
 private:
+  bool scanned() const {return scan_topic_.empty() || *scanned_;}
+
   // What the release callback sets, on gz-transport's own thread. Shared with the callback:
   // unsubscribing does not wait for one already running, so it may outlive the gate.
   struct Release
@@ -197,6 +219,9 @@ private:
   gz::sim::EventManager * events_ = nullptr;
   std::shared_ptr<std::atomic<bool>> stopping_ = std::make_shared<std::atomic<bool>>(false);
   gz::common::ConnectionPtr stop_conn_;
+  std::string scan_topic_;
+  // Shared with the callback, like release_.
+  std::shared_ptr<std::atomic<bool>> scanned_ = std::make_shared<std::atomic<bool>>(false);
   std::shared_ptr<Release> release_ = std::make_shared<Release>();
   gz::transport::Node node_;
 };

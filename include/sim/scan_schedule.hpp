@@ -46,13 +46,20 @@ public:
   int64_t earliest_ns() const {return earliest_ns_;}
   int64_t latest_ns() const {return latest_ns_;}
 
+  // Newer than the previous sample, yet before the expected one could be: off the schedule.
+  // Waiting cannot help, because the expected stamp will not come.
+  bool too_early(int64_t stamp_ns) const
+  {
+    return stamp_ns < earliest_ns_ && stamp_ns > earliest_ns_ - shortest_ns_ / 2;
+  }
+
   // The sample stamped `stamp_ns` is the expected one; expect the next. Throws if it is not.
   void accept(int64_t stamp_ns)
   {
     if (stamp_ns < earliest_ns_ || stamp_ns > latest_ns_) {
       throw std::runtime_error("scan stamped " + std::to_string(stamp_ns) + " ns, expected " +
               std::to_string(earliest_ns_) + " to " + std::to_string(latest_ns_) +
-              " ns: a scan was lost or is off the lidar's rate");
+              " ns: a scan was lost or is off the lidar's rate or phase");
     }
     earliest_ns_ = stamp_ns + shortest_ns_;
     latest_ns_ = stamp_ns + longest_ns_;
