@@ -55,8 +55,8 @@ constexpr double kHoldDrift = 0.05;
 constexpr double kStopDistance = 2.2, kStopTime = 4.0, kHoldRadius = 0.3;
 
 // From a push until it drives, and as a game starts. 1 deg of heading error shifts a wall 5 m
-// away by 87 mm, about AMCL's 80 mm sigma_hit; a good carry stays within 0.03 deg. The relay
-// corrects errors past 0.10 m, so 0.15 m means localization is wrong; a good carry: 0.06 m.
+// away by 87 mm, about AMCL's 80 mm sigma_hit; good runs reached 0.5 deg. The relay corrects
+// errors past 0.10 m, so 0.15 m means localization is wrong; good runs reached 0.09 m.
 constexpr double kPushHeading = M_PI / 180, kPushMapError = 0.15;
 
 double yaw_of(const Eigen::Matrix4d & T) {return std::atan2(T(1, 0), T(0, 0));}

@@ -2571,9 +2571,9 @@ from its bucket as from a wall; gz has neither.
 `map->root` errors, spin and stall time on the doorway leg, the time of each trip, the
 real-time factor and `first_4m_s`; `route_trace.jsonl` holds the 20 Hz samples.
 
-The board backend isn't validated over both games. On code from before this
-branch was rebased, game 1 passed on Renode, game 2 failed after the carry
-between games, and the run was cut off at 240 minutes.
+On the board backend, one blue run has passed both games, in about an hour. Red hasn't been
+run on it. The board's heading had drifted 0.47 deg by the start of game 2, with the limit at
+1 deg. It drifted while the robot stood still, not only during the carry, and we don't know why.
 
 ### Driving and combat diagnostics (`mcb_drive`)
 
