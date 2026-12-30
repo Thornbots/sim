@@ -40,7 +40,6 @@ TEST(AimProgress, TickWithoutAnAimCountsAtOnce) {
   EXPECT_EQ(p.on_tick(2, false), 2);
 }
 
-// Such a tick still can't be reported ahead of one whose aim is outstanding.
 TEST(AimProgress, TicksCompleteInOrder) {
   AimProgress p;
   EXPECT_FALSE(p.on_tick(1, true));
@@ -91,16 +90,13 @@ TEST(AimProgress, SlowTruthReaderHoldsClockBeforeQueueOverflows) {
   EXPECT_EQ(p.on_aim(0), std::nullopt);
   EXPECT_EQ(p.on_tick(0, true), 0);
 
-  // Within kLag, ticks still advance.
   EXPECT_EQ(p.on_aim(kLag), std::nullopt);
   EXPECT_EQ(p.on_tick(kLag, true), kLag);
 
-  // Past kLag (well below depth-10 60 Hz overflow at ~167 ms), clock is held.
   const int64_t too_far = kLag + 1'000'000;
   EXPECT_EQ(p.on_aim(too_far), std::nullopt);
   EXPECT_EQ(p.on_tick(too_far, true), std::nullopt);
 
-  // Once both truth and shooter catch up, the held tick is released.
   EXPECT_EQ(p.on_shooter(too_far), std::nullopt);
   EXPECT_EQ(p.on_truth(too_far), too_far);
 }

@@ -170,7 +170,7 @@ struct PendingFrame
   std::vector<dji_serial_bridge::msg::PanelDetection> detections;
 };
 
-}  // namespace
+}
 
 class CvTargetEmulator : public rclcpp::Node
 {
@@ -200,9 +200,6 @@ public:
     declare_parameter("panel_stagger_m", 0.0);
     declare_parameter("panel_view_half_angle", 75.0 * kPi / 180.0);
     declare_parameter("class_id", 2);
-    // Plate normal (camera body frame, has_normal) as a keypoint PnP would give it:
-    // yaw noise about world up from roi_depth_node's pixel-noise model
-    // (normal_noise_model.hpp), and IPPE's mirror about the line of sight.
     declare_parameter("emit_normal", false);
     declare_parameter("normal_keypoint_px_std", 1.0);
     declare_parameter("normal_yaw_std_floor_rad", 0.03);
@@ -302,7 +299,7 @@ private:
     target_stamp_ = sample.stamp;
     const auto root = bracket(root_hist_, sample.t);
     root_pos_ = root.a.pos + root.frac * (root.b.pos - root.a.pos);
-    // At the same instant as the joints below: under a world-held head their turns cancel.
+    // Same instant as the joints below: under a world-held head their turns cancel.
     root_rot_ = Eigen::Quaterniond(root.a.rot)
       .slerp(root.frac, Eigen::Quaterniond(root.b.rot)).toRotationMatrix();
     const auto joint = bracket(root_joint_hist_, sample.t);
@@ -400,7 +397,6 @@ private:
         n = 2.0 * n.dot(u) * u - n;
       }
       n = Eigen::AngleAxisd(gaussian(yaw_std), Eigen::Vector3d::UnitZ()) * n;
-      // roi_depth_node drops a solve whose normal faces away from the camera.
       if (n.dot(u) > 0.0) {
         const Eigen::Vector3d n_cam = cam_rot.transpose() * n;
         detection.normal.x = n_cam.x();
@@ -413,7 +409,6 @@ private:
     return detection;
   }
 
-  // Unit camera->panel direction in the world frame.
   static Eigen::Vector3d rel_world_unit(const Candidate & c, const Eigen::Matrix3d & cam_rot)
   {
     return (cam_rot * c.rel_cam).normalized();

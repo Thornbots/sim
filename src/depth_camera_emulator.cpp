@@ -12,15 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Makes gz's depth camera look like the D435 roi_depth_node reads: converts
-// /sim/depth_image (32FC1 metres, inf where nothing is in range) to
-// /depth/image_rect_raw (16UC1 millimetres, 0 for no data), stamp and frame
-// kept, and latches identity /extrinsics/depth_to_color, since sim's colour
-// and depth are one lens. A component, so it shares a container with the gz
-// bridge and roi_depth_node as the camera does on the robot: a 640x480
-// frame is past Fast DDS's 512 KB shared-memory segment, and over UDP
-// most frames drop. see README.md for design rationale
-
 #include <cstring>
 #include <memory>
 
@@ -88,6 +79,6 @@ private:
   rclcpp::Publisher<realsense2_camera_msgs::msg::Extrinsics>::SharedPtr extrinsics_pub_;
 };
 
-}  // namespace sim
+}
 
 RCLCPP_COMPONENTS_REGISTER_NODE(sim::DepthCameraEmulator)

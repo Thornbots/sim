@@ -27,5 +27,5 @@ inline constexpr std::array<double, 3> kCameraTranslation{0.095699877, 0.0325, 0
 inline constexpr double kPanelRadiusX = .253729, kPanelRadiusY = .249716,
                         kPanelWidth = .135, kPanelHeight = .125,
                         kPanelNormalAngle = 1.3089969389957472;
-} // namespace sim::cv_model
+}
 #endif

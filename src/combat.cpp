@@ -70,7 +70,7 @@ struct Candidate
   double normal_speed;
 };
 
-}  // namespace
+}
 
 Eigen::Matrix4d pose_matrix(
   const Eigen::Vector3d & position, const Eigen::Quaterniond & orientation)
@@ -427,4 +427,4 @@ ShotRuling Referee::apply(
   return ruling;
 }
 
-}  // namespace sim::combat
+}

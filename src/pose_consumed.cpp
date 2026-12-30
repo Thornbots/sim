@@ -1,15 +1,6 @@
 // Copyright 2026 Thornbots
 // Licensed under the Apache License, Version 2.0.
 
-// Lockstep probe: answers each MCB POSE frame once the stack has consumed it. For a
-// POSE stamped k it publishes a Header stamped k on `topic` after /odom has
-// reached k, as has `/localization/ekf_input` (and the relay's ack, if `relay_topic` is set), and TF `odom_frame <- f` is available at k for every f in `frames`
-// (the camera and muzzle chains hang off the same joint states). With `queued_topic` (the EKF's
-// `~/queued_stamps`) it also waits for the EKF to have queued a measurement stamped k, so the
-// EKF's next tick cannot miss it. It reads only
-// stamps, never wall time. Each input answers at once, since physics waits on it; a wall timer
-// also polls, for TF and so a held sim clock cannot stall it.
-
 #include <chrono>
 #include <deque>
 #include <limits>
@@ -93,11 +84,8 @@ public:
 private:
   void poll()
   {
-    // The EKF advertises its output after wiring its inputs and after a nonzero clock.
-    // Node discovery alone can see it while it's still blocked on that first clock.
-    // It creates its tick timer after that output, and a clock released in between moves
-    // every tick late: the first is never answered. It spins, and so answers a request,
-    // only once the timer exists.
+    // Seeing the EKF in the graph isn't enough: it creates its tick timer after its output, and
+    // a clock released in between shifts every tick. It answers only once the timer exists.
     if (ekf_sub_ && ekf_spinning() && now().nanoseconds() > 0 && ekf_sub_->get_publisher_count() > 0 &&
       pose_sub_->get_publisher_count() > 0 && odom_sub_->get_publisher_count() > 0 &&
       input_sub_->get_publisher_count() > 0 &&
@@ -153,7 +141,6 @@ private:
     return ekf_spinning_;
   }
 
-  // Names what still holds the oldest POSE once it has waited 5 s of wall time.
   void report_wait(const std::string & what)
   {
     const auto wall = std::chrono::steady_clock::now();
@@ -187,7 +174,7 @@ private:
   int64_t waiting_for_ = 0;
   bool reported_ = false;
 };
-}  // namespace
+}
 
 int main(int argc, char ** argv)
 {

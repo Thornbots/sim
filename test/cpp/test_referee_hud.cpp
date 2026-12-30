@@ -33,10 +33,9 @@ using sim::referee_hud::Shape;
 using sim::referee_hud::Vector3;
 
 const Vector3 kRobot(0.5, -2.0, 0.0);
-// Looking at the HUD anchor along the follow camera's heading from 8 m.
 const sim::referee_hud::View kView = [] {
     const auto axes = sim::referee_hud::fixed_view(2.35, 0.72, Vector3::Zero());
-    const Vector3 back = axes.up.cross(axes.right);  // toward the eye
+    const Vector3 back = axes.up.cross(axes.right);
     return sim::referee_hud::fixed_view(2.35, 0.72, kRobot + Vector3(0, 0, 0.85) + 8.0 * back);
   }();
 
@@ -58,7 +57,6 @@ const Shape * part(const std::vector<Shape> & shapes, const std::string & name)
   return found == shapes.end() ? nullptr : &*found;
 }
 
-// Extent of a shape along an axis, metres.
 std::pair<double, double> span(const Shape & shape, const Vector3 & axis)
 {
   double lo = std::numeric_limits<double>::infinity(), hi = -lo;
@@ -69,7 +67,6 @@ std::pair<double, double> span(const Shape & shape, const Vector3 & axis)
   return {lo, hi};
 }
 
-// Total area of a shape's triangles, m^2.
 double area(const Shape & shape)
 {
   double sum = 0;
@@ -99,7 +96,6 @@ TEST(RefereeHud, RectanglesTileExactlyTheLitCells)
     }
     for (size_t i = 0; i < cover.size(); ++i) {EXPECT_EQ(cover[i], m.lit[i] ? 1 : 0) << i;}
   }
-  // A solid block is one rectangle, not one per pixel.
   EXPECT_EQ(sim::referee_hud::rectangles(mask({"###", "###"})).size(), 1u);
 }
 
@@ -111,7 +107,7 @@ TEST(RefereeHud, BarFillTracksRefereeHp)
   const auto fill_hurt = span(*part(hurt, "bar_fill"), kView.right);
   EXPECT_NEAR(fill_full.second - fill_full.first, empty.second - empty.first, 1e-9);
   EXPECT_NEAR((fill_hurt.second - fill_hurt.first) / (empty.second - empty.first), 0.75, 1e-9);
-  EXPECT_NEAR(fill_hurt.first, empty.first, 1e-9);  // drains from the right
+  EXPECT_NEAR(fill_hurt.first, empty.first, 1e-9);
 }
 
 TEST(RefereeHud, HpDigitsAreSolidBlocks)
@@ -124,7 +120,7 @@ TEST(RefereeHud, HpDigitsAreSolidBlocks)
     cells += static_cast<int>(std::count(d.lit.begin(), d.lit.end(), true));
   }
   const double cell = 0.011 * 8.0 / 6.0;
-  EXPECT_NEAR(area(*hp), cells * cell * cell, 1e-9);  // no gaps between cells
+  EXPECT_NEAR(area(*hp), cells * cell * cell, 1e-9);
   EXPECT_THROW(sim::referee_hud::digit('x'), std::invalid_argument);
 }
 
@@ -175,14 +171,13 @@ TEST(RefereeHud, FacesTheCameraAtConstantScreenSize)
       sim::referee_hud::fixed_view(2.35, 0.72, anchor + 8.0 * Vector3(1, -1, 1)));
   const Vector3 forward = kView.right.cross(kView.up);
   for (const auto & p : part(near, "plate")->triangles) {
-    // Every plate corner lies in the plane through the anchor facing the camera.
     EXPECT_NEAR((p - anchor).dot(forward), 0.0, 1e-9);
   }
   const auto width = [&](const std::vector<Shape> & shapes) {
       const auto s = span(*part(shapes, "plate"), kView.right);
       return s.second - s.first;
     };
-  EXPECT_NEAR(width(far) / width(near), 2.0, 1e-9);  // twice as far, twice as big
+  EXPECT_NEAR(width(far) / width(near), 2.0, 1e-9);
 }
 
 TEST(RefereeHud, LightIndicatorSegmentsRoundUpAndDarkenOnlyAtZero)

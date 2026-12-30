@@ -12,8 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Which robots the simulated lidar sees: README.md#which-robots-the-lidar-sees.
-
 #include <gtest/gtest.h>
 #include <tinyxml2.h>
 
@@ -60,7 +58,6 @@ Eigen::Vector3d xyz(const tinyxml2::XMLElement * parent)
   return p;
 }
 
-// A link's origin in root with every joint at zero, up translation-only joints.
 Eigen::Vector3d link_origin(const tinyxml2::XMLElement * robot, std::string link)
 {
   Eigen::Vector3d p = Eigen::Vector3d::Zero();
@@ -76,8 +73,6 @@ Eigen::Vector3d link_origin(const tinyxml2::XMLElement * robot, std::string link
   return p;
 }
 
-// Widest horizontal extent, over all view directions, of a link's CAD at height
-// z in root; 0 when the plane misses it.
 double section_width(const tinyxml2::XMLElement * robot, const std::string & name, double z)
 {
   const auto * link = robot->FirstChildElement("link");
@@ -115,7 +110,6 @@ double section_width(const tinyxml2::XMLElement * robot, const std::string & nam
   return widest;
 }
 
-// The visibility_mask of the model's own gpu_lidar.
 uint32_t lidar_mask()
 {
   tinyxml2::XMLDocument doc;
@@ -133,7 +127,6 @@ uint32_t lidar_mask()
   return mask;
 }
 
-// Whether the lidar sees each link's visuals, by link name.
 std::map<std::string, bool> seen_links(const tinyxml2::XMLDocument & doc, uint32_t mask)
 {
   std::map<std::string, bool> seen;
@@ -181,11 +174,9 @@ TEST(LidarVisibility, AnOpponentDrawnWithCollisionShapesHidesOnlyItsHull)
   EXPECT_TRUE(links.at("head_pitch"));
   const auto * robot = doc.RootElement();
   const double z = link_origin(robot, "lidar").z();
-  // Why: the hull is there 1 cm below the scan, where a tilt would show it.
   EXPECT_GT(section_width(robot, "root", z - 0.01), 0.0);
 }
 
-// A CAD export that moves the lidar or the head could leave robots invisible.
 TEST(LidarVisibility, TheScanPlaneCutsTheHeadAndClearsTheChassis)
 {
   tinyxml2::XMLDocument doc;

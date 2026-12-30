@@ -33,12 +33,11 @@ Eigen::Vector3d to_frame(
   const auto & q = transform.rotation;
   const auto & t = transform.translation;
   const Eigen::Vector3d u(q.x, q.y, q.z);
-  // Match the Python transform's quaternion-vector calculation.
   return point + 2.0 * q.w * u.cross(point) + 2.0 * u.cross(u.cross(point)) +
          Eigen::Vector3d(t.x, t.y, t.z);
 }
 
-}  // namespace
+}
 
 class CvHeadAim : public rclcpp::Node
 {
@@ -46,7 +45,6 @@ public:
   CvHeadAim()
   : Node("cv_head_aim")
   {
-    // The MCB aim planner's aim (mcb_aim_standin), not the Jetson's idle look point.
     const auto cv_target_topic = declare_parameter(
       "aim_topic", std::string("/mcb_aim_standin/aim"));
     const auto raw_odom_topic = declare_parameter("raw_odom_topic", std::string("/sim/raw_odom"));

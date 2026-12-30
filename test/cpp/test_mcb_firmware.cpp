@@ -54,7 +54,6 @@ struct FakeParameter {
   bool as_bool() const { return value != 0; }
 };
 
-// The plugin's parameter callback accepts exactly what the frames can carry.
 TEST(RefereeParameters, AcceptedValuesEncodeAndOthersAreRefused) {
   for (const std::string name : {"game_type", "game_stage", "stage_time_remaining", "robot_id",
                                  "current_hp", "max_hp", "hurt_armor_id",
@@ -76,7 +75,6 @@ TEST(RefereeParameters, AcceptedValuesEncodeAndOthersAreRefused) {
   EXPECT_EQ(hw::referee_error(FakeParameter{"auto_fire", 1}), "");
 }
 
-// Offset 10 of robot status 0x0201 is the chassis power limit in watts.
 TEST(RefereeParameters, ChassisPowerLimitIsSentInRobotStatus) {
   const auto sent = [](const hw::Referee &ref) {
     const auto bytes = hw::referee_frames(ref);
@@ -127,7 +125,6 @@ TEST(RefereeLauncher, GameLockStartsAbove360AndSurvivesDefeat) {
   EXPECT_EQ(launcher.heat(), 0u);
   EXPECT_FALSE(launcher.powered());
 }
-// The board adapter and PtyLink both send through write_pty.
 TEST(McbUart, AFullPtyLosesBytesAndPoseFramesResumeOnceItIsRead) {
   hw::PtyLink link("/tmp/mcb_full_pty_" + std::to_string(getpid()));
   ASSERT_EQ(fcntl(link.slave(), F_SETFL, O_NONBLOCK), 0);
@@ -140,7 +137,6 @@ TEST(McbUart, AFullPtyLosesBytesAndPoseFramesResumeOnceItIsRead) {
     EXPECT_NO_THROW(missed = hw::write_pty(link.master(), bytes.data(), bytes.size()));
     return missed;
   };
-  // Nobody reads for two minutes of POSE, far past any PTY buffer.
   for (int i = 0; i < 90 * 120; ++i) lost += send();
   EXPECT_GT(lost, 0u);
   wire::DJISerial parser;
@@ -159,16 +155,13 @@ TEST(McbUart, AFullPtyLosesBytesAndPoseFramesResumeOnceItIsRead) {
     }
   }
   EXPECT_EQ(newest, static_cast<float>(sent));
-  EXPECT_GE(after, 85u);  // the parser may lose a few frames resynchronising
+  EXPECT_GE(after, 85u);
 }
 
-// The firmware's yaw for a target dx ahead and dy left: it turns the barrel,
-// which MCBV3's OFFSET_X_PITCH_PIVOT_TO_BARREL puts 1.9 mm left of the yaw axis.
+// The barrel is 1.9 mm left of the yaw axis (MCBV3 OFFSET_X_PITCH_PIVOT_TO_BARREL).
 double aim_yaw(double dy, double dx) {
   return std::atan2(dy, dx) + std::asin(-0.0019 / std::hypot(dx, dy)) - hw::kStartYaw;
 }
-// A TARGET_STATE for a still armor model: the MCB plans, aims at the panel
-// facing the shooter and decides the shots. Ages are the wire's, at write time.
 std::vector<uint8_t> state_frame(float x, float y, float z,
                                  uint8_t flags = wire::kTargetStateFlagValid,
                                  uint8_t confidence = 255,
@@ -178,7 +171,7 @@ std::vector<uint8_t> state_frame(float x, float y, float z,
   state.center[0] = x;
   state.center[1] = y;
   state.center[2] = z;
-  state.panel[0] = x - 0.25F;  // diagnostic measured panel; no invalid fallback
+  state.panel[0] = x - 0.25F;
   state.panel[1] = y;
   state.panel[2] = z;
   state.confidence = confidence;
@@ -187,13 +180,10 @@ std::vector<uint8_t> state_frame(float x, float y, float z,
   state.flags = flags;
   return wire::frame(state);
 }
-// The panel facing a shooter at the origin: centre less the 0.25 m radius.
 constexpr double kFacingRadius = 0.25;
 const auto kSingleShotState = state_frame(3.0F, 1, 0.2F);
 const auto kClearState = state_frame(0, 0, 0, wire::kTargetStateFlagClear);
 using sim::mcb_aim_fixture::aligned_readings;
-// A process that answers one hardware tick and then ends as `last_words` says.
-// Unlike the McbFirmware tests, this needs no firmware build.
 class McbFirmwareExit : public testing::Test {
 protected:
   void SetUp() override {
@@ -204,7 +194,6 @@ protected:
     firmware_.reset();
     std::filesystem::remove(path_);
   }
-  // Returns what step() throws when the process has long gone between ticks.
   std::string error_after(const std::string &last_words) {
     std::ofstream(path_) << "#!/bin/sh\nprintf MCB3\nhead -c 168 > /dev/null\n"
                             "head -c 48 /dev/zero\n" << last_words << "\n";
@@ -353,7 +342,6 @@ TEST_F(McbFirmware, SendsPoseRefereeAndEchoesPing) {
 }
 TEST_F(McbFirmware, IgnoresUnknownPingsAndAlwaysEchoesPeerNumbers) {
   EXPECT_TRUE(messages<wire::Ping>(run(1000, wire::frame(wire::Ping{42}))).empty());
-  // No operator start is bound: every peer number must echo even in Main.
   for (uint8_t number : {6, 6, 2, 2, 4, 4, 6, 6, 2, 4, 6}) {
     SCOPED_TRACE(static_cast<int>(number));
     const auto pings = messages<wire::Ping>(run(100, wire::frame(wire::Ping{number})));
@@ -362,7 +350,6 @@ TEST_F(McbFirmware, IgnoresUnknownPingsAndAlwaysEchoesPeerNumbers) {
   }
 }
 TEST_F(McbFirmware, ConsumesFakeSensors) {
-  // Fixed fake poses cannot respond to motor torque; isolate sensor decoding.
   ref.game_stage = 1;
   const auto poses = messages<wire::Pose>(
       run(200, {}, {0.25, 0.5, 0.1, 0.2, 0.7, 0.3, 0.4, 0.1, 0.2, 0.0}));
@@ -419,9 +406,7 @@ TEST_F(McbFirmware, AimsAtTheFacingPanelAndFiresFromATargetState) {
   EXPECT_TRUE(std::isfinite(result.outputs.back().pitch));
   EXPECT_GE(result.shots.size(), 3U);
 }
-// At 5 m a 0.018 rad bias mismatch with the firmware (alone ~0.09 m, with the old 22 m/s
-// ~0.10 m) misses the panel's 0.0625 m half-height, so nothing fires. A 1 m/s speed
-// mismatch alone is only ~0.03 m; test_mcb_aim checks the speed.
+// Keep the 5 m range: nearer, a pitch-bias mismatch with the firmware still hits and passes.
 TEST_F(McbFirmware, FiresAtAFarPanelWhenTheReferenceMatchesTheFirmware) {
   const auto result = run_aligned(1000, state_frame(5.0F, 1, 0.2F), 5, 1, .2);
   EXPECT_GE(result.shots.size(), 3U);
@@ -447,7 +432,7 @@ TEST_F(McbFirmware, IdleLookPointHoldsAimAfterExpiryAndNeverFires) {
   EXPECT_NEAR(result.outputs.back().yaw, aim_yaw(1.0, 3.0), 1e-5);
 }
 TEST_F(McbFirmware, AlignedRequestHasNoMinimumFireDelay) {
-  run(200);  // Let referee, motor feedback and command scheduling become ready.
+  run(200);
   const auto start = firmware->time_ms();
   const auto packet = state_frame(3.0F, 1, 0.2F);
   ASSERT_EQ(write(link->slave(), packet.data(), packet.size()),
@@ -490,7 +475,7 @@ TEST_F(McbFirmware, FirstChamberExitHasTimedLatencyWithoutEmptyingTheNext) {
   double peak_balls = 0;
   const auto packet = kSingleShotState;
   for (int ms = 0; ms < 3400; ++ms) {
-    if (ms == 3000) {  // one request from a freshly homed, loaded chamber
+    if (ms == 3000) {
       ASSERT_EQ(write(link->slave(), packet.data(), packet.size()),
                 static_cast<ssize_t>(packet.size()));
     }
@@ -512,8 +497,6 @@ TEST_F(McbFirmware, FirstChamberExitHasTimedLatencyWithoutEmptyingTheNext) {
   ASSERT_EQ(requested.size(), 1U);
   ASSERT_EQ(exited.size(), 1U);
   EXPECT_NEAR(static_cast<double>(exited.front()) - requested.front(), 20.0, 3.0);
-  // Correct output-shaft dynamics must not empty the following chamber while
-  // settling at 1.20. The motor test independently retains overshoot counting.
   EXPECT_GE(peak_balls, 1 + exit.kRestAt - exit.kRestTolerance);
   EXPECT_LT(peak_balls, 1 + exit.kRestAt + exit.kExitTravel);
   RecordProperty("peak_chambers", peak_balls);
@@ -577,13 +560,13 @@ TEST_F(McbFirmware, ContinuousFeedExitsFollowPhysicalChambersWithoutSettling) {
     }
   }
   ASSERT_GE(requests.size(), 36U);
-  EXPECT_LE(requests.size(), 40U);  // four seconds at up to 10 Hz
-  ASSERT_GE(exits.size(), 10U);  // the old rest-only detector reports just one
+  EXPECT_LE(requests.size(), 40U);
+  ASSERT_GE(exits.size(), 10U);
   EXPECT_NEAR(static_cast<double>(exits.front()) - requests.front(), 20.0, 3.0);
   for (size_t i = 0; i < exit_positions.size(); ++i) {
     const double chamber = exit.kRestAt + exit.kExitTravel + i;
     EXPECT_GE(exit_positions[i], chamber - 1.0 / 8192 / exit.kShaftTurnsPerBall);
-    EXPECT_LT(exit_positions[i], chamber + 0.1);  // one 1 ms plant step at speed
+    EXPECT_LT(exit_positions[i], chamber + 0.1);
   }
   RecordProperty("fire_requests", requests.size());
   RecordProperty("physical_exits", exits.size());
@@ -638,7 +621,6 @@ TEST_F(McbFirmware, RejectsWrongSizedTargetStateAndTheRetiredCvTargetFormat) {
   payload.insert(payload.end(), 4, 0);
   EXPECT_TRUE(
       run(500, wire::encode_frame(wire::kTargetState, payload)).shots.empty());
-  // No old-format fallback: a 15-byte CV_TARGET (x, y, z, delay_ms, flags) is not an aim.
   auto old = wire::pack(wire::CvTarget{3.0F, 1, 0.2F, 0});
   old.insert(old.begin() + 12, {100, 0});
   ASSERT_EQ(old.size(), 15U);
@@ -662,14 +644,11 @@ TEST_F(McbFirmware, ForwardsDamageHp) {
   EXPECT_EQ(refs.back().robot_hp, 380);
 }
 TEST_F(McbFirmware, ReportsHitAngleRelativeToChassisHeading) {
-  run(100);  // Establish the previous HP before delivering damage.
+  run(100);
 
-  // The IMU sees head yaw (0.45 rad); the encoder sees 0.05 rad, leaving
-  // a nonzero chassis heading of 0.4 rad at the hit and REF_SYS sample.
   const std::array<double, 10> left_hit{0, 0, 0, 0, 0.45, 0, 0.05};
   ref.current_hp = 380;
   ref.hurt_armor_id = 1;
-  // Check the one hit-bearing sample across two reports, independent of slot phase.
   auto refs = messages<wire::RefSys>(run(201, {}, left_hit, 1));
   ASSERT_FALSE(refs.empty());
   EXPECT_EQ(std::count_if(refs.begin(), refs.end(), [](const auto & sample) {
@@ -680,7 +659,6 @@ TEST_F(McbFirmware, ReportsHitAngleRelativeToChassisHeading) {
   ASSERT_FALSE(refs.empty());
   EXPECT_FLOAT_EQ(refs.back().delta_angle_got_hit_in, 123.0F);
 
-  // Repeat on the right armor with a different nonzero head/chassis heading.
   const std::array<double, 10> right_hit{0, 0, 0, 0, 0.61, 0, 0.06};
   ref.current_hp = 360;
   ref.hurt_armor_id = 3;
@@ -695,7 +673,7 @@ TEST_F(McbFirmware, ReportsHitAngleRelativeToChassisHeading) {
   EXPECT_FLOAT_EQ(refs.back().delta_angle_got_hit_in, 123.0F);
 }
 TEST_F(McbFirmware, LatchesLatestHitUntilRefSysAndConsumesIt) {
-  run(100);  // Seed HP before injecting damage between periodic reports.
+  run(100);
 
   run(30, {}, {}, 5);
   const std::array<double, 10> first_hit{0, 0, 0, 0, 0.45, 0, 0.05};
@@ -704,7 +682,6 @@ TEST_F(McbFirmware, LatchesLatestHitUntilRefSysAndConsumesIt) {
   auto event = run(5, {}, first_hit, 5, hw::referee_frames(ref));
   EXPECT_TRUE(messages<wire::RefSys>(event).empty());
 
-  // Several 1 ms control cycles clear the instantaneous hit flag before report.
   run(25, {}, first_hit, 5);
 
   const std::array<double, 10> latest_hit{0, 0, 0, 0, 0.8, 0, 0.05};
@@ -713,7 +690,6 @@ TEST_F(McbFirmware, LatchesLatestHitUntilRefSysAndConsumesIt) {
   event = run(5, {}, latest_hit, 5, hw::referee_frames(ref));
   EXPECT_TRUE(messages<wire::RefSys>(event).empty());
 
-  // Head and encoder both move: chassis heading changes from 0.75 to 0.79 rad.
   const std::array<double, 10> report_heading{0, 0, 0, 0, 0.85, 0, 0.06};
   const auto report = run(40, {}, report_heading, 5);
   const auto refs = messages<wire::RefSys>(report);
@@ -758,7 +734,7 @@ TEST_F(McbFirmware, StageBlocksFire) {
 }
 TEST_F(McbFirmware, SwitchUpFollowsNavGoalsAfterTheStageGate) {
   ref.game_stage = 0;
-  firmware->set_mode(1);  // remote right switch up schedules AutoDriveCommand
+  firmware->set_mode(1);
   const auto doorway = wire::frame(wire::NavGoal{
       static_cast<float>(sim::field::kRedStart[0]), -0.635F});
   const auto waiting = run(300, doorway).outputs.back();
@@ -768,12 +744,11 @@ TEST_F(McbFirmware, SwitchUpFollowsNavGoalsAfterTheStageGate) {
       static_cast<float>(sim::field::kRedStart[0]),
       static_cast<float>(sim::field::kRedStart[1])}));
   auto output = run(200, doorway).outputs.back();
-  EXPECT_LT(std::hypot(output.right, output.forward), 0.05);  // 3v3 before IN_GAME
+  EXPECT_LT(std::hypot(output.right, output.forward), 0.05);
   EXPECT_NEAR(output.spin, 0.0, 1e-6);
   ref.game_stage = 4;
   output = run(300, doorway).outputs.back();
   EXPECT_GT(std::hypot(output.right, output.forward), 0.1);
-  // The Starting Zone doorway is narrower than the spin sweep: travel holds a quarter turn.
   EXPECT_NEAR(output.spin, 0.0, 0.5);
 }
 TEST_F(McbFirmware, AutoDriveWaitsForAbsoluteRelocalization) {
@@ -791,7 +766,6 @@ TEST_F(McbFirmware, AutoDriveWaitsForAbsoluteRelocalization) {
   EXPECT_GT(output.right, 0);
   EXPECT_LT(output.forward, 0);
   EXPECT_NEAR(output.spin, 0.0, 0.5);
-  // A goal at the robot's own position: it has arrived, so it spins.
   output = run(300, wire::frame(wire::NavGoal{
       static_cast<float>(sim::field::kRedStart[0]),
       static_cast<float>(sim::field::kRedStart[1])})).outputs.back();
@@ -799,8 +773,6 @@ TEST_F(McbFirmware, AutoDriveWaitsForAbsoluteRelocalization) {
 }
 } // namespace
 
-// CV_TARGET carries only the two permission bits (1 and 2); TARGET_STATE
-// carries the same patrol permission as its bit 1.
 class McbPatrolFlag : public McbFirmware, public testing::WithParamInterface<uint8_t> {};
 TEST_P(McbPatrolFlag, IdleLookPointAimsAndNeverRequestsShots) {
   run(200);
@@ -825,7 +797,6 @@ TEST_P(McbPatrolFlag, PatrolAfterATargetStateExpiresRequiresItsPermissionBit) {
   const uint8_t flags = wire::kTargetStateFlagValid |
       (GetParam() & wire::kCvTargetFlagTypeCBasedPatrol);
   const auto aimed = run(100, state_frame(3.0F, 1, 0.2F, flags));
-  // The state is held until its age reaches 0.5 s, then patrol follows its permission.
   const auto expired = run(900);
   const double swing = std::abs(hw::wrap(expired.outputs.back().yaw - aimed.outputs.back().yaw));
   if (flags & wire::kTargetStateFlagTypeCBasedPatrol) {
@@ -847,7 +818,7 @@ TEST_P(McbPatrolFlag, DamageTurnRequiresItsPermissionBit) {
 TEST_P(McbPatrolFlag, StageGateStillBlocksFire) {
   run(200);
   ref.game_stage = 0;
-  run(100);  // Deliver the next periodic referee frame before asking to fire.
+  run(100);
   const uint8_t flags = wire::kTargetStateFlagValid |
       (GetParam() & wire::kCvTargetFlagTypeCBasedPatrol);
   EXPECT_TRUE(run(500, state_frame(3.0F, 1, 0.2F, flags)).shots.empty());
@@ -864,9 +835,7 @@ TEST_F(McbFirmware, ParkedWheelControllerBrakesMotion) {
   EXPECT_LT(power, 0) << "A parked powered chassis must brake wheel motion";
 }
 
-// Main's parked hold is a zero wheel-velocity setpoint with no latched pose,
-// so neither a navigation correction nor a displacement commands translation.
-// Spin is not checked: main's keyboard peek release schedules beyblade at boot.
+// Spin is not checked: the firmware's keyboard peek release schedules beyblade at boot.
 TEST_F(McbFirmware, ParkedHoldHasNoPositionTarget) {
   run(200);
   const auto corrected = run(100, wire::frame(wire::Relocalize{1.25F, -.75F}));
@@ -878,7 +847,7 @@ TEST_F(McbFirmware, ParkedHoldHasNoPositionTarget) {
 }
 
 TEST_F(McbFirmware, ImmediateFireDuringFirstLatencyIntervalDoesNotWrapTimer) {
-  run(60);  // Arm the initial cooldown, still below the indexing latency.
+  run(60);
   const auto result = run_aligned(60, state_frame(3.0F, 1, .2F));
   EXPECT_FALSE(result.shots.empty());
 }

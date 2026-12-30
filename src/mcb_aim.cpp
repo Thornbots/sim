@@ -80,4 +80,4 @@ Output Standin::tick(uint32_t now_ms, const Pose & pose,
   return out;
 }
 
-}  // namespace sim::mcb_aim
+}

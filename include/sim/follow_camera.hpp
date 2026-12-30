@@ -1,12 +1,6 @@
 // Copyright 2026 Thornbots
 // Licensed under the Apache License, Version 2.0.
 
-// Framing and smoothing for the FollowCamera gz GUI plugin, free of Qt and
-// rendering so it can be unit tested. The camera keeps a fixed world yaw and
-// pitch, aims at the midpoint of our robot and its framed target, and backs
-// off until both fit; a critically damped spring with velocity feed-forward
-// moves it in sim time. see README.md#follow-camera for design rationale
-
 #ifndef SIM__FOLLOW_CAMERA_HPP_
 #define SIM__FOLLOW_CAMERA_HPP_
 
@@ -26,19 +20,19 @@ using gz::math::Vector3d;
 
 struct Settings
 {
-  double yaw = 2.35;          // camera heading, rad (world)
-  double hfov = 0.8;          // rad; narrower than gz's default flattens perspective
-  double pitch = 0.72;        // downward tilt, rad
-  double look_height = 0.25;  // m, aim height above the floor
+  double yaw = 2.35;          // rad, world
+  double hfov = 0.8;          // rad
+  double pitch = 0.72;        // rad, downward
+  double look_height = 0.25;  // m above the floor
   double pad = 0.6;           // m around each framed robot
   double fill = 0.8;          // framed extent / field of view
-  double min_width = 4.5;     // m, narrowest view width at the aim point
-  double max_width = 10.0;    // m, widest view width at the aim point
-  double max_span = 7.0;      // m, targets farther than this are not framed
-  double switch_ratio = 0.75;  // new target must be this much nearer to switch
-  double settle_s = 0.45;     // spring time constant for the aim point
-  double zoom_settle_s = 0.9;  // spring time constant for the distance
-  double velocity_s = 0.25;   // low-pass time constant for robot velocities
+  double min_width = 4.5;     // m at the aim point
+  double max_width = 10.0;    // m at the aim point
+  double max_span = 7.0;      // m; farther targets are not framed
+  double switch_ratio = 0.75;  // a new target must be this much nearer
+  double settle_s = 0.45;
+  double zoom_settle_s = 0.9;
+  double velocity_s = 0.25;
 };
 
 struct Lens
@@ -53,7 +47,6 @@ inline Vector3d forward(const Settings & s)
           -std::sin(s.pitch)};
 }
 
-// Distance from the aim point that fits every point (padded) in view.
 inline double fit_distance(const Settings & s, const Lens & lens, const Vector3d & aim,
                            const std::vector<Vector3d> & points)
 {
@@ -72,9 +65,6 @@ inline double fit_distance(const Settings & s, const Lens & lens, const Vector3d
   return std::clamp(d, min_d, max_d);
 }
 
-// One critically damped spring axis tracking a goal that reaches `goal` at
-// the end of the step moving at goal_v. Exact solution: stable for any dt and
-// no lag behind constant velocity.
 struct Spring
 {
   double x = 0, v = 0;
@@ -88,7 +78,6 @@ struct Spring
   }
 };
 
-// Smoothed robot velocity from successive sim-stamped positions.
 struct Track
 {
   Vector3d position, velocity;
@@ -114,8 +103,6 @@ public:
   const Settings & settings() const { return s_; }
   const std::optional<std::string> & target() const { return target_; }
 
-  // Advance by dt sim seconds. Targets are (name, position) of the robots we
-  // may frame; returns the camera position. reset snaps to the goal.
   Vector3d update(const Vector3d & robot, const std::vector<std::pair<std::string, Vector3d>> &
                   targets, const Lens & lens, double dt, bool reset)
   {
@@ -185,6 +172,6 @@ private:
   bool started_ = false;
 };
 
-}  // namespace sim::follow_camera
+}
 
-#endif  // SIM__FOLLOW_CAMERA_HPP_
+#endif

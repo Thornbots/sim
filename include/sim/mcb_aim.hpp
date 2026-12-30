@@ -18,8 +18,6 @@
 #include <cstdint>
 #include <optional>
 
-// The firmware's pure planner, compiled from the checked-out firmware/MCBV3
-// (subsystems/jetson); never copied into sim. See README "MCB aim stand-in".
 #include "AimPlanner.hpp"
 #include "LauncherHeat.hpp"
 #include "sim/mcb_aim_topics.hpp"
@@ -27,15 +25,12 @@
 namespace sim::mcb_aim
 {
 
-// Newest odometry, raw aim odom frame, as POSE carries it.
+// Raw odom frame.
 struct Pose
 {
   double x = 0.0, y = 0.0, vel_x = 0.0, vel_y = 0.0;
 };
 
-// The sentry's AutoAimAndFireCommand::makeTuning(), which sim cannot call: it is private
-// and needs the board's drivers. AimTuning's defaults leave the jump hold off.
-// test_mcb_aim reads the firmware source and fails if the two differ.
 inline aim::AimTuning sentry_tuning()
 {
   aim::AimTuning t;
@@ -47,36 +42,31 @@ inline aim::AimTuning sentry_tuning()
 struct Config
 {
   aim::AimTuning tuning = sentry_tuning();
-  double shooter_z = 0.0;    // pitch-pivot height the planner shoots from, odom z
-  bool fire_enabled = true;  // false: aim only, as the estimation bench
-  double idle_valid_s = 0.2; // AutoAimAndFireCommand::TARGET_VALID_TIME
+  double shooter_z = 0.0;    // m, pitch pivot, odom z
+  bool fire_enabled = true;
+  double idle_valid_s = 0.2;
 };
 
-// An indexer request. The shot leaves latency_s after request_s.
 struct Fire
 {
-  double request_s;      // sim time of the request: plan time + request delay
-  double latency_s;      // request to chamber exit (FIRING_LATENCY_TIME)
+  double request_s;
+  double latency_s;      // request to chamber exit
   double planned_delay_s;  // plan time to chamber exit
 };
 
 struct Output
 {
-  std::optional<aim::Vec3> aim;  // the point the gimbal is commanded through
-  std::optional<Fire> fire;      // a request that came due this tick
+  std::optional<aim::Vec3> aim;
+  std::optional<Fire> fire;
   bool replanned = false;
 };
 
-// Shared firmware lifecycle on a 1 ms sim clock; the default fixture follows
-// commanded angles/rates perfectly. Tests may supply physical measured motion.
 class Standin
 {
 public:
   explicit Standin(const Config & config = {});
   const Config & config() const {return config_;}
-  // A TargetState arrived; ages are those at receipt.
   void on_state(uint32_t now_ms, const aim::TargetInput & at_receipt);
-  // An idle CV_TARGET look point arrived.
   void on_idle(uint32_t now_ms, const aim::Vec3 & point);
   void set_firing_window(uint32_t start_ms, uint32_t stop_ms);
   Output tick(uint32_t now_ms, const Pose & pose,
@@ -94,6 +84,6 @@ private:
   uint32_t idle_ms_ = 0;
 };
 
-}  // namespace sim::mcb_aim
+}
 
-#endif  // SIM__MCB_AIM_HPP_
+#endif

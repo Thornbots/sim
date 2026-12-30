@@ -12,8 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// The team look (sentry_v2.urdf.xacro team:=) changes visuals only.
-
 #include <gtest/gtest.h>
 #include <tinyxml2.h>
 
@@ -47,8 +45,6 @@ std::string print(const tinyxml2::XMLElement * element)
   return printer.CStr();
 }
 
-// Every link's inertial and collisions and every joint, printed; and the
-// visual-only links' names.
 struct Physics
 {
   std::map<std::string, std::string> links, joints;
@@ -93,7 +89,7 @@ TEST(TeamLook, AddsOnlyVisualOnlyLinksOnFixedJoints)
     for (const std::string team : {"red", "blue"}) {
       const auto dressed = physics(xacro({"opponent:=" + opponent, "team:=" + team}));
       EXPECT_EQ(dressed.links, plain.links) << team << " opponent " << opponent;
-      // 8 armor light strips; the Light Indicator bar, 10 HP segments, 2 auxiliary lights.
+      // 8 armor strips, the indicator bar, 10 HP segments and 2 auxiliary lights
       EXPECT_EQ(dressed.visual_only.size(), plain.visual_only.size() + 21u);
       for (const auto & name : dressed.visual_only) {
         EXPECT_NE(name.rfind("armor_", 0), 0u) << name;
@@ -117,17 +113,16 @@ TEST(TeamLook, ArmorFacesShowTheStickerAndLightsShowTheTeam)
     std::string::npos);
   EXPECT_THROW(xacro({"team:=red", "role:=hero"}), std::runtime_error);
   EXPECT_NE(red.find("0.92 0.16 0.16"), std::string::npos);
-  EXPECT_EQ(red.find("0.16 0.47 1.0"), std::string::npos);  // no blue on a red robot
+  EXPECT_EQ(red.find("0.16 0.47 1.0"), std::string::npos);
   const auto blue = xacro({"team:=blue"});
   EXPECT_NE(blue.find("0.16 0.47 1.0"), std::string::npos);
   EXPECT_EQ(blue.find("0.92 0.16 0.16"), std::string::npos);
-  EXPECT_EQ(xacro({}).find("armor_face"), std::string::npos);  // untouched without a team
+  EXPECT_EQ(xacro({}).find("armor_face"), std::string::npos);
   EXPECT_THROW(xacro({"team:=green"}), std::runtime_error);
 }
 
 TEST(TeamLook, ArmorFaceTexturesAreBuilt)
 {
-  // From each role's sticker in urdf/sentry_v2/textures, else its number: 270 x 250 px.
   for (const std::string role : {"sentry", "standard"}) {
     std::ifstream png(std::string(SIM_TEXTURE_DIR) + "/armor_face_" + role + ".png",
       std::ios::binary);
@@ -172,7 +167,7 @@ TEST(TeamLook, LightIndicatorIsFixedToTheRearChassis)
       EXPECT_EQ(parent, "light_indicator") << name;
     }
   }
-  EXPECT_EQ(lights, 13);  // bar, 10 HP segments, 2 auxiliary lights
+  EXPECT_EQ(lights, 13);
 }
 
 TEST(TeamLook, ArmorFaceTextureFallsBackToDigitWhenIconIsMissing)

@@ -97,8 +97,7 @@ public:
         std::vector<std::string>{(root / "renode").string(), "--disable-gui", "--plain",
                                   "--port", "-1", script.string()},
         (directory_ / "renode.log").string(), sim::LaunchOptions::emulator());
-    // A deadlock guard, not a speed limit: a loaded host starts .NET Renode slowly
-    // (10 s timed out a full E2E bring-up in a 4-CPU container).
+    // A deadlock guard, not a speed limit: a loaded host starts Renode slowly.
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(120);
     while (!sim::type_c::listening(std::stoul(port))) {
       if (!process_->alive()) throw std::runtime_error(process_->read_log());
@@ -118,9 +117,7 @@ private:
 };
 }
 
-// Exit at once on SIGINT/SIGTERM. The board's power-on guard is one ~11 s Renode
-// call that cannot be interrupted, and gz stops waiting for this process long
-// before it ends. Renode has no state to save and dies with its parent (SIGKILL).
+// Exit at once: the ~11 s power-on call can't be interrupted, and Renode has nothing to save.
 extern "C" void on_stop(int) { _exit(0); }
 
 int main() {
@@ -136,11 +133,9 @@ int main() {
     if (elf.empty() || uart_fd.empty()) throw std::runtime_error("MCB_BOARD_ELF and MCB_UART_FD are required");
     const int uart = std::stoi(uart_fd);
     if (fcntl(uart, F_SETFL, O_NONBLOCK) < 0) sim::mcb_firmware::system_error("UART fcntl");
-    // Otherwise it is the relay's socket, which the plugin drains every step.
     const bool pty = isatty(uart) == 1;
     Emulator emulator(elf);
     auto &board = emulator.board();
-    // The board deliberately requires an absent remote during its power-on guard.
     const auto boot_start = std::chrono::steady_clock::now();
     board.advance(3500000);
     std::cerr << "Type C power-on guard completed in " <<
@@ -154,7 +149,6 @@ int main() {
     referee.game_stage = 2;
     sim::mcb_protocol::DJISerial parser;
     std::optional<sim::mcb_protocol::Pose> initial;
-    // Stationary calibration: inputs are constant, so advance 10 ms at a time.
     for (unsigned step = 0; step < 600 && !initial; ++step) {
       if (step % 10 == 0) board.referee(sim::mcb_firmware::referee_frames(referee));
       board.advance(10000);
@@ -209,7 +203,6 @@ int main() {
         std::cerr << "Jetson PTY accepts board traffic again; " << dropped
                   << " UART bytes discarded so far\n";
       if (!outgoing.empty()) dropping = lost > 0;
-      // Feedback is constant within a batch, so its exits belong to the batch's first tick.
       const auto exits = exit.update(input.feedback[2]);
       std::vector<uint32_t> shots(exits, output.time_ms + 1);
       output.time_ms += input.cycles;

@@ -92,6 +92,6 @@ private:
   std::unique_ptr<Worker> worker_;
 };
 
-}  // namespace sim::combat_visuals
+}
 
-#endif  // SIM__COMBAT_VISUALS_HPP_
+#endif

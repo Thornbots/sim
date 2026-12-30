@@ -12,8 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// pose_emulator's ~/trigger_jerk against a stand-in for gz's world services.
-
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -49,7 +47,7 @@ TEST(JerkOffset, StartsAtTheFirstSampleAtTheDestination) {
   sim::JerkOffset offset;
   offset.start(1.0, 2.0, 0.2, -0.1);
   EXPECT_FALSE(offset.landed(10'000'000, 1.00, 2.0));
-  EXPECT_FALSE(offset.landed(20'000'000, 1.03, 2.0));  // still driving, 3 m/s
+  EXPECT_FALSE(offset.landed(20'000'000, 1.03, 2.0));
   EXPECT_TRUE(offset.landed(30'000'000, 1.23, 1.9));
   EXPECT_FALSE(offset.pending());
   EXPECT_FALSE(offset.landed(40'000'000, 1.26, 1.9));
@@ -84,7 +82,6 @@ protected:
     std::function<bool(const gz::msgs::Pose &, gz::msgs::Boolean &)> set_pose =
         [this](const gz::msgs::Pose &request, gz::msgs::Boolean &reply) {
           if (accept_) {
-            // Two more samples from before the teleport, queued while the service runs.
             for (int i = 0; i < 2; ++i) sample();
             x_ = request.position().x();
             y_ = request.position().y();
@@ -102,7 +99,6 @@ protected:
     ASSERT_TRUE(wait([this] {sample(); return !poses_.empty();}));
     settle();
   }
-  // Truth moves only when the stand-in teleports the robot.
   void sample() {
     nav_msgs::msg::Odometry msg;
     msg.header.stamp = rclcpp::Time((stamp_ms_ += 10) * 1'000'000);

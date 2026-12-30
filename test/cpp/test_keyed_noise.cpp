@@ -31,7 +31,6 @@ double draw(uint64_t seed, uint64_t robot, int64_t stamp_ns, uint64_t item)
 TEST(KeyedNoise, ADrawDependsOnItsKeyOnly)
 {
   const double first = draw(7, 1, 123000000, 2);
-  // Unrelated draws in between change nothing: no shared stream.
   for (int i = 0; i < 50; ++i) {draw(7, 0, i, 0);}
   EXPECT_EQ(first, draw(7, 1, 123000000, 2));
 }
@@ -53,7 +52,7 @@ TEST(KeyedNoise, EveryKeyFieldSelectsADifferentStream)
 
 TEST(KeyedNoise, ReproducibleValuesArePinned)
 {
-  // The mixer is a fixed function; a change here changes every seeded run.
+  // A change here changes every seeded run.
   EXPECT_EQ(sim::splitmix64(0), 0xe220a8397b1dcdafULL);
   EXPECT_EQ(sim::noise_key(0, 0, 0, 0), sim::noise_key(0, 0, 0, 0));
 }

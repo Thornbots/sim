@@ -18,23 +18,17 @@
 #include <filesystem>
 #include <string>
 
-// The default field, mirrored by sim/field.py. world/model.config names the
-// default SDF; every field world is named kWorld so gz paths never change.
+// Keep in step with sim/field.py; no test compares them.
 namespace sim::field
 {
 inline constexpr char kWorld[] = "field";
-// Team starts: centre of each Starting Zone, booting facing +y (README "The world frame").
 inline constexpr std::array<double, 2> kRedStart{-5.25, -3.0}, kBlueStart{5.25, -3.0};
-// Localization drive loop centre: clear floor between the Central Wall and
-// blue's Side High Ground (README "Geometry and helpers").
 inline constexpr std::array<double, 2> kLoopCentre{1.55, -1.0};
 
-// "/world/field/<suffix>" for gz transport services and topics.
 inline std::string world_path(const std::string & suffix)
 {
   return std::string("/world/") + kWorld + "/" + suffix;
 }
 
-// The default field SDF named by <share>/world/model.config (combat library).
 std::filesystem::path default_world(const std::filesystem::path & share);
-}  // namespace sim::field
+}

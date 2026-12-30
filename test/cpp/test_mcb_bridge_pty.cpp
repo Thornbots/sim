@@ -78,7 +78,6 @@ TEST(McbBridgePty, NativeMcbThroughRealRosBridge) {
           [&](dji_serial_bridge::msg::RefSysStatus::ConstSharedPtr msg) {
             refs.push_back(*msg);
           });
-  // Aiming and firing ride TARGET_STATE; the MCB plans the shots.
   const auto cv = node->create_publisher<dji_serial_bridge::msg::TargetState>(
       "/dji_serial_bridge/target_state", rclcpp::SensorDataQoS());
   const auto reloc = node->create_publisher<geometry_msgs::msg::PointStamped>(

@@ -12,9 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// cv_target_emulator without noise: a still target seen from a spinning chassis
-// under a world-held head stays put in the camera frame at every sampling phase.
-
 #include <chrono>
 #include <cmath>
 #include <functional>
@@ -35,7 +32,7 @@
 
 namespace {
 using namespace std::chrono_literals;
-constexpr double kSpin = 3.0 * 3.14159265358979323846;  // rad/s, the match spin
+constexpr double kSpin = 3.0 * 3.14159265358979323846;  // rad/s
 
 TEST(CvTargetEmulator, WorldHeldHeadOnASpinningChassisSeesAStillTargetStill) {
   auto node = std::make_shared<rclcpp::Node>("cv_target_emulator_test");
@@ -77,9 +74,6 @@ TEST(CvTargetEmulator, WorldHeldHeadOnASpinningChassisSeesAStillTargetStill) {
     msg.pose.pose.orientation.w = std::cos(yaw / 2);
     return msg;
   };
-  // 100 Hz odometry and joints; the target is 60 Hz on the 1 ms grid, so its
-  // stamps fall at many phases between two odometry samples. Odometry starts 20 ms after
-  // the joints, as when discovery loses its first samples.
   int next_target = 1;
   for (int ms = 0; ms <= 1000; ms += 10) {
     const double yaw = kSpin * ms * 1e-3;
@@ -99,7 +93,6 @@ TEST(CvTargetEmulator, WorldHeldHeadOnASpinningChassisSeesAStillTargetStill) {
   }
   wait([] {return false;}, 200ms);
   ASSERT_GT(frames.size(), 40u) << tree.read_log();
-  // The camera sits 3 cm off the yaw axis on the head, which does not turn: fixed.
   const auto &first = frames.front();
   ASSERT_FALSE(first.detections.empty());
   for (const auto &frame : frames) {

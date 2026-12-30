@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Gazebo hardware fixture, compiled sentry firmware, and the real UART bridge."""
 import os
 
 from ament_index_python.packages import get_package_share_directory
@@ -58,7 +57,6 @@ def stack(context):
                  parameters=[{'use_sim_time': True, 'absolute_pose': False,
                               'localization_odom_topic': '/localization/odom',
                               'navigation_frame': 'nav_odom'}])
-    # NAV_GOALs for drive:=simple/auto; auto.launch.py starts it only on real hardware.
     waypoint_nav = Node(package='thornbots_nav', executable='waypoint_nav', output='screen',
                         parameters=[os.path.join(get_package_share_directory('thornbots_nav'),
                                                  'config', 'route.yaml'),

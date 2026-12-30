@@ -35,7 +35,7 @@ std::filesystem::path default_world(const std::filesystem::path & share)
   }
   return share / "world" / sdf->GetText();
 }
-}  // namespace sim::field
+}
 
 namespace sim::combat
 {
@@ -57,7 +57,7 @@ Eigen::Matrix4d pose(const tinyxml2::XMLElement * element)
   }
   return armor_offset(xyz, rpy);
 }
-}  // namespace
+}
 
 Mesh load_field(const std::filesystem::path & share)
 {
@@ -107,4 +107,4 @@ Mesh load_field(const std::filesystem::path & share)
   }
   return result;
 }
-}  // namespace sim::combat
+}

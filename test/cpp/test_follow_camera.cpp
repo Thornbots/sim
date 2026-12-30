@@ -32,7 +32,6 @@ using Targets = std::vector<std::pair<std::string, Vector3d>>;
 
 const Lens kLens{std::tan(0.39), std::tan(0.39) / 0.98};
 
-// Image-plane position of p in [-1, 1] units of the half field of view.
 std::pair<double, double> project(const Settings & s, const Vector3d & eye, const Vector3d & p)
 {
   const Vector3d f = sim::follow_camera::forward(s);

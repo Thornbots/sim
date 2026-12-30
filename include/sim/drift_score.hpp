@@ -12,8 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// What the drift scenarios require of a map backend. Kept apart from the suite so
-// unit tests can show that a stalled or wrong backend fails.
 #ifndef SIM__DRIFT_SCORE_HPP_
 #define SIM__DRIFT_SCORE_HPP_
 
@@ -24,13 +22,12 @@
 namespace sim::drift {
 
 constexpr double kMaxTruthError = 0.40;  // m, map->root against gz
-constexpr double kMaxSilenceS = 3.0;     // the backends answer several times a second in motion
-constexpr double kJerkLeft = 0.7;        // at least 0.3 of a jerk is corrected within one leg
-// m, the scenario's error with no jerk (0.214 at most over 96 legs, AMCL, 2026-12-25).
+constexpr double kMaxSilenceS = 3.0;
+constexpr double kJerkLeft = 0.7;        // fraction of a jerk left after one leg
+// m, just above the scenario's error with no jerk.
 constexpr double kJerkFloor = 0.22;
 
-// Why the backend counts as stalled at `now`, from the stamp of its newest pose; empty if it
-// does not. The last map->nav_odom stays readable after its publisher dies, so it is no proof.
+// map->nav_odom stays readable after its publisher dies; only a fresh pose proves it alive.
 inline std::string backend_stall(std::optional<double> newest, double started, double now) {
   if (!newest || *newest <= started) return "the backend published no pose during the scenario";
   if (now - *newest > kMaxSilenceS) {
@@ -43,6 +40,6 @@ inline double jerk_limit(double jerk) {
   return std::min(kMaxTruthError, std::max(kJerkFloor, kJerkLeft * jerk));
 }
 
-}  // namespace sim::drift
+}
 
-#endif  // SIM__DRIFT_SCORE_HPP_
+#endif

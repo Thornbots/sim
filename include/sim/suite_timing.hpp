@@ -39,8 +39,6 @@ public:
   Case(const Case &) = delete;
   Case &operator=(const Case &) = delete;
 };
-// A phase inside another takes its time out of the outer one, so a total counts each
-// second once. A name outside the standard columns gets its own.
 class Phase {
 public:
   explicit Phase(std::string name);
@@ -53,5 +51,5 @@ private:
   Phase *outer_;
   double wall_, sim_;
 };
-} // namespace sim::suite_timing
-#endif // SIM__SUITE_TIMING_HPP_
+}
+#endif

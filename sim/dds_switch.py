@@ -12,15 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""
-Remote-DDS and Foxglove switches for the sim launches; both default off.
-
-THORNBOTS_REMOTE_DDS / `remote_dds:=` and THORNBOTS_FOXGLOVE / `foxglove:=`, see
-README.md "Remote DDS and Foxglove". Off means no off-machine DDS: thornbots_pkg's
-fastdds_local.xml (SHM and loopback UDP, peers 127.0.0.1 ids 0-31) and no discovery range.
-LOCALHOST is not used: measured 2026-11-06, a 21-node stack under it, with or without this
-profile, timed out its first lockstep hold (`cv_target ... no ack`); without the range it passes.
-"""
 import os
 
 from ament_index_python.packages import get_package_share_directory
@@ -49,10 +40,9 @@ def remote_dds_argument():
 
 
 def dds_environment():
-    """Process environment for everything this launch starts (list of launch actions)."""
     on, off = IfCondition(PythonExpression(_REMOTE)), UnlessCondition(PythonExpression(_REMOTE))
     return [
-        # rcl lets ROS_LOCALHOST_ONLY=1 override the range, which also adds SHM.
+        # ROS_LOCALHOST_ONLY=1 overrides the range and adds SHM.
         UnsetEnvironmentVariable('ROS_LOCALHOST_ONLY'),
         UnsetEnvironmentVariable('ROS_AUTOMATIC_DISCOVERY_RANGE', condition=off),
         SetEnvironmentVariable(
@@ -68,19 +58,13 @@ def dds_environment():
 
 
 def udp_profile():
-    """Return thornbots_pkg's UDP-only profile, with Tailscale peers only if remote."""
     base = os.path.join(get_package_share_directory('thornbots_pkg'), 'config',
                         'fastdds_udp_only')
     return PythonExpression(["'", base, "' + ('' if ", *_REMOTE, " else '_local') + '.xml'"])
 
 
 def udp_env():
-    """
-    additional_env for a node pinned to UDP-only (no SHM).
-
-    SYSTEM_DEFAULT: a discovery range would add SHM back to the UDP-only profile. So would
-    ROS_LOCALHOST_ONLY=1, which overrides the range; empty means unset to rcl.
-    """
+    """SYSTEM_DEFAULT: any discovery range would add SHM back to the UDP-only profile."""
     return {'FASTRTPS_DEFAULT_PROFILES_FILE': udp_profile(),
             'ROS_AUTOMATIC_DISCOVERY_RANGE': 'SYSTEM_DEFAULT',
             'ROS_LOCALHOST_ONLY': ''}

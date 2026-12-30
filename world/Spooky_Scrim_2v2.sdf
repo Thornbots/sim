@@ -36,10 +36,7 @@
       </spot>
     </light>
     <model name="Spooky_Scrim_2v2">
-      <!-- 2026 2v2 field STEP (Fusion export, 2026-02-14), tessellated in metres
-           with its corner at the origin; this pose centres it so the world is
-           the field frame: REP-105, (0, 0) at the centre, x along the 8.59 m
-           toward blue's base (the CAD's +x). Team start pads at (+/-3.692, 0). -->
+      <!-- Centres the mesh, whose origin is a field corner. -->
       <pose>-4.29366732 -2.60159492 0 0 0 0</pose>
       <static>true</static>
       <link name="field">
@@ -84,7 +81,6 @@
       </link>
     </model>
     <model name="floor">
-      <!-- The 2v2 CAD has no floor; this plane is the field surface. -->
       <static>true</static>
       <link name="floor">
         <collision name="floor_collision">

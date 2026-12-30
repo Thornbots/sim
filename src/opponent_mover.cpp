@@ -12,17 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// A gz system that moves its model along a path every physics step: it
-// holds the newest gz.msgs.Odometry on <topic> (target_driver's path,
-// bridged from ROS) and sets the model's world pose to it carried forward
-// at its velocity and yaw rate to the step's sim time, at height <z>.
-// Past <stale_s> without a sample the model holds still. Teleporting from
-// With <path_hz> (lockstep) it waits for the path sample of the latest tick before this step, so
-// which sample carries it forward never depends on message timing. No sample within <max_wait_s>
-// wall is a lockstep timeout: logged, sent on <timeout_topic>, and the server stops.
-// Python moved it in 4-36 cm jumps; VelocityControl moved only the first
-// robot spawned (2026-09-29). see README.md for design rationale
-
 #include <gz/msgs/odometry.pb.h>
 #include <gz/msgs/time.pb.h>
 
@@ -66,7 +55,6 @@ public:
     gz::sim::EntityComponentManager & ecm, gz::sim::EventManager & events) override
   {
     events_ = &events;
-    // A stop request must end the wait below, which holds the simulation thread.
     stop_conn_ = events.Connect<gz::sim::events::Stop>([stopping = stopping_] {*stopping = true;});
     model_ = gz::sim::Model(entity);
     const std::string topic = sdf->Get<std::string>(
@@ -74,7 +62,6 @@ public:
     z_ = sdf->Get<double>("z", 0.0).first;
     stale_s_ = sdf->Get<double>("stale_s", 0.1).first;
     path_hz_ = sdf->Get<double>("path_hz", 0.0).first;
-    // The coordinator's deadlock guard: a loaded host may be slow, only a dead peer is this late.
     max_wait_ = std::chrono::duration<double>(sdf->Get<double>("max_wait_s", 60.0).first);
     if (path_hz_ > 0.0) {
       timeout_pub_ = node_.Advertise<gz::msgs::Time>(
@@ -98,12 +85,9 @@ public:
         info.simTime.count() - info.dt.count() >=
         static_cast<int64_t>(std::ceil(1000.0 / path_hz_)) * 1000000)
       {
-        // The first sample has been published: the step it starts on must not depend on timing.
         if (!wait(lock, [&] {return paths_->newest.has_value();}, info.simTime)) {return;}
       }
       if (path_hz_ > 0.0 && paths_->newest) {
-        // The newest tick the clock has published: ticks are ceil(k / hz) ms, and /clock
-        // reaches the step before this one.
         const int64_t before = info.simTime.count() - info.dt.count();
         int64_t k = static_cast<int64_t>(std::floor(before * 1e-9 * path_hz_)) + 1;
         int64_t tick = 0;
@@ -116,15 +100,9 @@ public:
                    m.header().stamp().nsec();
           };
         const double age = (before - stamp_ns(*paths_->newest)) * 1e-9;
-        // Wait only for a tick the producer makes: its first sample carries its first tick
-        // (17 ms at 60 Hz), and a long board boot lets that sample arrive while the clock is
-        // still at zero, so no sample for the earlier ticks will ever come.
         if (age <= stale_s_ && tick >= paths_->first_stamp) {
           if (!wait(lock, [&] {return paths_->samples.count(tick) > 0;}, info.simTime)) {return;}
         }
-        // That tick's own sample, even when a newer one has already arrived: which of the
-        // two a step used must not depend on message timing. Before the first tick there is
-        // none, and the model holds still (never the newest sample: it is ahead of the clock).
         auto it = paths_->samples.upper_bound(tick);
         if (it != paths_->samples.begin()) {
           path = std::prev(it)->second;
@@ -151,8 +129,6 @@ public:
       q.w(), q.x(), q.y(), q.z()).RotateVector(
       gz::math::Vector3d(v.linear().x(), v.linear().y(), v.linear().z()));
     if (path_hz_ > 0.0) {
-      // Head angles ride in the path's twist (angular x yaw, y pitch), set directly so the
-      // head's PID and its reaction on the chassis cannot depend on message timing.
       const double heads[2] = {v.angular().x(), v.angular().y()};
       const char * names[2] = {"headlink", "headpitch"};
       for (int i = 0; i < 2; ++i) {
@@ -181,7 +157,6 @@ public:
   }
 
 private:
-  // False if the run is stopping, or if the sample never came and this stops it.
   template<typename Predicate>
   bool wait(
     std::unique_lock<std::mutex> & lock, Predicate found,
@@ -209,8 +184,8 @@ private:
     return true;
   }
 
-  // What the path callback fills, on gz-transport's own thread. Shared with the callback:
-  // unsubscribing does not wait for one already running, so it may outlive the mover.
+  // Shared with the callback: unsubscribing doesn't wait for one already running, so it may
+  // outlive the mover.
   struct Paths
   {
     void add(const gz::msgs::Odometry & msg)
@@ -230,8 +205,8 @@ private:
     std::mutex mutex;
     std::condition_variable arrived;
     std::optional<gz::msgs::Odometry> newest;
-    std::map<int64_t, gz::msgs::Odometry> samples;  // by stamp, the newest few
-    int64_t first_stamp = std::numeric_limits<int64_t>::max();  // earliest stamp ever received
+    std::map<int64_t, gz::msgs::Odometry> samples;
+    int64_t first_stamp = std::numeric_limits<int64_t>::max();
   };
 
   gz::sim::Model model_{gz::sim::kNullEntity};
@@ -247,7 +222,7 @@ private:
   gz::transport::Node node_;
 };
 
-}  // namespace sim
+}
 
 GZ_ADD_PLUGIN(
   ::sim::OpponentMover, gz::sim::System, gz::sim::ISystemConfigure, gz::sim::ISystemPreUpdate)

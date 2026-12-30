@@ -21,8 +21,6 @@
 #include <sensor_msgs/msg/laser_scan.hpp>
 
 namespace sim {
-// Gazebo captures a whole scan at its header stamp. The nominal rotary timing
-// is metadata only: no rolling acquisition or motion distortion is simulated.
 class LidarScanFormat {
 public:
   void apply(sensor_msgs::msg::LaserScan &scan) {
@@ -48,5 +46,5 @@ public:
 private:
   std::optional<double> previous_stamp_;
 };
-} // namespace sim
-#endif // SIM__LIDAR_SCAN_HPP_
+}
+#endif

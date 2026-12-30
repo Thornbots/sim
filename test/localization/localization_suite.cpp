@@ -79,14 +79,12 @@ std::vector<std::string> scenario_names = {
     "moving_obstacles", "real_accel",
     "jerk_with_motion", "odom_stuck",
     "scan_degraded",    "parked_push"};
-// Side of the square loop around sim::field::kLoopCentre; 2 m fits between the
-// Central Wall and blue's Side High Ground (README "Geometry and helpers").
 constexpr double kLoopSide = 2.0;
 std::array<Leg, 4> loop_legs() {
   const double s = options.speed, d = kLoopSide / s;
   return {{{0.0, -s, d}, {s, 0.0, d}, {0.0, s, d}, {-s, 0.0, d}}};
 }
-// The corner leg i ends at, in the frame of Helper::truth (spawn-relative when mapping).
+// in Helper::truth's frame: spawn-relative when mapping
 Point loop_corner(size_t i) {
   constexpr double kSide[4][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
   const bool booted = options.backend == "mapping";
@@ -158,7 +156,6 @@ public:
         listener(buffer) {
     referee = create_publisher<dji_serial_bridge::msg::RefSysStatus>(
         "/dji_serial_bridge/ref_sys", 10);
-    // Team assignment is independent of truth and the simulated clock.
     referee_timer = create_wall_timer(std::chrono::milliseconds(100),
                                      [this] { publish_referee(); });
     command = create_publisher<geometry_msgs::msg::Twist>("/cmd_vel", 10);
@@ -177,8 +174,7 @@ public:
     truth_sub = create_subscription<nav_msgs::msg::Odometry>(
         "/sim/raw_odom", 10,
         [this](nav_msgs::msg::Odometry::ConstSharedPtr msg) {
-          // A blank map starts at the spawn. `none` reports field coordinates: its
-          // navigation pose adds the referee start, which the launch puts at the spawn.
+          // A blank map starts at the spawn; `none` reports field coordinates.
           const bool booted = options.backend == "mapping";
           truth = Point{msg->pose.pose.position.x - (booted ? options.spawn_x : 0.0),
                         msg->pose.pose.position.y - (booted ? options.spawn_y : 0.0)};
@@ -201,7 +197,6 @@ public:
             head_range[1] = std::max(head_range[1], *head_yaw);
           }
         });
-    // The map backend's own output: /scan comes from upstream of it.
     if (options.backend == "amcl" || options.backend == "mapping") {
       backend_sub = create_subscription<geometry_msgs::msg::PoseWithCovarianceStamped>(
           options.backend == "amcl" ? "/amcl_pose" : "/pose", 10,
@@ -213,7 +208,6 @@ public:
   }
   std::string parent, child;
   std::optional<double> backend_stamp;
-  // Why the localization under test stopped working since `started`; empty if it has not.
   std::string stalled(double started, int scans_before) {
     if (backend_sub) return sim::drift::backend_stall(backend_stamp, started, now_s());
     return scan_count > scans_before ? "" : "scan count did not advance";
@@ -373,7 +367,6 @@ public:
     reset_posture();
   }
   void reset_posture() { posture = {}; }
-  // Diagnostic only: a robot pressed against a wall tilts, and its lidar with it.
   std::string posture_summary() const {
     std::string text = "max tilt " + fixed(posture.tilt * 180 / kPi, 1) + " deg";
     if (!std::isfinite(posture.gap)) return text + ", no wall within reach";
@@ -410,7 +403,7 @@ public:
     }
     drive_to({(*truth)[0] + vx * duration, (*truth)[1] + vy * duration}, speed, accel);
   }
-  // `target` is in the frame of `truth`, which must have arrived.
+  // `target` is in truth's frame.
   void drive_to(const Point &target, double speed, double accel) {
     constexpr double period = 0.1;
     const double duration = distance(target, *truth) / speed;
@@ -460,7 +453,7 @@ private:
     const auto &q = pose.orientation;
     posture.tilt = std::max(posture.tilt, std::acos(std::clamp(
         1.0 - 2.0 * (q.x * q.x + q.y * q.y), -1.0, 1.0)));
-    if (std::abs(stamp - gap_stamp) < 0.05) return;  // the gap costs more than the tilt
+    if (std::abs(stamp - gap_stamp) < 0.05) return;
     gap_stamp = stamp;
     const auto &p = pose.position;
     const double gap = walls.clearance(sim::combat::pose_matrix(
@@ -585,7 +578,6 @@ std::unique_ptr<Stack> run_stack(bool noise,
     helper.ingress_params.reset();
     if (backend != "amcl") return;
     helper.ingress_params = params;
-    // Fault injection begins at the scenario origin, after production startup.
     for (auto &p : params) {
       if (p.get_name() == "odom_noise_enabled") {
         p = rclcpp::Parameter("odom_noise_enabled", false);
@@ -603,7 +595,6 @@ std::unique_ptr<Stack> run_stack(bool noise,
     }
     stack->robot = std::make_unique<sim::LaunchTree>(
         "stack", launch_command(args),
-        // One log each: run_suite.sh checks them all after the run.
         std::string(kLogDir) + "/stack_" + std::to_string(++robot_runs) + ".log");
     return stack;
   }
@@ -783,7 +774,6 @@ std::optional<double> truth_error(Helper &helper) {
              ? std::optional<double>(distance(*root, *helper.truth))
              : std::nullopt;
 }
-// Before any fault: an estimate already off truth means the two are in different frames.
 bool starts_on_truth(Scenario &sc, Helper &helper) {
   constexpr double kMaxStartError = 0.25;
   const auto error = truth_error(helper);
@@ -922,7 +912,6 @@ void spawn_box(double x = sim::field::kLoopCentre[0],
 // Keep the actors' metre-scale escape ends outside the smaller drive loop.
 const std::vector<double> kActorPaths{-0.2, -0.4, -2.1, -0.4, -0.4, 0.2,
                                      -0.4, 2.3,  0.2,  0.4,  2.1, 0.4};
-// Translate scaled loop-relative x/y pairs to a world-frame ROS list.
 std::string loop_points(const std::vector<double> &unit, double scale) {
   std::string out = "[";
   for (size_t i = 0; i < unit.size(); ++i) {
@@ -1088,7 +1077,6 @@ void jerk_with_motion(Scenario &sc) {
     const auto response = helper.trigger("/pose_emulator/trigger_jerk");
     const auto dx_start = response.find("dx="), dy_start = response.find("dy=");
     if (dx_start == std::string::npos || dy_start == std::string::npos) {
-      // The robot was not moved, so there is nothing to score.
       summary += (summary.empty() ? "" : "; ") + std::string("trial ") +
                  std::to_string(trial) + ": " + response;
       continue;
@@ -1098,8 +1086,7 @@ void jerk_with_motion(Scenario &sc) {
     const double magnitude = std::hypot(dx, dy);
     sc.log("trigger_jerk called, actual applied (dx, dy) = (" + fixed(dx) +
            ", " + fixed(dy) + "), |jerk| = " + fixed(magnitude) + " m");
-    // A fixed corner: `truth` can still be the sample from before the teleport, and a
-    // target computed from it ends one jerk outside the loop, against the Central Wall.
+    // Not from `truth`, which can still be the sample from before the teleport.
     const Point corner = loop_corner(static_cast<size_t>(trial - 1));
     helper.drive_to(corner, 4.0, options.accel);
     const auto p = helper.correction(5.0);
@@ -1111,8 +1098,6 @@ void jerk_with_motion(Scenario &sc) {
     } else {
       sc.log(edge + " unavailable after driving to next corner");
     }
-    // The size of the correction says nothing about where it put the robot. As in the
-    // cornering loop, let scan and TF settle before scoring against truth.
     const auto moving_error = truth_error(helper);
     helper.spin_for(1.0);
     const auto error = truth_error(helper);
@@ -1350,8 +1335,6 @@ void scan_degraded(Scenario &sc) {
   sc.result(ok && errors.empty(), "max truth error " + text + ", log_errors=" +
                                       std::to_string(errors.size()));
 }
-// Opt-in: the MCB reboots mid-leg, so /odom goes silent and restarts at zero. Scores
-// rf2o's own displacement against truth; what AMCL and the relay do then is only logged.
 void reboot_after_silence(Scenario &sc, double silence_s) {
   constexpr double kSpeed = 2.0, kLimit = 0.20;
   auto stack = run_stack(false);
@@ -1388,7 +1371,6 @@ void reboot_after_silence(Scenario &sc, double silence_s) {
   const Sample scan_start = scan.back();
   const Point start = *helper.truth;
   bool asked = false;
-  // 0.6 m into the first leg, while drive() is still commanding full speed.
   const auto trigger_sub = helper.create_subscription<nav_msgs::msg::Odometry>(
       "/sim/raw_odom", 10, [&](nav_msgs::msg::Odometry::ConstSharedPtr) {
         if (asked || !helper.truth || distance(*helper.truth, start) < 0.6) return;
@@ -1401,7 +1383,6 @@ void reboot_after_silence(Scenario &sc, double silence_s) {
                  kLoopSide / kSpeed);
   }
   helper.spin_for(1.0);
-  // The restart: the largest /odom step, which must span the silence to be the fault.
   double back = -1.0, step = 0.0, silence = 0.0;
   for (size_t i = 1; i < odom.size(); ++i) {
     const double moved = distance(odom[i].p, odom[i - 1].p);
@@ -1456,7 +1437,6 @@ void reboot_while_driving(Scenario &sc) {
     sc.result(false, "reboot_while_driving requires use_rf2o:=true backend:=amcl");
     return;
   }
-  // The shorter silence is the harder case: the step then reads as a speed no match can correct.
   bool passed = true;
   for (const double silence_s : {0.3, 1.0}) {
     reboot_after_silence(sc, silence_s);
@@ -1477,18 +1457,12 @@ Stats stats(const std::vector<double> &samples) {
   return {mean, std::sqrt(square / samples.size()),
           *std::max_element(samples.begin(), samples.end())};
 }
-// A parked robot shoved 4 cm with its wheels held (odom_slip_ratio 1: /odom
-// reads still): the map pose follows the shove. Guards rf2o's reference
-// scans, which anchor a parked pose, against hiding a shove. Either
-// way the still wheel prior reads it a little short (README).
 void parked_push(Scenario &sc) {
   auto stack = run_stack(false, {rclcpp::Parameter("odom_slip_ratio", 0.0)});
   auto &helper = *stack->helper;
   if (!ready(sc, helper)) {
     return;
   }
-  // Use the northern straight's midpoint for the centimetre-scale fixture.
-  // Enable held-wheel slip only after driving there with healthy odometry.
   helper.drive(0.0, options.speed, kLoopSide / 2 / options.speed);
   helper.set_params("/pose_emulator/set_parameters",
                     {rclcpp::Parameter("odom_slip_ratio", 1.0)});
@@ -1563,8 +1537,6 @@ void parked_push(Scenario &sc) {
                 (scan_ok ? "true" : "false") + ", log_errors=" +
                 std::to_string(errors.size()));
 }
-// Exercise reference ageing with a live scan disturbance and head patrol,
-// then prove that a still wheel prior cannot hide a real shove.
 void long_park_patrol(Scenario &sc) {
   if (!options.rf2o) {
     sc.result(false, "long_park_patrol requires use_rf2o:=true");
@@ -1647,7 +1619,6 @@ void long_park_patrol(Scenario &sc) {
     std_msgs::msg::Float64 command;
     command.data = 0.8 * std::sin(2.0 * kPi * t / 12.0);
     head->publish(command);
-    // Cross the forward scan at 2 m range, safely outside the chassis.
     const double phase = std::fmod(t * 0.5, 6.0);
     const double x = phase < 3.0 ? -1.5 + phase : 4.5 - phase;
     if (!sim::gazebo::set_model_pose("unmapped_test_obstacle", x, -2.0, 0.4))
@@ -1885,7 +1856,7 @@ TEST(EkfGroundTruth, BeatsRawOdometry) {
       if (truth_copy && odom_copy) {
         return std::array<Point, 3>{
             *truth_copy,
-            // Raw POSE boots at zero; compare both estimates in field coordinates.
+            // Raw POSE boots at zero; compare in field coordinates.
             Point{(*odom_copy)[0] + sim::field::kLoopCentre[0],
                   (*odom_copy)[1] + sim::field::kLoopCentre[1]},
             Point{tf.transform.translation.x, tf.transform.translation.y}};

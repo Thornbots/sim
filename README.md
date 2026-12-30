@@ -1905,7 +1905,7 @@ T31 hit-angle and report-latching status, plus a separate parked E2E
 comparison and the hosted/Renode injected-hit physics checks:
 [T31 verification](docs/t31-hit-contract-2026-10-14.md). The #14 angle-common
 drive/match comparison is in the
-[Thornbots hit-permission report](../thornbots_pkg/docs/hit-permission-2026-10-15.md).
+[Thornbots hit-permission report](https://github.com/Thornbots/thornbots_pkg/blob/54c0bd99e6e48c4cfdb522509bf490706aa4b84e/docs/hit-permission-2026-10-15.md).
 
 Motor-path validation: [2026-10-11 report](docs/mcb-motor-plant-2026-10-11.md).
 Raw aim/localization isolation and combat limits:

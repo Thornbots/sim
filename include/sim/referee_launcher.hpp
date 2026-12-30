@@ -10,7 +10,6 @@
 namespace sim
 {
 
-// Referee accounting for the sentry's 17 mm launcher.
 class RefereeLauncher
 {
 public:
@@ -53,6 +52,6 @@ private:
   bool game_lock_ = false;
 };
 
-}  // namespace sim
+}
 
-#endif  // SIM__REFEREE_LAUNCHER_HPP_
+#endif

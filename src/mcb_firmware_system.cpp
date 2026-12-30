@@ -33,8 +33,7 @@
 #include "sim/uart_relay.hpp"
 
 namespace sim {
-// Wall-clock guards only catch a dead or stuck peer, as the lockstep coordinator's max_wait_s
-// (60 s) does; a loaded host must not trip them. 1.5 s once failed bring-up at 2 CPUs.
+// For a dead or stuck peer only; a loaded host must not trip it.
 constexpr auto kDeadlockGuard = std::chrono::seconds(60);
 class McbFirmwareSystem : public gz::sim::System,
                           public gz::sim::ISystemConfigure,
@@ -45,9 +44,8 @@ public:
                  const std::shared_ptr<const sdf::Element> &sdf,
                  gz::sim::EntityComponentManager &ecm, gz::sim::EventManager &events) override {
     events_ = &events;
-    // Launch stops the UART bridge and coordinator at the same moment as gz;
-    // a missing acknowledgment then is shutdown, not a lockstep failure.
-    // Server::Stop() emits events::Stop, also during the board boot wait below.
+    // Launch stops the UART bridge and coordinator together with gz, so a missing
+    // acknowledgment after Stop is shutdown, not a failure.
     stop_conn_ = events.Connect<gz::sim::events::Stop>([stopping = stopping_] {
       *stopping = true;
       mcb_firmware::cancelled() = true;
@@ -76,8 +74,8 @@ public:
     rclcpp::NodeOptions options;
     options.context(context_).parameter_overrides({rclcpp::Parameter("use_sim_time", true)});
     node_ = std::make_shared<rclcpp::Node>("mcb_emulator", options);
-    // UART coordination is spun by the gz thread inside its hold loops; parameters and
-    // /cmd_vel live on node_, which a thread of its own services even while gz is held.
+    // sync_node_ is spun inside the hold loops; node_ has its own thread, so parameters and
+    // /cmd_vel work while gz is held.
     sync_node_ = std::make_shared<rclcpp::Node>("mcb_emulator_sync", options);
     for (const auto &entry : std::vector<std::pair<std::string, int64_t>>{
              {"game_type", 4}, {"game_stage", sdf->Get<int>("game_stage", 4).first},
@@ -121,8 +119,6 @@ public:
           }
         }
       }
-      // Only stage: the next PreUpdate applies them, so a change lands on a known step
-      // however late this thread ran.
       std::lock_guard<std::mutex> lock(control_mutex_);
       staged_.insert(staged_.end(), params.begin(), params.end());
       result.successful = true;
@@ -211,8 +207,6 @@ public:
             }
             pending_.pop_front();
           });
-      // Optional: hold physics at a delivered POSE until the stack has consumed it (the
-      // probe publishes its capture stamp), so the EKF and TF see it before the next tick.
       consumed_topic_ = sdf->Get<std::string>("uart_pose_consumed", "none").first;
       if (consumed_topic_ == "none") consumed_topic_.clear();
       if (!consumed_topic_.empty()) {
@@ -238,7 +232,6 @@ public:
           sdf->Get<std::string>("firmware_binary", "").first, drive_,
           sdf->Get<bool>("auto_fire", true).first, adapter);
     } catch (const std::runtime_error &) {
-      // Ctrl-C during the board's boot calibration: stop instead of failing.
       if (!mcb_firmware::cancelled()) throw;
       return;
     }
@@ -265,7 +258,6 @@ public:
     if (context_) context_->shutdown("MCB physics system destroyed");
   }
 
-  // Apply what the control thread staged since the last step.
   void commit_control() {
     std::vector<rclcpp::Parameter> params;
     {
@@ -302,7 +294,6 @@ public:
     executor_->spin_some();
     if (!failure_.empty()) throw std::runtime_error(failure_);
     const auto now = std::chrono::steady_clock::now();
-    // Keep zero available to late peers until the coordinator actually releases physics.
     if (now >= bootstrap_next_) {
       publish_clock(0);
       bootstrap_next_ = now + std::chrono::milliseconds(50);
@@ -320,8 +311,7 @@ public:
     commit_control();
     if (epoch_zero_ && info.paused && !physics_started_) {
       if (info.simTime.count() != 0) throw std::runtime_error("UART epoch zero missed");
-      // Leave Configure so Gazebo can finish spawning while the ROS peers discover each other.
-      // The coordinator owns the startup hang guard and won't release until we acknowledge.
+      // Return so Gazebo can finish spawning while the ROS peers discover each other.
       poll_epoch_zero();
       return;
     }
@@ -406,8 +396,8 @@ public:
       frame.shooter_power &= launcher_.powered();
       output = firmware_->step(1, readings, frame, feedback, external_, imu);
     } catch (const std::runtime_error &) {
-      // kill_launch.sh and Ctrl-C signal every process, so the firmware can die
-      // of SIGINT/SIGTERM just before this process learns it is stopping.
+      // kill_launch.sh and Ctrl-C signal every process, so the firmware can die before this one
+      // learns it is stopping.
       const int by = firmware_->exit_signal();
       if (*stopping_) return;
       if (by == SIGINT || by == SIGTERM || firmware_->exited_cleanly()) {
@@ -533,7 +523,7 @@ private:
   rclcpp::Node::SharedPtr node_, sync_node_;
   std::unique_ptr<rclcpp::executors::SingleThreadedExecutor> executor_, control_executor_;
   std::thread control_thread_;
-  std::mutex control_mutex_;  // staged_, staged_external_, has_staged_external_
+  std::mutex control_mutex_;
   std::vector<rclcpp::Parameter> staged_;
   std::array<double, 3> staged_external_{};
   bool has_staged_external_ = false;
@@ -546,7 +536,7 @@ private:
   std::unique_ptr<mcb_firmware::Firmware> firmware_;
   std::optional<std::array<double, 3>> spawn_;
 };
-}  // namespace sim
+}
 GZ_ADD_PLUGIN(::sim::McbFirmwareSystem, gz::sim::System,
               gz::sim::ISystemConfigure, gz::sim::ISystemPreUpdate,
               gz::sim::ISystemPostUpdate)

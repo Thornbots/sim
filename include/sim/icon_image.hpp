@@ -1,10 +1,6 @@
 // Copyright 2026 Thornbots
 // Licensed under the Apache License, Version 2.0.
 
-// Reads the team look's armor icon (white on transparent) as per-pixel
-// coverage, 0-1: alpha times brightness. Shared by the armor face texture
-// tool and the referee HUD so both draw the same mark. see README.md#team-look
-
 #ifndef SIM__ICON_IMAGE_HPP_
 #define SIM__ICON_IMAGE_HPP_
 
@@ -43,6 +39,6 @@ inline Coverage load(const std::string & path)
   return result;
 }
 
-}  // namespace sim::icon_image
+}
 
-#endif  // SIM__ICON_IMAGE_HPP_
+#endif

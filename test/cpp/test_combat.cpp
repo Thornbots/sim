@@ -89,7 +89,6 @@ TEST(Combat, PanelIsAFaceNotAHitSphere)
 
 TEST(Combat, PanelCrossingIsInShooterRightAndFaceUpAxes)
 {
-  // The panel faces -x; a shot travelling +x has world -y on its right.
   const Matrix4d panel = sim::combat::armor_offset({0, 0, 0}, {0, 0, M_PI});
   const auto crossing =
     sim::combat::segment_panel_crossing({-1, -0.03, -0.02}, {1, -0.03, -0.02}, panel);

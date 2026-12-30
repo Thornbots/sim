@@ -11,7 +11,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""What estimation.launch.py passes the tracking bench: its normals and its turned targets."""
 import importlib.util
 from pathlib import Path
 
@@ -39,7 +38,6 @@ def _context(module, **overrides):
 
 
 def _bench_world(monkeypatch, **overrides):
-    """Return bench_world's parameters as the launch file passes them."""
     module = _launch()
     monkeypatch.setattr(module, '_require_aim_standin', lambda: None)
     monkeypatch.setattr(module, 'Node', lambda **kwargs: kwargs)
@@ -49,7 +47,6 @@ def _bench_world(monkeypatch, **overrides):
 
 
 def test_the_default_sends_no_normals(monkeypatch):
-    """The limits were recorded without them; the tracker can't use node's yet."""
     assert _bench_world(monkeypatch)['normal_model'] == 'none'
 
 
@@ -71,7 +68,6 @@ def test_the_old_switch_fails_instead_of_doing_nothing(monkeypatch):
 
 @pytest.mark.parametrize('model', ['none', 'node'])
 def test_a_flip_probability_needs_the_analytic_model(monkeypatch, model):
-    """The node's flips come from its solver, so the knob would do nothing."""
     with pytest.raises(RuntimeError, match='normal_model:=analytic'):
         _bench_world(monkeypatch, normal_flip_probability='0.1', normal_model=model)
 

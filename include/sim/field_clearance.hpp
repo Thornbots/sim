@@ -24,8 +24,7 @@
 
 namespace sim::field
 {
-// Closer than this counts as contact: physics holds touching bodies near zero overlap, and a
-// brief hit between samples still leaves the footprint this close at one of them.
+// m, not 0: physics holds touching bodies near zero overlap, and samples miss brief hits.
 constexpr double kContactMargin = 0.01;
 
 double point_segment(
@@ -37,18 +36,14 @@ struct Clearance
   Eigen::Vector2d wall = Eigen::Vector2d::Zero();
 };
 
-// Plan-view distance from sentry_v2's footprint to the field's walls; 0 when they overlap.
 class ClearanceMap
 {
 public:
-  explicit ClearanceMap(const std::string & share);  // sim's installed share directory
-  // root: the chassis pose in the world, tilt included.
+  explicit ClearanceMap(const std::string & share);
+  // root: chassis pose in the world.
   Clearance clearance(const Eigen::Matrix4d & root) const;
 
-  // Also use what sentry_localization's planning_map.yaml adds and sim's field lacks: its
-  // bucket as a wall, and the zones `team` must stay out of. Throws unless it has both.
   void add_planning_map(const std::string & file, const std::string & team);
-  // Whether the footprint overlaps one of those zones.
   bool in_zone(const Eigen::Matrix4d & root) const;
 
 private:
@@ -57,6 +52,6 @@ private:
   std::vector<Eigen::Vector3d> footprint_;
   std::vector<std::array<Eigen::Vector2d, 3>> walls_, zones_;
 };
-}  // namespace sim::field
+}
 
-#endif  // SIM__FIELD_CLEARANCE_HPP_
+#endif

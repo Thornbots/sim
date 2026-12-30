@@ -18,7 +18,6 @@
 #include <optional>
 
 namespace sim {
-// Boot-relative translation keeps field-aligned axes; noise resets keep this origin.
 class BootTranslation {
 public:
   void observe(double x, double y) {
@@ -31,7 +30,6 @@ private:
   std::optional<std::array<double, 2>> origin_;
 };
 
-// One sample per 1 ms physics tick. Matches firmware's 8 ms IMU predictor.
 class McbImuDelay {
 public:
   std::array<double, 2> sample(double yaw, double rate) {
@@ -42,5 +40,5 @@ public:
 private:
   std::deque<std::array<double, 2>> samples_;
 };
-} // namespace sim
+}
 #endif

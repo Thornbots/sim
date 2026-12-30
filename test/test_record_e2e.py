@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Check the video timeline and verdict without ROS or FFmpeg."""
 from importlib.util import module_from_spec, spec_from_file_location
 import json
 from pathlib import Path
@@ -28,7 +27,6 @@ SPEC.loader.exec_module(RECORD)
 
 
 def test_retimes_variable_wall_pace_without_drift():
-    """Each frame shows its place on the sim timeline regardless of wall pace."""
     sim = [1000. + i / 4 for i in range(2401)]
     wall = [1500. + 2 * i / 4 if i <= 1200 else 2100. + (i - 1200) / 8
             for i in range(len(sim))]
@@ -43,7 +41,6 @@ def test_retimes_variable_wall_pace_without_drift():
 
 
 def test_clock_jumps_and_scored_gaps_share_one_frame_grid():
-    """Discard uncovered time and carry fractional frame time across cuts."""
     sim = [0., .15, .3, 4., 4.15, 4.3, 8., 8.15, 8.3]
     wall = [100. + stamp for stamp in sim]
     ranges, plan = RECORD.frame_plan(sim, wall, [(0., .15), (4., 8.3)], 100., 10, 10, .5)
@@ -54,7 +51,6 @@ def test_clock_jumps_and_scored_gaps_share_one_frame_grid():
 
 
 def test_clock_collapses_pauses_and_refuses_rewinds():
-    """Keep the latest wall sample for a paused clock and reject a reset."""
     rows = [{'sim': 0., 'wall': 100.}, {'sim': 0., 'wall': 120.}, {'sim': .1, 'wall': 120.1}]
     assert RECORD.clock_axes(rows) == ([0., .1], [120., 120.1])
     with pytest.raises(RuntimeError, match='backwards'):
@@ -63,7 +59,6 @@ def test_clock_collapses_pauses_and_refuses_rewinds():
 
 @pytest.mark.parametrize('verdict', ['FAIL', None])
 def test_render_refuses_unaccepted_captures(tmp_path, verdict):
-    """A failed or incomplete capture cannot create a PASS video."""
     output = tmp_path / 'suite.mp4'
     (tmp_path / 'recording.json').write_text(json.dumps({'suite_exit': 0, 'capture_ok': True}))
     if verdict is not None:
@@ -75,7 +70,6 @@ def test_render_refuses_unaccepted_captures(tmp_path, verdict):
 
 
 def test_match_banner_names_the_official_denominator(tmp_path):
-    """Render the referee credits and native scored-shot count from the run summary."""
     report = Path(__file__).parent / 'fixtures/suite_summary/match.json'
     phases = {row['segment']: {'referee_credits': row['referee_credited_hits'],
                                'sentry_scored_shots': row['shots']}

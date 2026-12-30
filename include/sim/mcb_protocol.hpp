@@ -26,7 +26,6 @@ constexpr uint8_t kHeadByte = 0xA5;
 constexpr size_t kRxBufferSize = 1024;
 constexpr uint8_t kCrc8Init = 0xFF;
 constexpr uint16_t kCrc16Init = 0xFFFF;
-// CV_TARGET flags: bits 0 and 3-7 are reserved and sent as 0.
 constexpr uint8_t kCvTargetFlagTypeCBasedPatrol = 0x02;
 constexpr uint8_t kCvTargetFlagTurnToHit = 0x04;
 constexpr uint8_t kCvTargetFlagsDefault =
@@ -53,7 +52,6 @@ struct CvTarget
   uint8_t flags = kCvTargetFlagsDefault;
 };
 
-// Tracked enemy armor model, the MCB's aiming input (UART_PROTOCOL.md).
 struct TargetState
 {
   static constexpr uint16_t kType = kTargetState;
@@ -185,6 +183,6 @@ private:
   ParserErrors errors_;
 };
 
-}  // namespace sim::mcb_protocol
+}
 
-#endif  // SIM__MCB_PROTOCOL_HPP_
+#endif

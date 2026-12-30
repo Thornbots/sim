@@ -55,7 +55,7 @@ private:
   size_t index_{0};
   rclcpp::TimerBase::SharedPtr timer_;
 };
-} // namespace
+}
 
 int main(int argc, char **argv) {
   rclcpp::init(argc, argv);

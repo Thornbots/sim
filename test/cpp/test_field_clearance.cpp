@@ -33,7 +33,6 @@ double gap(double x, double y, double pitch = 0.0)
            Eigen::AngleAxisd(pitch, Eigen::Vector3d::UnitX())))).distance;
 }
 
-// The Central Wall's face is x = 0.085 m and the wheels reach 0.342 m from the centre.
 TEST(FieldClearance, MeasuresFromTheWheelsToTheCentralWall)
 {
   EXPECT_NEAR(gap(0.55, 0.0), 0.123, 0.003);

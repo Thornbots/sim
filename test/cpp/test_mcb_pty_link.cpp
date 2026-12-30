@@ -52,9 +52,7 @@ TEST_F(McbPtyLink, StaleLinkIsReplaced) {
   EXPECT_EQ(fs::read_symlink(path("uart")), link.slave_name());
 }
 
-// A SIGKILLed stack leaves its link, and the next stack's openpty() can get
-// the same pts number. Retry until the kernel reuses it; it hands out the
-// lowest free number, so another process grabbing it in between is rare.
+// Retry until the kernel reuses the pts number; another process may grab it in between.
 TEST_F(McbPtyLink, LinkToAReusedPtsIsReplaced) {
   bool reused = false;
   for (int attempt = 0; attempt < 20 && !reused; ++attempt) {

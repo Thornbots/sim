@@ -64,4 +64,4 @@ inline nav_msgs::msg::Odometry make_target_odometry(
   return msg;
 }
 
-}  // namespace sim
+}

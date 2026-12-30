@@ -11,7 +11,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Exercise the Gazebo plugin, firmware, PTY and bridge with an ack proxy."""
 import copy
 import os
 import signal
@@ -176,7 +175,7 @@ def run_case(mode, firmware):
 def main():
     if len(sys.argv) not in (2, 3) or not os.access(sys.argv[1], os.X_OK):
         raise SystemExit('pass the explicit hosted firmware executable and optional case')
-    # Loopback-only UDP: no Tailscale peers, and no SHM (LOCALHOST would add it).
+    # LOCALHOST would add SHM.
     os.environ['FASTRTPS_DEFAULT_PROFILES_FILE'] = os.path.join(
         get_package_share_directory('thornbots_pkg'), 'config', 'fastdds_udp_only_local.xml')
     os.environ['ROS_AUTOMATIC_DISCOVERY_RANGE'] = 'SYSTEM_DEFAULT'

@@ -58,7 +58,7 @@ accuracy.
 
 ## Separate drive/match comparison
 
-The Thornbots [hit-permission report](../../thornbots_pkg/docs/hit-permission-2026-10-15.md)
+The Thornbots [hit-permission report](https://github.com/Thornbots/thornbots_pkg/blob/54c0bd99e6e48c4cfdb522509bf490706aa4b84e/docs/hit-permission-2026-10-15.md)
 contains the separate #14 angle-common `mcb_drive`/`mcb_match` comparison.
 Both sides of that comparison use the same angle-only firmware and emulator;
 only the Jetson permission implementation differs. It validates #14 independently

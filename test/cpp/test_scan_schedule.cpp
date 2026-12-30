@@ -12,8 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// The lidar stamps lockstep expects, for both gz-sensors roundings, and scan_odom_gate on them.
-
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -40,10 +38,10 @@ namespace
 {
 using namespace std::chrono_literals;
 constexpr int64_t kMs = 1000000;
-constexpr int64_t kPeriod = 89285714;  // 1 / 11.2 Hz
+constexpr int64_t kPeriod = 89285714;
 constexpr int64_t kStart = 170 * kMs, kLag = 30 * kMs, kHoldPeriod = 34 * kMs;
 
-// Graded scans (from the second) as gz-sensors-vendor 0.0.6 stamps them: 89 ms steps.
+// gz-sensors-vendor 0.0.6
 std::vector<int64_t> truncated(int count)
 {
   std::vector<int64_t> stamps;
@@ -51,7 +49,7 @@ std::vector<int64_t> truncated(int count)
   return stamps;
 }
 
-// And 0.0.8: each multiple of the true period, on the first step at or after it.
+// gz-sensors-vendor 0.0.8
 std::vector<int64_t> exact(int count)
 {
   std::vector<int64_t> stamps;
@@ -67,7 +65,6 @@ TEST(ScanSchedule, TheSequencesAreTheOnesGzPublishes)
   EXPECT_EQ(exact(3), (std::vector<int64_t>{179 * kMs, 268 * kMs, 358 * kMs}));
 }
 
-// Ten minutes of scans: no drift, and every scan leaves at the first hold a lag after it.
 TEST(ScanSchedule, EveryScanIsReleasedAtTheFirstHoldALagAfterItsStamp)
 {
   for (const auto & stamps : {truncated(6700), exact(6700)}) {
@@ -109,11 +106,10 @@ TEST(ScanSchedule, AnUnansweredScanWaitsAndALostOneThrows)
   }
 }
 
-// The 90, 178 ms phase of a lidar gz created before it had a subscriber.
 TEST(ScanSchedule, AScanAStepBeforeItsWindowIsTooEarly)
 {
   auto expected = schedule();
-  EXPECT_FALSE(expected.too_early(90 * kMs));  // the scan before kStart
+  EXPECT_FALSE(expected.too_early(90 * kMs));
   EXPECT_TRUE(expected.too_early(178 * kMs));
   EXPECT_THROW(expected.accept(178 * kMs), std::runtime_error);
   EXPECT_FALSE(expected.too_early(179 * kMs));
@@ -132,7 +128,6 @@ TEST(ScanSchedule, AnExtraScanThrows)
   EXPECT_THROW(expected.accept(270 * kMs), std::runtime_error);
 }
 
-// A scan that may still be due at a hold but is stamped a step later waits for the next one.
 TEST(ScanSchedule, AScanOneStepShortOfTheLagIsKept)
 {
   auto expected = schedule();
@@ -150,7 +145,6 @@ TEST(ScanSchedule, APeriodUnderAStepIsRefused)
   EXPECT_THROW(sim::ScanSchedule(0, 0, kMs), std::invalid_argument);
 }
 
-// Drives the node: the test is the clock, rf2o and the navigation adapter.
 class Gate : public testing::Test
 {
 protected:
@@ -183,8 +177,6 @@ protected:
     size_t next = 0;
     for (hold_ = 102 * kMs; hold_ < end_ns; hold_ += kHoldPeriod) {
       for (; next < scans.size() && scans[next] <= hold_; ++next) {answer(scans[next]);}
-      // The node may match our subscriptions after we match it, which loses its first marks. No
-      // scan is due at those holds, and gated_ was announced before mark_, so a mark proves both.
       const bool warming_up = marked_ < 0 && hold_ < scans.front() + kLag;
       if (!wait([&] {return marked_ == hold_;}, 3s) && !warming_up) {return;}
     }
@@ -224,7 +216,7 @@ protected:
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr gated_;
   rclcpp::Subscription<std_msgs::msg::Header>::SharedPtr mark_;
   std::unique_ptr<sim::LaunchTree> tree_;
-  std::map<int64_t, int64_t> released_;  // scan stamp to the hold it left at
+  std::map<int64_t, int64_t> released_;
   int64_t hold_ = kMs, marked_ = -1;
 };
 
@@ -251,7 +243,7 @@ TEST_F(Gate, ALostScanEndsTheNode)
   scans.erase(scans.begin() + 4);
   run(scans, scans.back());
   EXPECT_EQ(released_.size(), 4u);
-  EXPECT_LT(marked_, lost + kLag);  // the hold that needs it never passes
+  EXPECT_LT(marked_, lost + kLag);
   answer(scans[4]);
   EXPECT_FALSE(wait([] {return false;}, 5s));
   EXPECT_FALSE(tree_->alive()) << tree_->read_log();

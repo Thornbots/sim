@@ -22,7 +22,7 @@
 
 namespace {
 struct Header {
-  std::map<std::string, std::string> cells;  // name -> its source lines, comments included
+  std::map<std::string, std::string> cells;
   std::vector<std::string> runs;
 };
 
@@ -32,7 +32,6 @@ Header read_header(const std::string &text) {
   const auto table = text.find("LIMITS");
   auto at = table == std::string::npos ? table : text.find('{', table);
   if (at == std::string::npos) throw std::runtime_error("--keep: no LIMITS table");
-  // The run list: "Runs:" up to the end of its comment, however it is wrapped.
   std::istringstream lines(text.substr(0, table));
   std::string line, runs;
   bool listing = false;

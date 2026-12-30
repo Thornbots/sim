@@ -36,13 +36,9 @@ using PoseHistory = std::function<std::optional<Eigen::Matrix4d>(double)>;
 using Histories = std::vector<std::pair<std::string, PoseHistory>>;
 
 constexpr double kGravity = -9.80665;
-constexpr double kMuzzleSpeed = 23.0;  // sentry shot speed, as MCBV3's initialShotVelocity
-// Sentry shots leave this far below the barrel line (rad), as MCBV3's
-// SHOT_PITCH_DOWN_BIAS (robot fit less the head sag it included).
+constexpr double kMuzzleSpeed = 23.0;  // m/s
+// rad
 constexpr double kShotPitchDownBias = 0.024;
-// Ghost bodies reuse the sentry collision hull, shrunk horizontally so no hull
-// part covers the sentry armor layout: E27 R42 forbids self-obscured armor.
-// 0.75 still hid part of armor_0 behind the hull's +x+y corner.
 constexpr double kGhostHullScale = 0.65;
 constexpr double kStepS = 0.01;
 constexpr double kFlightS = 0.5;
@@ -55,16 +51,13 @@ Eigen::Matrix4d armor_offset(
   const Eigen::Vector3d & position, const Eigen::Vector3d & rpy);
 Mesh transform_mesh(const Mesh & mesh, const Eigen::Matrix4d & transform);
 Mesh load_stl(const std::filesystem::path & path);
-// Load field collisions in world coordinates from the installed sim share directory.
 Mesh load_field(const std::filesystem::path & share);
 std::optional<double> segment_mesh_hit(
   const Eigen::Vector3d & start, const Eigen::Vector3d & end, const Mesh & triangles);
 std::optional<double> segment_panel_hit(
   const Eigen::Vector3d & start, const Eigen::Vector3d & end, const Eigen::Matrix4d & panel);
 
-// Where a segment crosses a panel's plane, face bounds ignored: the fraction
-// along it and the point in panel axes (y to the right of a shooter facing the
-// panel, z up its face), and whether it came from the outer side.
+// point: panel axes, y to the right of a shooter facing the panel, z up its face.
 struct PanelCrossing
 {
   double fraction;
@@ -93,8 +86,7 @@ struct Impact
   std::optional<int> panel;
   bool eligible = false;
   double normal_speed = 0.0;
-  // The front-side panel-plane crossing nearest a panel centre up to the
-  // impact: where a hit landed on its panel, or how a near miss passed one.
+  // The front-side panel-plane crossing nearest a panel centre, up to the impact.
   std::optional<int> crossing_panel;
   std::optional<Eigen::Vector2d> crossing;
   bool pending = false;
@@ -111,7 +103,6 @@ public:
     const Eigen::Vector3d & barrel, double launch, const Histories & histories,
     std::optional<double> until = std::nullopt, int start_step = 0,
     const Eigen::Vector3d & launch_velocity = Eigen::Vector3d::Zero()) const;
-  // Fills impact.crossing over the flight up to impact.impact_t.
   void add_crossing(
     Impact & impact, const std::string & shooter, const Eigen::Vector3d & origin,
     const Eigen::Vector3d & velocity, double launch, const Histories & histories) const;
@@ -134,7 +125,7 @@ struct ShotRuling
 class Referee
 {
 public:
-  static constexpr int kStartHp = 400;  // Sentry maximum HP; see ARCC_2026_SENTRY_CONTEXT.md
+  static constexpr int kStartHp = 400;
 
   explicit Referee(std::vector<std::pair<std::string, std::string>> teams);
 
@@ -150,6 +141,6 @@ private:
   std::vector<std::pair<std::pair<std::string, std::optional<int>>, double>> last_hit_;
 };
 
-}  // namespace sim::combat
+}
 
-#endif  // SIM__COMBAT_HPP_
+#endif

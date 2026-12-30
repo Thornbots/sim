@@ -36,7 +36,7 @@ int main(int argc, char ** argv)
   std::mutex mutex;
   uint64_t count = 0;
   bool valid = false;
-  // Destroy transport callbacks before the state they capture.
+  // Declared after what its callbacks capture, so it is destroyed first.
   std::optional<gz::transport::Node> gz(std::in_place);
   gz->Subscribe<gz::msgs::WorldStatistics>(sim::field::world_path("stats"),
     [&](const gz::msgs::WorldStatistics & msg) {
@@ -59,7 +59,6 @@ int main(int argc, char ** argv)
       ready = confirmed && count > after;
     }
     if (ready) {
-      // The latched ROS marker serves late peers. The Gazebo client is finished.
       gz.reset();
       std_msgs::msg::Header message;
       message.frame_id = name;
@@ -96,7 +95,6 @@ int main(int argc, char ** argv)
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
   }
   if (!rclcpp::ok()) {
-    // SIGINT/SIGTERM before the spawn was verified is a stop request, not a failure.
     RCLCPP_INFO(node->get_logger(), "stopped before the robot spawn was verified");
     rclcpp::shutdown();
     return 0;

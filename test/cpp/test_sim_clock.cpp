@@ -121,12 +121,10 @@ TEST_F(SimClock, ReEngagesAfterPublisherLeavesAndReturns) {
   report(now_ns_);
   ASSERT_TRUE(spin_until([&] { return now_ns_ > kPeriodNs; }, milliseconds(5000)));
 
-  // Publisher leaves; sim_clock must release and advance.
   const int64_t left_at = now_ns_;
   stage_.reset();
   ASSERT_TRUE(spin_until([&] { return now_ns_ > left_at + 10 * kPeriodNs; }, milliseconds(10000)));
 
-  // New publisher arrives with a stamp > 1 period behind sim_ns_; sim_clock must hold.
   stage_ = node_->create_publisher<std_msgs::msg::Header>("/stage", 10);
   ASSERT_TRUE(spin_until([&] { return stage_->get_subscription_count() > 0; }, milliseconds(5000)));
   report(now_ns_ - 5 * kPeriodNs);
@@ -139,7 +137,6 @@ TEST_F(SimClock, ReEngagesAfterPublisherLeavesAndReturns) {
   EXPECT_TRUE(spin_until([&] { return now_ns_ >= held + kPeriodNs; }, milliseconds(5000)));
 }
 
-// The scorer keeps its publisher but isn't spun between cells.
 TEST_F(SimClock, HoldsForAQuietStageUntilItsOwnDeadline) {
   start("0.2", {}, " 2.0");
   ASSERT_TRUE(spin_until([&] { return clock_seen_ && stage_->get_subscription_count() > 0; },
@@ -147,18 +144,15 @@ TEST_F(SimClock, HoldsForAQuietStageUntilItsOwnDeadline) {
   std_msgs::msg::Header h;
   h.stamp = rclcpp::Time(now_ns_);
   stage_->publish(h);
-  // Well past max_wait_s, the clock is still within one period of the last report.
   spin_until([] { return false; }, milliseconds(1000));
   const int64_t held = rclcpp::Time(h.stamp).nanoseconds() + kPeriodNs;
   EXPECT_EQ(now_ns_, held);
   EXPECT_EQ(clock_->log_text().find("no longer pacing"), std::string::npos);
 
-  // The next cell picks up from there.
   h.stamp = rclcpp::Time(held);
   stage_->publish(h);
   EXPECT_TRUE(spin_until([&] { return now_ns_ == held + kPeriodNs; }, milliseconds(1000)));
 
-  // A scorer that never comes back stops holding it, with a warning.
   EXPECT_TRUE(spin_until([&] { return now_ns_ > held + 10 * kPeriodNs; }, milliseconds(5000)));
   EXPECT_NE(clock_->log_text().find("/stage silent, no longer pacing"), std::string::npos);
 }

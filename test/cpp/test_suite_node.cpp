@@ -48,8 +48,6 @@ TEST(SuiteNode, ParameterResponseSurvivesUntilEveryResultIsChecked) {
       {rclcpp::Parameter("speed", "wrong type")}), std::runtime_error);
 }
 
-// The coordinator holds the clock at one value that is sent once; a suite node the clock
-// bridge meets afterwards must still get it.
 TEST(SuiteNode, ReliableClockReachesANodeThatJoinsAfterItWasSent) {
   rclcpp::InitOptions options;
   options.set_domain_id(88);

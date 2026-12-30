@@ -12,9 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// thornbots_nav's route, fixed or planned by Nav2, driven by the firmware over two games
-// (README "Field route").
-
 #include "sim/cv_suite_options.hpp"
 #include "sim/e2e_harness.hpp"
 #include "sim/field.hpp"
@@ -45,12 +42,10 @@ bool nav2 = false;
 
 constexpr double kSample = 0.05;
 constexpr double kLegTimeout = 120.0;
-// The relay's proposed held-position p95 gate: how far truth may sit past a tolerance.
+// how far truth may sit past a tolerance
 constexpr double kEstimateAllowance = 0.35;
-// Drift allowed from home before a game; runs stay within 14 mm.
 constexpr double kHoldDrift = 0.05;
-// Without a planner it drives to its last checked goal for fallback_delay_s (1 s) and at most
-// two 0.1 s ticks more, at 1.7 m/s, then brakes and spins at the hold.
+// fallback_delay_s (1 s) plus two 0.1 s ticks at 1.7 m/s, then braking.
 constexpr double kStopDistance = 2.2, kStopTime = 4.0, kHoldRadius = 0.3;
 
 double yaw_of(const Eigen::Matrix4d & T) {return std::atan2(T(1, 0), T(0, 0));}
@@ -104,7 +99,6 @@ public:
           }
         }
         goal_ = -2;
-        // Nav2 picks its own corners; nav2_breaks() checks those.
         if (!nav2) {++route_breaks_;}
       });
     odom_ = control_->create_subscription<nav_msgs::msg::Odometry>(
@@ -123,7 +117,7 @@ public:
     if (launch_) {
       launch_->stop(75.0);
       EXPECT_TRUE(launch_->clean()) << "stack shutdown needed SIGKILL";
-      // tools/suite_summary.py excuses slow node shutdown only after this line.
+      // tools/suite_summary.py matches this line.
       if (launch_->clean()) {std::cout << "E2E stack process group reaped" << std::endl;}
     }
   }
@@ -192,7 +186,6 @@ public:
     while (scorer_->tick_s() < end - 1e-6) {sample();}
   }
 
-  // Runs until `done`; false after kLegTimeout sim seconds.
   bool run_until(const std::function<bool()> & done, double timeout = kLegTimeout)
   {
     const double end = scorer_->tick_s() + timeout;
@@ -209,7 +202,6 @@ public:
            (position_ - route_.points[index]).norm() <= route_.tolerance[index];
   }
 
-  // Drives to the route end `index` and reports whether the robot came to rest inside it.
   void expect_settles(int index)
   {
     double since = -1;
@@ -227,7 +219,6 @@ public:
         {"seconds", ok ? cb::Json(since - begin) : cb::Json(nullptr)}});
   }
 
-  // The goal now lies nearer the route's start than the robot does, along the doorway.
   bool turned_back() const
   {
     const double home = route_.points[0].x();
@@ -236,7 +227,6 @@ public:
            goal_ == 1;
   }
 
-  // Pushed home by hand, so the odometry pods measure the whole move.
   void push_home(const std::vector<int> & via)
   {
     std::vector<Point> points;
@@ -244,12 +234,11 @@ public:
     push(points);
   }
 
-  // The launch does not restart it here, unlike the robot's.
   void kill_planner()
   {
     holds_before_kill_ = holds();
-    route_breaks_ = nav2_breaks();  // expect_stops() checks the goals after the kill
-    // Only in this stack's process group; capture() throws if there is none.
+    route_breaks_ = nav2_breaks();
+    // Only in this stack's process group.
     std::istringstream found(sim::capture(
         {"pgrep", "-g", std::to_string(launch_->pid()), "-f",
           "lib/thornbots_nav/nav2_planner_host"}));
@@ -257,11 +246,10 @@ public:
     if (pids.size() != 1 || ::kill(pids[0], SIGKILL) != 0) {
       throw std::runtime_error("could not kill exactly one planner");
     }
-    // tools/suite_summary.py excuses the exit of this process alone.
+    // tools/suite_summary.py matches this line.
     std::cout << "E2E killed nav2_planner_host pid " << pids[0] << std::endl;
   }
 
-  // With no planner and the fixed route out of reach, it must stop near here and stay there.
   void expect_stops()
   {
     const Point start = position_;
@@ -395,7 +383,6 @@ private:
     return out;
   }
 
-  // Wall time from request to reply, from waypoint_nav's log of each accepted plan.
   static std::vector<double> plan_ms()
   {
     std::ifstream log(cb::options.log_dir + "/stack.log");
@@ -408,7 +395,6 @@ private:
     return out;
   }
 
-  // The fixed route's break and arrival checks, against the plans waypoint_nav logged.
   int nav2_breaks() const
   {
     const auto yaml = YAML::LoadFile(
@@ -483,7 +469,6 @@ private:
       ++contacts_;
     }
     if (field_.in_zone(pose->root)) {++zone_samples_;}
-    // Waypoints 1 and 2 belong to the fixed route alone.
     if (nav2 && armed_at_ && (goal_ == 1 || goal_ == 2)) {++fixed_goals_;}
     const double yaw_rate = std::abs(
       std::remainder(yaw_of(pose->root) - yaw_of(before->root), 2 * M_PI)) / 0.1;
@@ -491,14 +476,11 @@ private:
     if (!nav2) {record_arrival(xy);}
   }
 
-  // Worst clearance and error on the doorway leg, between waypoints 1 and 2.
   void record_leg(const Point & xy, double clearance, double yaw_rate, const cb::Json & row)
   {
     const double a = route_.points[1].x(), b = route_.points[2].x();
-    // Clear of both ends, where a waypoint handoff may slow down or turn.
     if ((!nav2 && goal_ != 1 && goal_ != 2) || xy.x() < std::min(a, b) + 0.1 ||
       xy.x() > std::max(a, b) - 0.1 ||
-      // A Nav2 leg may cross these x values well away from the doorway.
       (nav2 && std::abs(xy.y() - route_.points[1].y()) > 0.5))
     {
       return;
@@ -527,7 +509,6 @@ private:
     if (goal_ < 0) {return;}
     if (goal_ != last_goal_) {
       const bool adjacent = std::abs(goal_ - last_goal_) == 1;
-      // Only a new game may jump, and only home; only the midway retreat may turn back early.
       if (last_goal_ >= 0 && !adjacent && !(phase_ == "between-games" && goal_ == 0)) {
         ++route_breaks_;
       }
@@ -627,15 +608,13 @@ TEST(FieldRoute, TwoGamesWithRetreats)
   run.expect_settles(3);
 
   if (nav2) {
-    // Mid-field, on no leg of the fixed route: the fixed route would give no goal here.
     run.phase("off-route-advance");
     const double side = team == "blue" ? 1.0 : -1.0;
     run.push({{side * 1.6, -1.6}, {side * 1.6, 0.8}});
     run.drive("simple");
     run.expect_settles(3);
 
-    // The retreat needs a new plan. In the far half the way to the route's end stays metres
-    // from the fixed route, so it cannot be joined either.
+    // Must be far enough from the fixed route that it cannot be joined.
     run.phase("planner-killed");
     run.push({{side * -1.6, -1.6}, {side * -1.6, 0.8}, {side * -3.0, 0.8}, {side * -3.0, 3.0}});
     run.drive("simple");

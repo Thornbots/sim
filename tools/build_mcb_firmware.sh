@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Build the checked-out MCB code, including its hosted hardware fixture.
 set -euo pipefail
 if [[ "$(uname -s)" != Linux ]] || ! command -v scons >/dev/null || ! command -v g++-14 >/dev/null; then
     echo 'Build in the Linux ROS container with scons and g++-14 installed.' >&2

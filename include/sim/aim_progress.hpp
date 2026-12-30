@@ -21,17 +21,13 @@
 #include <optional>
 
 namespace sim {
-// How far the bench scorer has got, for sim_clock to pace on. A tick counts once its
-// aim (if sent) is handled and target/shooter truth (once seen) are within kMaxTruthLagNs.
-// Topics arrive in any order; a later message releases earlier ticks so drops can't stall.
+// Topics arrive in any order; a later message releases earlier ticks, so a drop can't stall.
 class AimProgress {
 public:
-  // target_driver publishes at 60 Hz (16.67 ms) into depth-10 queues (166.7 ms capacity).
-  // 50 ms (~3 truth periods) exceeds one period + 2 ms clock step + 25 ms pacing window
-  // (43.7 ms) so healthy streams never stall, while holding well below 166.7 ms overflow.
+  // Above one truth period + clock step + pacing window (43.7 ms), so healthy streams never
+  // stall; below what a depth-10 queue holds at 60 Hz (166.7 ms), so none overflows.
   static constexpr int64_t kMaxTruthLagNs = 50'000'000;
 
-  // Each returns the newest tick now complete, if that moved.
   std::optional<int64_t> on_tick(int64_t stamp_ns, bool aim_sent) {
     ticks_.push_back({stamp_ns, aim_sent});
     return complete();
@@ -77,4 +73,4 @@ private:
   int64_t truth_ns_ = kUnset;
   int64_t shooter_ns_ = kUnset;
 };
-}  // namespace sim
+}

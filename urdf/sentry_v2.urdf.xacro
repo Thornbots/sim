@@ -1,10 +1,4 @@
 <?xml version="1.0"?>
-<!-- The new sentry for gz: sentry_v2/sentry_v2.urdf (generated, from the
-     mechanical team's CAD) plus the sensors, plugins and contact settings
-     the export doesn't carry. Gravity and collision are on; VelocityControl
-     sets the chassis's velocity from /cmd_vel and zeroes its yaw rate (about
-     1 deg still leaks in during hard corners).
-     see README.md for design rationale -->
 <robot name="sentry" xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:arg name="camera" default="false"/>
   <xacro:arg name="mcb_physics" default="false"/>
@@ -19,23 +13,16 @@
   <xacro:arg name="uart_epoch_zero" default="false"/>
   <xacro:arg name="uart_epoch_zero_ack" default="/detector_standin/ready"/>
   <xacro:arg name="uart_pose_consumed" default="none"/>
-  <!-- false: gz adds no lidar noise; lidar_scan adds the same noise keyed by (seed, stamp, beam). -->
+  <!-- false: lidar_scan adds the noise instead, keyed by (seed, stamp, beam). -->
   <xacro:arg name="lidar_noise" default="true"/>
   <xacro:arg name="uart_baud" default="115200"/>
   <xacro:arg name="mcb_read_delay_ms" default="0"/>
   <xacro:arg name="mcb_auto_fire" default="true"/>
-  <!-- The gz model name, so each copy's plugin topics are its own. -->
   <xacro:arg name="name" default="sentry"/>
-  <!-- An opponent carries no sensors and has no gravity or contacts;
-       its OpponentMover system moves it. -->
   <xacro:arg name="opponent" default="false"/>
   <xacro:property name="name" value="$(arg name)"/>
   <xacro:include filename="$(find sim)/urdf/sentry_v2/sentry_v2.urdf"/>
 
-  <!-- Colour (gz only; the generated URDF has no materials, so rviz draws it
-       grey). Our own model is hidden from the lidar (visibility_mask 0x01
-       below); lidar_self_filter models its blind sector instead, as on
-       hardware. Opponent and ally copies keep the field's flags and are seen. -->
   <xacro:property name="lidar_visibility"
     value="${'0xFFFFFFFF' if '$(arg opponent)' == 'true' else '0xFFFFFFFE'}"/>
   <xacro:macro name="body_visual" params="link rgb specular:='0.3 0.3 0.3'">
@@ -50,12 +37,8 @@
       </visual>
     </gazebo>
   </xacro:macro>
-  <!-- team:=red|blue dresses the robot as an ARCC BS27 Sentry of that team
-       (README.md#team-look): matte team-colour shell, the Sentry sticker on
-       the armor faces, lit side light strips and a Light Indicator. Visual-only
-       links on fixed joints, so mass and collision are unchanged. -->
   <xacro:arg name="team" default=""/>
-  <!-- sentry|standard: which armor sticker the faces show. -->
+  <!-- sentry|standard -->
   <xacro:arg name="role" default="sentry"/>
   <xacro:property name="team" value="$(arg team)"/>
   <xacro:if value="${'$(arg role)' not in ['sentry', 'standard']}">
@@ -74,7 +57,6 @@
     <xacro:body_visual link="armor_3" rgb="0.85 0.85 0.85"/>
   </xacro:if>
   <xacro:if value="${team != ''}">
-    <!-- Lit team colour (the referee HUD's, sim/referee_hud.hpp) and the matte shell shade. -->
     <xacro:property name="team_rgb" value="${'0.92 0.16 0.16' if team == 'red' else '0.16 0.47 1.0'}"/>
     <xacro:property name="shell_rgb" value="${'0.5 0.11 0.11' if team == 'red' else '0.1 0.24 0.55'}"/>
     <xacro:body_visual link="root" rgb="${shell_rgb}" specular="0 0 0"/>
@@ -106,9 +88,6 @@
       </joint>
       <xacro:lamp link="light_strip_${i}_${side}" rgb="${team_rgb}"/>
     </xacro:macro>
-    <!-- Armor i: the role's armor sticker (white mark on black, built from
-         textures/, or the robot number without it) and a team light strip
-         along each side edge, as on the BS27 Armor Module. -->
     <xacro:macro name="team_armor" params="i">
       <gazebo reference="armor_${i}">
         <visual>
@@ -136,17 +115,11 @@
     <xacro:team_armor i="1"/>
     <xacro:team_armor i="2"/>
     <xacro:team_armor i="3"/>
-    <!-- Light Indicator module (S102, S116): one 285 mm bar on the chassis,
-         above the low rear panel armor_2 and facing out along its yaw, the
-         side the gimbal starts facing away from; level, clear of the
-         gimbal's sweep. Ten main segments show HP (referee_hud lights them);
-         an auxiliary light at each end. -->
     <xacro:property name="li_yaw" value="-2.505724829"/>
     <link name="light_indicator">
       <visual>
         <geometry><box size="0.018 0.285 0.046"/></geometry>
       </visual>
-      <!-- Bracket and foot reach inward to the chassis deck behind armor_2. -->
       <visual>
         <origin xyz="-0.028 0 -0.012"/>
         <geometry><box size="0.060 0.045 0.020"/></geometry>
@@ -162,7 +135,6 @@
       <origin xyz="${0.275 * cos(li_yaw)} ${0.275 * sin(li_yaw)} 0.235" rpy="0 0 ${li_yaw}"/>
     </joint>
     <xacro:body_visual link="light_indicator" rgb="0.12 0.12 0.13" specular="0 0 0"/>
-    <!-- The light wraps onto the top edge so it reads from the elevated GUI view. -->
     <xacro:macro name="indicator_light" params="part y length">
       <link name="light_indicator_${part}">
         <visual>
@@ -185,9 +157,6 @@
     <xacro:indicator_light part="aux_r" y="-0.122" length="0.03"/>
   </xacro:if>
 
-  <!-- Corner i: a sprung carrier (spring rate and travel are placeholders, see
-       README.md#urdfsentry_v2-the-teams-low-resolution-cad) and a sphere wheel with no friction, so wheels ride
-       along under the velocity-driven chassis rather than fighting it. -->
   <xacro:macro name="corner" params="i">
     <xacro:body_visual link="carrier_${i}" rgb="0.6 0.62 0.65"/>
     <xacro:body_visual link="wheel_${i}" rgb="0.08 0.08 0.08"/>
@@ -205,8 +174,6 @@
   <xacro:corner i="2"/>
   <xacro:corner i="3"/>
 
-  <!-- Aiming origin on the pitch axis, between the flywheels; CAD lateral offset.
-       thornbots_pkg's URDF carries the same frame. -->
   <link name="muzzle"/>
   <joint name="muzzlelink" type="fixed">
     <parent link="head_pitch"/>
@@ -214,8 +181,6 @@
     <origin xyz="0 0.00190269 0" rpy="0 0 0"/>
   </joint>
 
-  <!-- Same angle-compensated A2M8 grid as sentry.urdf.xacro;
-       see README.md#lidar-format-and-model-limits. -->
   <xacro:unless value="$(arg opponent)">
   <gazebo reference="lidar">
     <sensor name="lidar" type="gpu_lidar">
@@ -251,10 +216,6 @@
   </gazebo>
   </xacro:unless>
 
-  <!-- D435-like depth camera at 60 Hz, only with camera:=true. Depth alone:
-       the detector stand-in reads truth, so nothing needs colour.
-       sim.launch.py bridges it and depth_camera_emulator turns it into the
-       D435's 16UC1 millimetres. -->
   <xacro:if value="$(arg camera)">
     <gazebo reference="camera">
       <sensor name="camera" type="depth_camera">
@@ -281,9 +242,7 @@
   </xacro:if>
 
   <gazebo>
-    <!-- /sim/raw_odom at 100 Hz, the Type-C board's /pose rate. It is the
-         gz world pose, and the gz world is the field map's frame, so it is
-         stamped map: rviz draws it through map->odom otherwise (T16). -->
+    <!-- Stamped map: the gz world is the field map's frame. -->
     <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
       <odom_frame>map</odom_frame>
       <robot_base_frame>root</robot_base_frame>
@@ -292,10 +251,6 @@
       <dimensions>3</dimensions>
       <odom_publish_frequency>100</odom_publish_frequency>
     </plugin>
-    <!-- The model's world pose and every link's pose in it, one stamped
-         Pose_V on /model/<name>/pose at 250 Hz: the match test's truth for
-         the camera and the panels (fixed-joint links like armor_i and
-         camera are lumped into their parents in gz). -->
     <plugin filename="gz-sim-pose-publisher-system" name="gz::sim::systems::PosePublisher">
       <publish_model_pose>true</publish_model_pose>
       <publish_link_pose>true</publish_link_pose>
@@ -306,11 +261,7 @@
       <use_pose_vector_msg>true</use_pose_vector_msg>
       <update_frequency>250</update_frequency>
     </plugin>
-    <!-- Every joint, so robot_state_publisher can place the wheels too. -->
     <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher"/>
-    <!-- Head yaw and pitch track /head_pan_cmd and /head_pitch_cmd (rad).
-         d_gain is sized for the real gimbal: about 0.031 kg m^2 about the
-         yaw axis and 0.009 about pitch, near critical damping at p 75. -->
     <xacro:unless value="$(arg mcb_physics)">
     <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
       <joint_name>headlink</joint_name>
@@ -334,10 +285,6 @@
       <cmd_max>50</cmd_max>
       <cmd_min>-50</cmd_min>
     </plugin>
-    <!-- Sets the chassis's full twist every step from /cmd_vel: planar
-         velocity as commanded, zero angular velocity (a hard yaw lock), and
-         zero vertical velocity, so the chassis settles onto its springs at
-         about 1 cm/s but can't bounce. -->
     <plugin filename="gz-sim-velocity-control-system" name="gz::sim::systems::VelocityControl">
       <topic>/model/${name}/cmd_vel</topic>
     </plugin>
@@ -363,9 +310,6 @@
   </gazebo>
 
   <xacro:if value="$(arg opponent)">
-    <!-- No gravity and no contacts: an opponent only has to render (panels
-         hide behind the field and other robots in the depth image) and be
-         where its pose says; shots are scored geometrically. -->
     <xacro:macro name="ghost" params="link">
       <gazebo reference="${link}">
         <gravity>false</gravity>
@@ -374,8 +318,6 @@
         </collision>
       </gazebo>
     </xacro:macro>
-    <!-- Rides target_driver's path, bridged to /model/<name>/path; root at
-         sentry_v2's settled height on its springs. -->
     <gazebo>
       <plugin filename="opponent_mover" name="sim::OpponentMover">
         <z>-0.0115</z>

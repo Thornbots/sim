@@ -1,12 +1,6 @@
 // Copyright 2026 Thornbots
 // Licensed under the Apache License, Version 2.0.
 
-// Geometry of the referee HUD the match draws above each robot: a team-colour
-// badge with the role's armor sticker, the referee HP as a team-colour bar and as
-// digits. Shapes are camera-facing triangles in world metres, scaled with
-// distance so they keep a constant size on screen. Free of ROS and gz so it
-// can be unit tested; src/referee_hud.cpp publishes it. see README.md#referee-hud
-
 #ifndef SIM__REFEREE_HUD_HPP_
 #define SIM__REFEREE_HUD_HPP_
 
@@ -26,16 +20,14 @@ namespace sim::referee_hud
 using Vector3 = Eigen::Vector3d;
 using Rgba = std::array<float, 4>;
 
-// A binary mask, row 0 at the top: the lit (white) pixels of the icon image.
 struct Mask
 {
   int width = 0, height = 0;
-  std::vector<bool> lit;  // width * height, row-major
+  std::vector<bool> lit;  // row-major, row 0 at the top
   bool at(int x, int y) const {return lit[static_cast<size_t>(y * width + x)];}
 };
 
-// Cell rectangles {x0, y0, x1, y1} (x1, y1 exclusive) that tile the lit
-// pixels without gaps: one per horizontal run, merged down while identical.
+// {x0, y0, x1, y1}, x1 and y1 exclusive.
 inline std::vector<std::array<int, 4>> rectangles(const Mask & mask)
 {
   std::vector<std::array<int, 4>> open, done;
@@ -65,7 +57,6 @@ inline std::vector<std::array<int, 4>> rectangles(const Mask & mask)
   return done;
 }
 
-// Each role's robot number, shown where its sticker file is missing.
 inline char fallback_number(const std::string & role)
 {
   if (role == "sentry") {return '7';}
@@ -73,15 +64,13 @@ inline char fallback_number(const std::string & role)
   throw std::invalid_argument("unknown role: " + role);
 }
 
-// Lit main Light Indicator segments for an HP, of `segments`: rounds up, so
-// any HP left keeps one lit and only 0 HP is dark.
+// Rounds up, so only 0 HP is dark.
 inline int lit_segments(int hp, int max_hp, int segments)
 {
   if (hp <= 0) {return 0;}
   return std::min(segments, static_cast<int>(std::ceil(static_cast<double>(hp) * segments / max_hp)));
 }
 
-// 3x5 block digits for the HP readout; cells touch, so strokes are solid.
 inline const Mask & digit(char c)
 {
   static const std::array<std::array<const char *, 5>, 10> kRows = {{
@@ -107,12 +96,11 @@ inline const Mask & digit(char c)
 
 struct Robot
 {
-  std::string team;  // "red" or "blue"
+  std::string team;
   int hp, max_hp;
   Vector3 position;  // chassis root in the world
 };
 
-// Camera-facing axes: right and up are unit and orthogonal; eye is the camera.
 struct View
 {
   Vector3 eye, right, up;
@@ -120,9 +108,9 @@ struct View
 
 struct Settings
 {
-  double height = 0.85;            // m above the root, clear of the gimbal
-  double ref_distance = 6.0;       // m from the eye at which the HUD is drawn at scale 1
-  double fallback_distance = 8.0;  // m from the anchor before the GUI reports its camera
+  double height = 0.85;            // m above the root
+  double ref_distance = 6.0;       // m from the eye at which the scale is 1
+  double fallback_distance = 8.0;  // m
   double min_scale = 0.5, max_scale = 2.5;
 };
 
@@ -130,10 +118,9 @@ struct Shape
 {
   std::string part;
   Rgba rgba;
-  std::vector<Vector3> triangles;  // three points per triangle
+  std::vector<Vector3> triangles;
 };
 
-// Team identity colours, the only red and blue the HUD uses.
 inline Rgba team_colour(const std::string & team)
 {
   if (team == "red") {return {0.92F, 0.16F, 0.16F, 1.F};}
@@ -141,8 +128,7 @@ inline Rgba team_colour(const std::string & team)
   throw std::invalid_argument("unknown team: " + team);
 }
 
-// A view looking along a fixed world yaw and downward pitch (rad), as the
-// follow camera does, for use before the GUI reports its camera.
+// yaw and downward pitch in rad.
 inline View fixed_view(double yaw, double pitch, const Vector3 & eye)
 {
   const Vector3 forward(std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw),
@@ -151,8 +137,6 @@ inline View fixed_view(double yaw, double pitch, const Vector3 & eye)
   return {eye, right, right.cross(forward)};
 }
 
-// A view looking at `anchor` along a fixed yaw and downward pitch (rad) from
-// `distance` metres back, for use before the GUI reports its camera.
 inline View fallback_view(double yaw, double pitch, const Vector3 & anchor, double distance)
 {
   const Vector3 forward(std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw),
@@ -160,7 +144,7 @@ inline View fallback_view(double yaw, double pitch, const Vector3 & anchor, doub
   return fixed_view(yaw, pitch, anchor - distance * forward);
 }
 
-// Bar length in metres at scale 1; the fill spans max(hp, 0) / max_hp of it.
+// m at scale 1
 constexpr double kBarLength = 0.40;
 
 inline std::vector<Shape> layout(const Robot & robot, const Mask & icon, const View & view,
@@ -187,7 +171,6 @@ inline std::vector<Shape> layout(const Robot & robot, const Mask & icon, const V
       const Vector3 a = at(u0, v0), b = at(u1, v0), c = at(u1, v1), d = at(u0, v1);
       shape.triangles.insert(shape.triangles.end(), {a, b, c, a, c, d});
     };
-  // A mask drawn cell-for-cell with its top-left corner at (u0, v0).
   const auto draw = [&](Shape & shape, const Mask & mask, double u0, double v0, double cell,
       int layer) {
       for (const auto & r : rectangles(mask)) {
@@ -195,7 +178,6 @@ inline std::vector<Shape> layout(const Robot & robot, const Mask & icon, const V
       }
     };
 
-  // [badge][bar], centred on the anchor: badge 0.12 m square, bar below the HP digits.
   constexpr double kBadge = 0.12, kGap = 0.02, kMargin = 0.015, kIcon = 0.09;
   const double left = -(kBadge + kGap + kBarLength) / 2, bar0 = left + kBadge + kGap;
   const double bar1 = bar0 + kBarLength;
@@ -233,6 +215,6 @@ inline std::vector<Shape> layout(const Robot & robot, const Mask & icon, const V
   return shapes;
 }
 
-}  // namespace sim::referee_hud
+}
 
-#endif  // SIM__REFEREE_HUD_HPP_
+#endif

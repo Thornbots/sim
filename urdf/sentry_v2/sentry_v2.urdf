@@ -1,6 +1,4 @@
 <?xml version="1.0"?>
-<!-- 2026-10-26 low-resolution CAD geometry; retained simulation dynamics.
-     See README.md#urdfsentry_v2-the-teams-low-resolution-cad for provenance. -->
 <robot name="sentry_v2">
   <link name="root">
     <inertial><origin xyz="0.00355658 0.0017297 0.140094"/><mass value="4.36619"/><inertia ixx="0.0869601" ixy="0.00439031" ixz="0.00123469" iyy="0.0880764" iyz="0.000290053" izz="0.139084"/></inertial>

@@ -11,7 +11,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""localization_tests.launch.py caps the drift suite's sim speed unless told otherwise."""
 import importlib.util
 from pathlib import Path
 
@@ -25,7 +24,6 @@ import pytest
 
 
 def actions(**arguments):
-    """Return (context, actions) of `localization_tests.launch.py name:=value ...`."""
     path = Path(get_package_share_directory('sim')) / 'launch' / 'localization_tests.launch.py'
     spec = importlib.util.spec_from_file_location('localization_tests_launch', path)
     module = importlib.util.module_from_spec(spec)

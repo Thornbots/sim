@@ -1,16 +1,6 @@
 // Copyright 2026 Thornbots
 // Licensed under the Apache License, Version 2.0.
 
-// Epoch-zero readiness for a stack of nodes we do not own. Publishes one
-// transient-local, stamp-zero Header on ~/ready once every node in `nodes` is in
-// the ROS graph and, for `settle_s` of wall time, no discovery socket in this ROS
-// domain has dropped a packet (discovery_drops.hpp). By default that is the longest Fast
-// DDS takes to repair a loss: 3 s to the next participant announcement, 1 s to the next
-// endpoint heartbeat and 0.1 s for its answer. That covers one lost packet; it doesn't
-// prove that every publisher has met its readers. The strict lockstep gate holds Gazebo
-// at zero meanwhile, so the wait never reaches the simulation clock. Exits 1 after
-// `timeout_s` wall seconds, or if the drops can't be read.
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -50,7 +40,7 @@ public:
     ready_pub_ = create_publisher<std_msgs::msg::Header>(
       "~/ready", rclcpp::QoS(1).reliable().transient_local());
     start_ = std::chrono::steady_clock::now();
-    // A wall timer: the barrier is not paced by the (held) simulation clock.
+    // Wall timer: the simulation clock is held meanwhile.
     timer_ = create_wall_timer(std::chrono::milliseconds(50), [this] {poll();});
   }
 
@@ -116,7 +106,7 @@ private:
   std::optional<std::chrono::steady_clock::time_point> all_since_;
   bool done_ = false, failed_ = false;
 };
-}  // namespace
+}
 
 int main(int argc, char ** argv)
 {

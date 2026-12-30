@@ -12,8 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// A release may still be in LockstepGate's callback while Gazebo destroys the gate.
-// Built with AddressSanitizer, which sees a callback read freed members.
+// Only AddressSanitizer (CMakeLists.txt) catches the failure this guards.
 
 #include <atomic>
 #include <chrono>

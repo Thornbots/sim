@@ -12,8 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// How opponent_driver redraws an opponent's URDF from its collision shapes.
-
 #ifndef SIM__OPPONENT_MODEL_HPP_
 #define SIM__OPPONENT_MODEL_HPP_
 
@@ -34,9 +32,6 @@ inline void visit_elements(tinyxml2::XMLElement * element,
   }
 }
 
-// Keep the collision-shape view used by the other E2E stages. The chassis hull
-// reaches within 1 cm of the lidar plane; the CAD chassis stays 6 cm under. So it
-// is hidden from the lidar (README.md#which-robots-the-lidar-sees).
 inline void use_collision_visuals(tinyxml2::XMLDocument & document)
 {
   visit_elements(document.RootElement(), [&document](tinyxml2::XMLElement * element) {
@@ -72,6 +67,6 @@ inline void use_collision_visuals(tinyxml2::XMLDocument & document)
   });
 }
 
-}  // namespace sim
+}
 
-#endif  // SIM__OPPONENT_MODEL_HPP_
+#endif

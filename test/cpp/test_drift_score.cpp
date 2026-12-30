@@ -37,7 +37,6 @@ TEST(DriftScore, ABackendThatStoppedPartWayIsStalled)
 
 TEST(DriftScore, AnUncorrectedJerkFails)
 {
-  // The old rule passed any correction of at most 0.4 m, so also none at all.
   for (double jerk : {0.25, 0.3, 0.5, 0.8}) {EXPECT_LT(jerk_limit(jerk), jerk);}
 }
 

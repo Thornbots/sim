@@ -12,19 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""
-Aiming bench: the MCB's aim planner against a perfectly known target, no gz.
-
-`ros2 launch sim shot_hit.launch.py [speeds:='0.5 1'] [only_stationary:=true]`.
-sim_clock publishes /clock, point_shooter puts root at POINT_SHOOTER
-(bouncing along y at shooter_speed), target_driver moves the phantom target,
-target_state_truth feeds the target manager, mcb_aim_standin runs the firmware's
-AimPlanner on the managed state, and the C++ harness sends each shot toward the newest
-aim (a perfect gimbal). Every miss is the planner's. The separate tracking bench scores
-target estimation.
-Stops when the tests finish; Ctrl-C stops the whole stack. `run_tests:=false`
-brings up the stack alone (the C++ harness does that).
-"""
 import json
 import os
 import subprocess
@@ -55,7 +42,6 @@ def _is_true(context, name):
 
 
 def _require_aim_standin():
-    # Built from the firmware checkout's AimPlanner; absent without it.
     exe = os.path.join(get_package_prefix('sim'), 'lib', 'sim', 'mcb_aim_standin')
     if not os.path.exists(exe):
         raise RuntimeError('mcb_aim_standin is missing: build sim with firmware/MCBV3 '
@@ -83,7 +69,6 @@ def cv_node(executable, package='thornbots_pkg', **params):
 
 def _aim_node(context, harness):
     cfg = context.launch_configurations
-    # The bench models a perfect gimbal; spin mode defaults to firmware tuning.
     params = {'tick_topic': '/cv/target/tick', 'state_ack_topic': '/cv/target/state_ack',
               'shooter_z': harness.POINT_SHOOTER[2], 'spin_mode': cfg['spin_mode'],
               'publish_pacing_ready': float(cfg['real_time_factor']) <= 0}
@@ -101,19 +86,12 @@ def _aim_node(context, harness):
 
 
 def _point_stack(context, harness, headless):
-    # No world, no robot: a /clock, our chassis as odom->root and /dji_serial_bridge/pose,
-    # the phantom target and its true state, and the aim planner. A perfect
-    # gimbal: it holds each 40 Hz aim until the next, with no lag after.
     rate = max(0.0, float(context.launch_configurations['real_time_factor']))
-    # rate 0: as fast as every stage below keeps up, each output's stamp
-    # within one of its periods of sim time (truth and our pose at 60 Hz,
-    # the aim and the scorer paced at TEST_PROGRESS_HZ).
     aim_period = 1.0 / harness.TEST_PROGRESS_HZ
     pace = ['/cv/manager/input_ack std_msgs/msg/Header 0.020',
             '/dji_serial_bridge/pose dji_serial_bridge/msg/RobotPose 0.020',
             f'/cv/target/tick std_msgs/msg/Header {aim_period}',
-            # The scorer isn't spun between cells, so the clock holds there. One
-            # parameter call may wait 20 s before it fails the cell.
+            # The clock holds between cells; one parameter call there may take 20 s.
             f'/bench/progress std_msgs/msg/Header {aim_period} 30']
     ready_topics = ['/mcb_aim_standin/pacing_ready']
     if _is_true(context, 'run_tests') or _is_true(context, 'arm_per_case'):
@@ -123,8 +101,6 @@ def _point_stack(context, harness, headless):
         Node(package='sim', executable='sim_clock', name='sim_clock', output='screen',
              parameters=[{'rate': rate, 'pace_topics': pace,
                           'pacing_ready_topics': ready_topics}]),
-        # Our chassis: a second target_driver, no spin, bouncing along y
-        # through root at shooter_speed (0 holds it at POINT_SHOOTER).
         Node(package='sim', executable='target_driver', name='shooter_driver', output='screen',
              remappings=[('/target/ground_truth_odom', '/shooter/ground_truth_odom')],
              parameters=[{'use_sim_time': True, 'spin_hz': 0.0, 'center_x': x,
@@ -185,7 +161,6 @@ def _tests(context):
 
 
 def _foxglove():
-    # launch/foxglove.launch.py; it stands down if the port is taken.
     return IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
             get_package_share_directory('sim'), 'launch', 'foxglove.launch.py')),

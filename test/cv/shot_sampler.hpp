@@ -38,8 +38,6 @@
 namespace cb = sim::cv_bench;
 using sim::RefereeLauncher;
 
-// Everything one cell accumulates. ShotSampler::reset() replaces it whole, so a field
-// added here can't carry over into the next cell.
 struct ShotState {
   struct Fire {
     double exit;
@@ -64,7 +62,6 @@ struct ShotState {
   int panel_flips = 0, scored_aims = 0;
   double stagger = 0;
   std::vector<uint32_t> crossings;
-  // Target and shooter truth samples missing since the window opened.
   int lost_truth = 0;
   int64_t cell_start_ns_ = 0, start_ns_ = 0, stop_ns_ = 0;
   std::optional<uint32_t> last_request_ms_;
@@ -79,7 +76,6 @@ struct ShotState {
   std::vector<Mark> marks_;
 };
 
-// One node scores the whole suite, so its topics never leave the graph between cells.
 class ShotSampler : public sim::SimTimeNode, public ShotState {
 public:
   ShotSampler() : SimTimeNode("shot_hit_test_sampler") {
@@ -131,8 +127,7 @@ public:
           measure_crossings();
           report(aim_progress_.on_shooter(ns));
         });
-    // An indexer request: shot_hit's exit is the request plus the firmware's
-    // request-to-exit latency (x); y is plan time to exit, for the log.
+    // x: request-to-exit latency; y: plan time to exit.
     fire_sub_ = create_subscription<geometry_msgs::msg::Vector3Stamped>(
         sim::mcb_aim::kFireTopic, rclcpp::QoS(100),
         [this](const geometry_msgs::msg::Vector3Stamped &m) {
@@ -216,7 +211,6 @@ public:
       }
     });
   }
-  // Tell sim_clock which tick this scorer has handled.
   void report(std::optional<int64_t> tick_ns) {
     if (!tick_ns)
       return;
@@ -225,8 +219,6 @@ public:
     handled_s_ = stamp_s(done.stamp);
     progress_->publish(done);
   }
-  // Start a cell from nothing. Messages stamped before now still count as progress but
-  // are not scored.
   void reset(double cell_stagger) {
     ShotState fresh;
     fresh.stagger = cell_stagger;
@@ -249,7 +241,6 @@ public:
   bool in_window(int64_t ns) const {
     return ns >= start_ns_ && ns < stop_ns_;
   }
-  // target_driver samples at 60 Hz; the paced clock stretches that to 20 ms at most.
   void count_lost(const std::deque<cb::Truth> &history, double t) {
     constexpr double kPeriodS = 1. / 60;
     if (start_ns_ && t * 1e9 >= start_ns_ && !history.empty() &&
@@ -421,7 +412,7 @@ public:
 
 private:
   sim::AimProgress aim_progress_;
-  double handled_s_ = -1;  // every aim stamped up to here has been handled
+  double handled_s_ = -1;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr truth_sub_,
       shooter_sub_;
   rclcpp::Subscription<geometry_msgs::msg::PointStamped>::SharedPtr cv_sub_;

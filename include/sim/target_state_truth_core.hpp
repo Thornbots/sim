@@ -24,7 +24,7 @@ public:
   {
     constexpr double kPi = 3.14159265358979323846;
     const auto & q = truth.pose.pose.orientation;
-    const double yaw = 2.0 * std::atan2(q.z, q.w);  // target_driver publishes yaw only
+    const double yaw = 2.0 * std::atan2(q.z, q.w);
     if (!yaw_) {
       yaw_ = yaw;
     } else {
@@ -82,4 +82,4 @@ private:
   double accel_y_{0.0};
 };
 
-}  // namespace sim
+}

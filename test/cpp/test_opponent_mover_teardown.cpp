@@ -12,8 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Destroys OpponentMover while paths keep arriving. Built with AddressSanitizer:
-// a callback still running after the sample map is gone reads its freed nodes.
+// Only AddressSanitizer (CMakeLists.txt) catches the failure this guards.
 
 #include <atomic>
 #include <cstdlib>

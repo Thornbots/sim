@@ -101,13 +101,11 @@ protected:
       }
       read_wire();
       max_speed = std::max(max_speed, std::abs(motors_.velocity[0]));
-      // Recover the GM6020 pitch command (V) from the plant's current and back-EMF.
       max_pitch_volts_ = std::max(max_pitch_volts_, std::abs(
           motors_.effort[1] / 0.741 * 8.705 + 0.716 * motors_.velocity[1]));
       return rclcpp::Time(motors_.header.stamp).seconds() >= begin + 3;
     }));
     EXPECT_GT(max_speed, 1.0);
-    // CAN2 pitch commands arrive and respect the sentry's 10 V pitch clamp.
     EXPECT_GT(max_pitch_volts_, 0.1);
     EXPECT_LT(max_pitch_volts_, 10.01);
     EXPECT_NEAR(motors_.position[0] / sim::mcb_motor::kYawRatio, yaw, 0.03);
@@ -217,7 +215,6 @@ TEST_F(McbPhysics, NativeCanControllerMovesInBothDirectionsAndStopsCleanly) {
   start = ref_samples_.size();
   ASSERT_TRUE(reported_clear(start, 360));
 
-  // A value the wire cannot carry is refused, and later referee frames keep the old one.
   const auto refused = referee->set_parameters({
     rclcpp::Parameter("current_hp", int64_t{-1}), rclcpp::Parameter("game_type", int64_t{20})});
   ASSERT_EQ(refused.size(), 2u);

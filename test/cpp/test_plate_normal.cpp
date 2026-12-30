@@ -12,9 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// The bench's normals against roi_depth_node's documented behaviour on the same plate.
-// The fractions are from 1500 draws per pose of the node's algorithm (2026-12-29).
-
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -39,7 +36,6 @@ struct Plate
   Eigen::Vector3d center, right, up;
 };
 
-// A plate `range` ahead, canted 15 deg up, turned `yaw` off facing the camera.
 Plate plate_at(double range, double yaw)
 {
   const double cant = 15.0 * M_PI / 180.0;
@@ -98,7 +94,7 @@ TEST(PlateNormal, AnUnresolvedFlipWithholdsNearlyEveryNormalAt45Degrees)
 TEST(PlateNormal, OffTheColourImageOrBehindIsWithheld)
 {
   auto p = plate_at(3.0, 0.0);
-  p.center.y() = 2.2;  // 36.3 deg left; the image ends at 34.5
+  p.center.y() = 2.2;
   EXPECT_FALSE(sim::measure_plate_normal(p.center, p.right, p.up, {}, 1.0, 0.03));
   p.center = {-3.0, 0.0, 0.0};
   EXPECT_FALSE(sim::measure_plate_normal(p.center, p.right, p.up, {}, 1.0, 0.03));

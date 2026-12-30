@@ -23,7 +23,6 @@
 #include <string>
 #include <vector>
 namespace sim::e2e {
-// Physical chamber-exit stamps, independent of whether a shot could be adjudicated.
 inline cv_bench::Json lifecycle_metrics(const std::vector<double> &shots,
                                       double window_start,
                                       std::optional<double> disappears) {
@@ -45,13 +44,9 @@ inline cv_bench::Json lifecycle_metrics(const std::vector<double> &shots,
           {"shots_after_disappearance", disappears ? cv_bench::Json(after) : cv_bench::Json(nullptr)},
           {"last_shot_after_disappearance_s", last}};
 }
-// A lost target is cleared after 0.55 s at most (confidence_decay_tau_s 0.60 down to
-// clear_confidence 0.40; the tracker drops it at about 0.5 s). A round asked for by then
-// leaves the chamber within 0.25 s. The MCB's own 0.6 s receipt timeout backs this up, so
-// the cell sees a lost clear only when that fails too.
+// The tracked target clears within 0.55 s (confidence decay), and a round already asked for
+// leaves within 0.25 s.
 constexpr double kMaxFiringAfterLossS = .80;
-// Why a disappearance cell fails; empty if firing started before the loss and stopped after it.
-// The hidden target stays in place, so shots that go on would still hit.
 inline std::string disappearance_failure(const cv_bench::Json &lifecycle) {
   if (lifecycle.at("shots_fired") == lifecycle.at("shots_after_disappearance"))
     return "no shot before the target disappeared";
@@ -73,9 +68,8 @@ inline cv_bench::Json localization_accuracy(
   const double p95 = cv_bench::percentile(errors, 95);
   const double maximum = errors.empty() ? std::numeric_limits<double>::infinity()
                                         : *std::max_element(errors.begin(), errors.end());
-  // Fixed-stack Mac mini runs reached cell p95 0.107 m, max within 3 mm of
-  // p95: scan odometry drifts uncorrected while parked (docs/ROADMAP.md
-  // T39). 0.15/0.20 m leave that margin and still fail 0.4 m bring-up errors.
+  // The limits clear parked scan-odometry drift (docs/ROBOT_TESTS.md T39) and still fail a
+  // 0.4 m bring-up error.
   return {{"samples", records.size()}, {"available", errors.size()},
           {"coverage", coverage}, {"p95_m", p95}, {"max_m", maximum},
           {"passed", coverage >= .95 && p95 <= .15 && maximum <= .20}};
@@ -99,7 +93,6 @@ inline void score_window(double seconds, const std::function<double()> &sim_now,
     previous = now;
   }
 }
-// Per-segment medians of what the scorer records for each hop of the hit path.
 struct Hops {
   std::vector<double> tracker_m, head_deg, gimbal_deg;
 };
@@ -108,12 +101,11 @@ inline Hops measured_hops(const std::vector<cv_bench::Json> &route_records,
                           const std::vector<cv_bench::Json> &shots) {
   Hops hops;
   for (const auto &r : shots) {
-    // Match shots only, and absent when the breakdown could not be made ("none").
     const auto breakdown = r.value("miss_breakdown", cv_bench::Json(nullptr));
     if (breakdown.is_object() && breakdown.contains("tracker"))
       hops.tracker_m.push_back(std::hypot(breakdown["tracker"][0].get<double>(),
                                           breakdown["tracker"][1].get<double>()));
-    // Hosted backend only: it alone publishes ~/gimbal_setpoint.
+    // Only the hosted backend publishes ~/gimbal_setpoint.
     if (r.contains("gimbal_yaw_error_deg") && r.contains("gimbal_pitch_error_deg"))
       hops.gimbal_deg.push_back(std::hypot(r["gimbal_yaw_error_deg"].get<double>(),
                                            r["gimbal_pitch_error_deg"].get<double>()));
@@ -140,7 +132,6 @@ diagnosis(const std::vector<cv_bench::Json> &route_records,
     return "MCB/gimbal: median error off the setpoint exceeds 1 degree";
   return nullptr;
 }
-// Hops a null diagnosis says nothing about, because no shot carried their measurement.
 inline cv_bench::Json unmeasured_hops(const std::vector<cv_bench::Json> &route_records,
                                       const std::string &segment,
                                       const std::vector<cv_bench::Json> &shots) {
@@ -151,5 +142,5 @@ inline cv_bench::Json unmeasured_hops(const std::vector<cv_bench::Json> &route_r
   if (hops.gimbal_deg.empty()) out.push_back("gimbal");
   return out;
 }
-} // namespace sim::e2e
+}
 #endif

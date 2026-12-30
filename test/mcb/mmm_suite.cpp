@@ -67,7 +67,7 @@ protected:
   size_t telemetryFrames[2] = {};
   std::map<int, double> pending[2];
   std::map<int, std::vector<double>> latencies[2];
-  // Even PINGs by publisher source time; echoes by (source, receipt) system ns.
+  // publisher source time; echoes are (source, receipt); system ns
   std::map<int, std::vector<int64_t>> rosRequests;
   std::map<int, std::vector<std::pair<int64_t, int64_t>>> rosEchoes;
   std::vector<std::pair<int, double>> firmwareAcks;
@@ -121,8 +121,7 @@ protected:
       "/dji_serial_bridge/ref_sys", rclcpp::SensorDataQoS(), [&](dji_serial_bridge::msg::RefSysStatus::ConstSharedPtr) {
         ++refCount;
       }));
-    // The two PING topics have different publishers, so an echo can be taken
-    // before its request; pairing uses publisher source time, not callback order.
+    // An echo can arrive before its request: pair by publisher source time, not callback order.
     subscriptions.push_back(node->create_subscription<dji_serial_bridge::msg::Ping>(
       "/dji_serial_bridge/ping_to_mcb", 10,
       [&](dji_serial_bridge::msg::Ping::ConstSharedPtr m, const rclcpp::MessageInfo &info) {
@@ -305,8 +304,7 @@ protected:
     loop[status.state != 0].push_back(status.loopUs);
     periods[status.state != 0].push_back(status.periodUs);
     relay(0);
-    // Output from placeholder pre-boot readings (e.g. 12 rad/s spin) must not
-    // move Gazebo before the boot sample captures the spawn heading.
+    // Pre-boot output (e.g. 12 rad/s spin) must not move Gazebo before the heading is captured.
     if (driveSim && hardware.ready) {
       geometry_msgs::msg::Twist twist;
       twist.linear.x = output.forward;
@@ -417,8 +415,6 @@ protected:
     }
   }
 
-  // Each echo answers the latest even request published before it, once;
-  // later echoes of an answered request (the final leg's repeat) are ignored.
   std::map<int, std::vector<double>> rosRoundTrips() const {
     std::map<int, std::vector<double>> result;
     for (const auto &[number, echoes] : rosEchoes) {
@@ -443,7 +439,6 @@ protected:
 
 class TeamBoot : public MmmSuite, public testing::WithParamInterface<int> {};
 TEST_P(TeamBoot, WaitsForRefereeThenRelocalizesNavigationOnly) {
-  // Unmirrored, non-default points inside each Starting Zone.
   redStart = {-5.0, -2.6};
   blueStart = {5.4, -3.35};
   referee.robot_id = GetParam();
@@ -464,7 +459,6 @@ TEST_P(TeamBoot, WaitsForRefereeThenRelocalizesNavigationOnly) {
     "/dji_serial_bridge/ref_sys", rclcpp::SensorDataQoS());
   firmware->set_mode(2);
   const auto prematureGoal = wire::frame(wire::NavGoal{1.0F, -1.0F});
-  // Continue clock/POSE delivery; an invalid ID must not unlock the team gate.
   for (int i = 0; i < 400; ++i) {
     if (i % 20 == 0) {
       ASSERT_EQ(write(mcb->slave(), prematureGoal.data(), prematureGoal.size()),
@@ -500,9 +494,7 @@ TEST_P(TeamBoot, WaitsForRefereeThenRelocalizesNavigationOnly) {
   EXPECT_LT(std::hypot(lastFix->x - p.x, lastFix->y - p.y), 0.05);
   EXPECT_NEAR(rawOdom->pose.pose.position.x, 0.0, 0.02);
   EXPECT_NEAR(rawOdom->pose.pose.position.y, 0.0, 0.02);
-  // A field goal at the accepted fix must stop translation in the actual MCB.
-  // With a missing/doubled offset this commands metres of unwanted travel.
-  // Keep that fix constant: AMCL retries may change it during the goal dwell.
+  // Keep the fix constant: AMCL retries may change it during the goal dwell.
   holdFix = true;
   const auto displacedGoal = wire::frame(wire::NavGoal{lastFix->x + 0.5F, lastFix->y - 0.5F});
   ASSERT_EQ(write(mcb->slave(), displacedGoal.data(), displacedGoal.size()),
@@ -539,7 +531,6 @@ TEST_P(TeamBoot, GatedNavigationTracksTruthUnderDrift) {
   podScale = 1.15;
   driftStart = node->now().seconds();
   driftRate = 0.025;
-  // Stay inside each starting zone: a 0.6 x 1.2 m loop, twice, at 0.4 m/s.
   for (int lap = 0; lap < 2; ++lap) {
     for (const auto &leg : std::vector<std::array<double, 3>>{
         {0, .4, 3}, {GetParam() > 100 ? -.4 : .4, 0, 1.5},
@@ -572,7 +563,6 @@ TEST_P(TeamBoot, GatedNavigationTracksTruthUnderDrift) {
   report["dropped_startup_fixes"] = droppedFixes;
   report["delivered_fixes"] = fixes;
   report["baseline"] = baseline;
-  // Deliberately measure the old policy without asserting the proposed floor.
   if (!baseline) {EXPECT_LT(report["held_mcb_navigation_error_m"]["p95"].get<double>(), .35);}
 }
 
@@ -701,7 +691,7 @@ TEST_F(MmmSuite, FullFlowLossRestartAndSave) {
   command(0);
   ASSERT_EQ(status.state, 2U) << robot->read_log();
   dwell(6);
-  // Creating the expected final directory forces the real finalization to fail.
+  // An existing final directory forces finalization to fail.
   fs::create_directory(bootPath / "snapshot");
   command(3);
   ASSERT_TRUE(wait([&] { return status.state == 4; }));

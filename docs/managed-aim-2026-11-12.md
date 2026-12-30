@@ -36,7 +36,7 @@ tests exercise actual firmware over UART.
 
 Package quality and actionlint pass with zero new diagnostics. Firmware
 numerical, lifecycle and timing evidence is maintained in
-[MCBV3's results](../../firmware/MCBV3/docs/managed-aim-2026-11-12.md).
+[MCBV3's results](https://github.com/Thornbots/MCBV3/blob/7eb5f8040e381887890796a6342f6915e2fa50d1/docs/managed-aim-2026-11-12.md).
 
 ## Identical-fixture comparison
 

@@ -18,14 +18,12 @@
 #include "sim/uart_frame_assembler.hpp"
 
 namespace sim {
-// Both directions are nonblocking; queued bytes survive short writes.
 class UartRelay {
 public:
   UartRelay(int pty, uint32_t mcb_baud, uint32_t jetson_baud, int64_t read_delay_ns = 0, bool capture_frames = false)
   : pty_(pty), to_pty_(mcb_baud), to_firmware_(jetson_baud), delay_(read_delay_ns),
     capture_frames_(capture_frames) {
     if (delay_ < 0) throw std::invalid_argument("negative UART read delay");
-    // Diagnostic: MCB_UART_TRACE=<file> logs "<sim ns> <bytes> <hex>" for each Jetson read.
     if (const char *path = std::getenv("MCB_UART_TRACE")) trace_ = std::fopen(path, "w");
     int sockets[2];
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) < 0) fail("socketpair");
@@ -51,8 +49,7 @@ public:
     before_step(now_ns);
     after_step(now_ns);
   }
-  // Observe Jetson input only before the firmware cycle. Input arriving while
-  // it runs cannot have existed at that cycle's simulation time.
+  // Call before the firmware cycle: input arriving while it runs did not exist at its sim time.
   void before_step(int64_t now_ns) {
     if (now_ns > INT64_MAX - delay_) throw std::overflow_error("UART relay time overflow");
     receive_firmware(now_ns, false);
@@ -147,5 +144,5 @@ private:
   uint64_t complete_bytes_ = 0, sent_bytes_ = 0;
   std::FILE *trace_ = nullptr;
 };
-}  // namespace sim
-#endif  // SIM__UART_RELAY_HPP_
+}
+#endif

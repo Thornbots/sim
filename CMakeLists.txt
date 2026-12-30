@@ -3,7 +3,6 @@ project(sim)
 
 set(SIM_RENODE_ROOT "" CACHE PATH "Renode 1.17.0 portable installation with client library")
 
-# C++ runtime, suites and offline tools; Python supplies ROS launch glue.
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
@@ -80,8 +79,6 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../firmware/MCBV3/MCB-project/src/hosted/
   install(TARGETS mmm_suite DESTINATION lib/${PROJECT_NAME})
 endif()
 
-# The no-MCB benches plan aim with the firmware's own pure planner, compiled
-# from the checkout (never copied); without it these targets and tests skip.
 set(MCB_AIM_PLANNER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../firmware/MCBV3/MCB-project/src/subsystems/jetson")
 set(MCB_INDEXER_DIR "${MCB_AIM_PLANNER_DIR}/../indexer")
 if(EXISTS "${MCB_AIM_PLANNER_DIR}/AimPlanner.cpp" AND EXISTS "${MCB_INDEXER_DIR}/LauncherHeat.hpp")
@@ -107,8 +104,6 @@ ament_target_dependencies(bench_world
   tf2_ros visualization_msgs)
 install(TARGETS bench_world DESTINATION lib/${PROJECT_NAME})
 
-# The tracking bench's normal_model:=node runs roi_depth_node's own solver, compiled
-# from the checkout (never copied); without it that model refuses to start.
 set(PLATE_POSE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../Realsense_ROI_Depth_Rectifier/src")
 if(EXISTS "${PLATE_POSE_DIR}/plate_pose.cpp")
   find_package(OpenCV REQUIRED COMPONENTS core calib3d)
@@ -381,7 +376,6 @@ target_link_libraries(referee_hud Eigen3::Eigen combat suite_support
 ament_target_dependencies(referee_hud ament_index_cpp diagnostic_msgs rclcpp)
 install(TARGETS referee_hud DESTINATION lib/${PROJECT_NAME})
 
-# The team look's armor faces (README.md#team-look): each role's sticker, else its number.
 add_executable(armor_face_texture tools/armor_face_texture.cpp)
 target_compile_features(armor_face_texture PRIVATE cxx_std_17)
 target_include_directories(armor_face_texture PRIVATE include)
@@ -429,7 +423,6 @@ ament_target_dependencies(cv_target_emulator
   dji_serial_bridge geometry_msgs nav_msgs rclcpp sensor_msgs visualization_msgs)
 install(TARGETS cv_target_emulator DESTINATION lib/${PROJECT_NAME})
 
-# A component, so it can share the camera's container with roi_depth_node.
 add_library(depth_camera_emulator SHARED src/depth_camera_emulator.cpp)
 target_compile_features(depth_camera_emulator PUBLIC cxx_std_17)
 target_include_directories(depth_camera_emulator PRIVATE include)
@@ -441,7 +434,6 @@ rclcpp_components_register_node(depth_camera_emulator
 install(TARGETS depth_camera_emulator
   ARCHIVE DESTINATION lib LIBRARY DESTINATION lib RUNTIME DESTINATION bin)
 
-# The camera chain's stand-in for the match test: panels from gz truth.
 add_library(detector_standin SHARED src/detector_standin.cpp)
 target_compile_features(detector_standin PUBLIC cxx_std_17)
 target_include_directories(detector_standin PRIVATE include)
@@ -455,13 +447,11 @@ rclcpp_components_register_node(detector_standin
 install(TARGETS detector_standin
   ARCHIVE DESTINATION lib LIBRARY DESTINATION lib RUNTIME DESTINATION bin)
 
-# The gz sim server (`gz sim -s`) with signals taken off gz's async handler.
 add_executable(gz_server src/gz_server.cpp)
 target_compile_features(gz_server PUBLIC cxx_std_17)
 target_link_libraries(gz_server gz-sim::core)
 install(TARGETS gz_server DESTINATION lib/${PROJECT_NAME})
 
-# A gz system on each opponent: moves it along its path every physics step.
 add_library(opponent_mover SHARED src/opponent_mover.cpp)
 target_compile_features(opponent_mover PUBLIC cxx_std_17)
 target_link_libraries(opponent_mover
@@ -494,7 +484,6 @@ target_compile_features(lockstep_gate PUBLIC cxx_std_17)
 target_link_libraries(lockstep_gate
   gz-sim::core gz-plugin::register gz-transport::core gz-msgs::core)
 install(TARGETS lockstep_gate LIBRARY DESTINATION lib)
-# gz GUI plugin for recordings; gz finds it on GZ_GUI_PLUGIN_PATH (sim.launch.py).
 find_package(gz_gui_vendor REQUIRED)
 find_package(gz-gui REQUIRED)
 find_package(gz_rendering_vendor REQUIRED)
@@ -514,7 +503,6 @@ target_link_libraries(lockstep_coordinator gz-transport::core gz-msgs::core)
 ament_target_dependencies(lockstep_coordinator rclcpp diagnostic_msgs std_msgs)
 install(TARGETS lockstep_coordinator DESTINATION lib/${PROJECT_NAME})
 
-# On-demand transport/physics checks; registered colcon tests launch no gz.
 add_executable(lockstep_suite test/lockstep/lockstep_suite.cpp)
 target_compile_features(lockstep_suite PUBLIC cxx_std_17)
 target_include_directories(lockstep_suite PRIVATE include)
@@ -531,9 +519,7 @@ install(DIRECTORY launch urdf meshes world rviz foxglove renode DESTINATION shar
 
 if(BUILD_TESTING)
   find_package(ament_cmake_pytest REQUIRED)
-  # The image's pip anyio ships a pytest plugin that breaks apt pytest 6.2.5,
-  # which fails ament's `pytest --version` probe; setup.cfg disables it for
-  # the run itself, and its [tool:pytest] deselects the integration suites.
+  # ament's `pytest --version` probe fails on the image's pip anyio plugin.
   set(ENV{PYTEST_ADDOPTS} "-p no:anyio")
   find_package(ament_cmake_gtest REQUIRED)
   ament_add_pytest_test(test_compare_runs test/test_compare_runs.py TIMEOUT 30
@@ -619,7 +605,6 @@ if(BUILD_TESTING)
   ament_add_gtest(test_mcb_firmware test/cpp/test_mcb_firmware.cpp)
   target_include_directories(test_mcb_firmware PRIVATE include)
   target_link_libraries(test_mcb_firmware mcb_protocol util)
-  # Chicken mode: hosted firmware in gz holds world pitch on a pitching chassis.
   ament_add_gtest(mcb_chicken_suite test/mcb/mcb_chicken_suite.cpp TIMEOUT 180)
   target_link_libraries(mcb_chicken_suite suite_support mcb_protocol util
     gz-transport::core gz-msgs::core gz-sim::core)
@@ -707,7 +692,7 @@ if(BUILD_TESTING)
   ament_add_gtest(test_clock_bridge test/cpp/test_clock_bridge.cpp TIMEOUT 90)
   target_link_libraries(test_clock_bridge suite_support gz-transport::core gz-msgs::core)
   ament_target_dependencies(test_clock_bridge rclcpp rosgraph_msgs)
-  # The mover is compiled in, so the sanitizer sees its members.
+  # The mover is compiled in so the sanitizer sees its members.
   ament_add_gtest(test_opponent_mover_teardown test/cpp/test_opponent_mover_teardown.cpp TIMEOUT 120
     ENV "ASAN_OPTIONS=detect_leaks=0")
   target_compile_features(test_opponent_mover_teardown PRIVATE cxx_std_17)
@@ -780,7 +765,6 @@ if(BUILD_TESTING)
   ament_add_gtest(test_pose_history test/cpp/test_pose_history.cpp)
   target_include_directories(test_pose_history PRIVATE include)
   target_link_libraries(test_pose_history pose_history Eigen3::Eigen)
-  # Real gz server on the paused field plus the opponent_driver executable.
   ament_add_gtest(test_keyed_noise test/cpp/test_keyed_noise.cpp TIMEOUT 30)
   target_include_directories(test_keyed_noise PRIVATE include)
 

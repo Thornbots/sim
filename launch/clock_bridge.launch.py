@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Launch the shared Gazebo clock bridge."""
 from launch import LaunchDescription
 from sim.clock_bridge import clock_bridge_node
 

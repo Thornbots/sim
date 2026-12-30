@@ -12,10 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// /clock for gz-free stacks. A positive rate follows wall time; rate zero
-// stops at each paced topic's next stamped deadline.
-// see README.md for design rationale
-
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
@@ -134,7 +130,7 @@ struct Gate
   std::optional<int64_t> last_ns;
   bool live = false;
 };
-}  // namespace
+}
 
 class SimClock : public rclcpp::Node
 {

@@ -34,7 +34,7 @@ Matrix interpolate(const Matrix &x, const Matrix &y, double f) {
                               .toRotationMatrix();
   return out;
 }
-} // namespace
+}
 
 void PoseHistory::add(const std::string &name, const gz::msgs::Pose_V &msg) {
   const gz::msgs::Pose *model = nullptr, *root = nullptr, *head = nullptr;
@@ -84,4 +84,4 @@ std::optional<Pose> PoseHistory::at(double t) const {
     out.head = interpolate(*a.second.head, *b.second.head, f);
   return out;
 }
-} // namespace sim::e2e
+}

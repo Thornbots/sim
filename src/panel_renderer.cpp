@@ -30,7 +30,6 @@ constexpr double kHalfWidth = 0.005;
 constexpr double kFaceHalfWidth = (0.1258 - 0.012) / 2;
 constexpr double kFaceHalfHeight = 0.115 / 2;
 
-// Five by seven glyphs, shared by the printed and LED faces.
 constexpr std::array<std::array<unsigned char, 7>, 4> kGlyphs{{
   {{4, 12, 4, 4, 4, 4, 14}},
   {{14, 17, 1, 2, 4, 8, 31}},
@@ -62,7 +61,7 @@ Eigen::Vector2d project(const PanelCamera & camera, const Eigen::Vector3d & p)
 {
   return {camera.fx * p.x() / p.z() + camera.cx, camera.fy * p.y() / p.z() + camera.cy};
 }
-}  // namespace
+}
 
 PanelImage render_panels(const PanelCamera & camera, const std::vector<RenderPanel> & panels,
   std::uint32_t seed)
@@ -133,7 +132,6 @@ PanelImage render_panels(const PanelCamera & camera, const std::vector<RenderPan
       std::swap(projection.keypoints[2], projection.keypoints[3]);
     }
     const Eigen::Isometry3d inverse = panel.T_cam_panel.inverse();
-    // Rasterize only the projected body bounds, including the bar glow.
     double min_x = width, max_x = 0, min_y = height, max_y = 0;
     for (double x : {-0.23, 0.23}) {
       for (double y : {-0.20, 0.20}) {
@@ -222,4 +220,4 @@ PanelImage render_panels(const PanelCamera & camera, const std::vector<RenderPan
   }
   return image;
 }
-}  // namespace sim
+}

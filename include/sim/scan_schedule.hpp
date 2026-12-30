@@ -23,11 +23,6 @@
 
 namespace sim
 {
-// When gz may stamp a sensor's next sample. gz samples on physics steps, so a period that is
-// not a whole number of steps is stamped either rounded down or rounded up after the previous
-// sample; which one depends on the gz-sensors version. The first expected sample is the
-// first multiple of the period at or after `start_ns`, rounded up to a step. The window is at
-// most one step wide, so a lost sample never fits: the one after it throws.
 class ScanSchedule
 {
 public:
@@ -46,14 +41,11 @@ public:
   int64_t earliest_ns() const {return earliest_ns_;}
   int64_t latest_ns() const {return latest_ns_;}
 
-  // Newer than the previous sample, yet before the expected one could be: off the schedule.
-  // Waiting cannot help, because the expected stamp will not come.
   bool too_early(int64_t stamp_ns) const
   {
     return stamp_ns < earliest_ns_ && stamp_ns > earliest_ns_ - shortest_ns_ / 2;
   }
 
-  // The sample stamped `stamp_ns` is the expected one; expect the next. Throws if it is not.
   void accept(int64_t stamp_ns)
   {
     if (stamp_ns < earliest_ns_ || stamp_ns > latest_ns_) {
@@ -65,9 +57,6 @@ public:
     latest_ns_ = stamp_ns + longest_ns_;
   }
 
-  // Accept, in order, every sample at least `lag_ns` old at `hold_ns` and return its entry of
-  // `answers` (keyed by stamp). Nothing, with no state change, while one that may be due has
-  // not answered: whether it is due is known only from its stamp. Throws as accept() does.
   template<typename Answer>
   std::optional<std::map<int64_t, Answer>> take_due(
     const std::map<int64_t, Answer> & answers, int64_t hold_ns, int64_t lag_ns)
@@ -90,5 +79,5 @@ public:
 private:
   int64_t shortest_ns_, longest_ns_, earliest_ns_ = 0, latest_ns_ = 0;
 };
-}  // namespace sim
-#endif  // SIM__SCAN_SCHEDULE_HPP_
+}
+#endif

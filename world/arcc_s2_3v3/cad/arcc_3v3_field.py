@@ -13,14 +13,9 @@
 # limitations under the License.
 
 """
-Parametric CAD of the ARCC Season 2 (2026-27) 3v3 Battlefield.
+Generate the ARCC Season 2 3v3 field: ASSET_DIR/cad/arcc_3v3_field.step and ASSET_DIR/meshes/.
 
-Source: ARCC Events Manual V1.0 (2026-11-01) section 3.2, Figs 3-3 to 3-13;
-assumptions are in NOTES.md. Frame = sim world frame: origin at field centre on
-the floor, +x toward blue, +y toward the Central High Ground wall, z up, mm.
-Red parts are modelled from the drawing and mirrored about x = 0 for blue.
-Usage: python -I arcc_3v3_field.py ASSET_DIR [--glb PATH]; writes
-ASSET_DIR/cad/arcc_3v3_field.step and the gz meshes in ASSET_DIR/meshes/.
+Units are mm. Frame: origin at field centre on the floor, +x toward blue, z up.
 """
 
 import argparse
@@ -34,28 +29,25 @@ from build123d import (
     Torus, Wire,
 )
 
-L, W = 12000.0, 8000.0  # inner battlefield, Fig 3-3
-WALL_T, WALL_H = 170.0, 500.0  # perimeter wall (thickness read off the drawing)
-TAPE, TAPE_T = 50.8, 0.5  # 2 in tape; thickness is visual only
-TILE, TILE_T = 400.0, 2.5  # Bumpy Road, Fig 3-11
+L, W = 12000.0, 8000.0  # Fig 3-3
+WALL_T, WALL_H = 170.0, 500.0  # thickness read off the drawing
+TAPE, TAPE_T = 50.8, 0.5
+TILE, TILE_T = 400.0, 2.5  # Fig 3-11
 RIB_L, RIB_W, RIB_H = 350.0, 53.8, 1.2
 RIB_MARGIN, RIB_GAP = 25.0, 45.0
-LUMBER_T = 38.1  # nominal 2x lumber thickness, Figs 3-12/3-13
+LUMBER_T = 38.1  # nominal 2x lumber, Figs 3-12/3-13
 
 LO = Align.MIN
 C = Align.CENTER
 GREY, DARK, WOOD = Color(0.55, 0.55, 0.55), Color(0.25, 0.25, 0.27), Color(0.78, 0.62, 0.43)
 RED, BLUE, GREEN = Color(0.85, 0.1, 0.1), Color(0.1, 0.25, 0.85), Color(0.1, 0.65, 0.2)
 
-# gz export groups by part label (red_/blue_ prefixes stripped). Collision is
-# the static structure only: no tape, Bumpy Road tiles/ribs, placeholder pole
-# or movable objectives (cube, bucket, pipes, donuts), which are left out of gz.
 COLLISION = {
     'floor', 'perimeter_wall', 'central_high_ground', 'central_wall_base',
     'central_wall_panel', 'central_limbo_bar', 'side_wall', 'side_high_ground',
     'side_limbo_bar', 'scoring_area', 'pipe_chute',
 }
-VISUAL = {  # mesh name -> labels; each mesh gets one SDF material colour
+VISUAL = {
     'floor': {'floor'},
     'wood': {'perimeter_wall', 'central_limbo_bar', 'side_limbo_bar'},
     'dark': {'central_wall_base', 'central_wall_panel', 'side_wall'},
@@ -69,22 +61,20 @@ VISUAL = {  # mesh name -> labels; each mesh gets one SDF material colour
 
 
 def dx(x_from_red_wall):
-    """Drawing x (mm from red's inner wall) to field x."""
+    """Take x from red's inner wall."""
     return x_from_red_wall - L / 2
 
 
 def dy(y_from_resupply_wall):
-    """Drawing y (mm from the Resupply-side inner wall) to field y."""
+    """Take y from the Resupply-side inner wall."""
     return y_from_resupply_wall - W / 2
 
 
 def box(x0, x1, y0, y1, z0, z1):
-    """Axis-aligned box between drawing coordinates."""
     return Pos(dx(x0), dy(y0), z0) * Box(x1 - x0, y1 - y0, z1 - z0, align=(LO, LO, LO))
 
 
 def tape_ring(x0, x1, y0, y1):
-    """Tape outline whose outer edge is the given rectangle."""
     outer = box(x0, x1, y0, y1, 0, TAPE_T)
     inner = box(x0 + TAPE, x1 - TAPE, y0 + TAPE, y1 - TAPE, 0, TAPE_T)
     return outer - inner
@@ -106,7 +96,6 @@ TILES = (bumpy_tile(False), bumpy_tile(True))
 
 
 def bumpy_road(cells):
-    """Tiles at drawing-coordinate lower-left corners, ribs alternating."""
     parts = []
     for x0, y0 in cells:
         alt = (round(x0 / TILE) + round(y0 / TILE)) % 2
@@ -120,31 +109,22 @@ def grid(x0, x1, y0, y1):
 
 
 def zigzag_pole():
-    """
-    456 mm pole on a 250 mm plate (Fig 3-10).
-
-    The bend is a placeholder: the rules defer zig-zag details to a later release.
-    The path is one B-spline fitted to 40 mm bends (min radius ~34 > tube 11),
-    so the sweep cannot self-intersect and has no partial-torus elbows, which
-    Onshape trimmed the long way round into near-full loops.
-    """
+    """One B-spline: Onshape trims partial-torus elbows the long way round into near-full loops."""
     plate_t, tube_r = 6.0, 11.0
     pts = [(0, 0, plate_t), (0, 0, 70), (0, 45, 150), (0, -10, 235),
            (0, -45, 300), (0, 20, 395), (0, 20, 456 - tube_r)]
     bends = Wire(FilletPolyline(*pts, radius=40).edges())
     path = Spline(*[bends.position_at(i / 60) for i in range(61)],
-                  tangents=[(0, 0, 1), (0, 0, 1)])  # vertical: cap lies on the plate
+                  tangents=[(0, 0, 1), (0, 0, 1)])
     tube = sweep(Plane(origin=pts[0], z_dir=(0, 0, 1)) * Circle(tube_r), path=path)
     return Box(250, 250, plate_t, align=(C, C, LO)) + tube
 
 
 def donut():
-    """OD 100, ID 50, 25 thick ring = torus R 37.5, r 12.5 (Fig 3-10)."""
     return Torus(37.5, 12.5)
 
 
 def bucket_with_pipes():
-    """Objective B: 200 x 250 bucket, 5 red + 5 blue 500 mm Sch 40 pipes."""
     wall = 3.0
     shell = Cylinder(100, 250, align=(C, C, LO)) - Pos(0, 0, wall) * Cylinder(
         100 - wall, 250, align=(C, C, LO))
@@ -161,7 +141,6 @@ def bucket_with_pipes():
 
 
 def central_high_ground():
-    """3000 x 2000 x 210 platform with 15 deg, 784 mm ramps (Fig 3-5)."""
     x0 = dx(L / 2 - 1500 - 784)
     prof = [(0, 0), (784, 210), (784 + 3000, 210), (2 * 784 + 3000, 0)]
     with BuildPart() as hg:
@@ -174,17 +153,15 @@ def central_high_ground():
 
 
 def red_side():
-    """Red-half components in drawing coordinates (Fig 3-3)."""
     items = []
 
     def add(label, shape, color):
         shape.label, shape.color = f'red_{label}', color
-        for i, tile in enumerate(shape.children):  # unique Onshape part names
+        for i, tile in enumerate(shape.children):  # Onshape needs unique part names
             tile.label = f'{shape.label}_tile_{i}'
         items.append(shape)
 
     add('starting_zone_tape', tape_ring(0, 1500, 0, 2000), RED)
-    # Scoring Area: 800/850 dimensions go to the outer tape edge.
     sx0, sy1 = 800 + TAPE, W - 850 - TAPE
     add('scoring_area', box(sx0, sx0 + 300, sy1 - 300, sy1, 0, 50), GREY)
     add('scoring_area_tape', tape_ring(800, 800 + 300 + 2 * TAPE,
@@ -193,13 +170,11 @@ def red_side():
     chute -= Pos(dx(950), dy(W), 600) * Rot(90, 0, 0) * Cylinder(52.5 / 2, 3 * WALL_T)
     add('pipe_chute', chute, Color(0.85, 0.85, 0.85))
     add('side_wall', box(0, 2000, 3915, 3915 + 170, 0, 422), DARK)
-    # Side High Ground (Fig 3-6): upper tier toward the resupply wall.
     shg = box(2000, 3000, 1000, 3000, 0, 210) + box(2000, 3000, 1000, 2000, 210, 410)
     add('side_high_ground', shg, GREY)
     pole_xy = (dx(2800), dy(2800))
     add('donut_pole', zigzag_pole().moved(Location((*pole_xy, 210))), Color(0.6, 0.6, 0.62))
     add('donut', donut().moved(Location((*pole_xy, 210 + 6 + 12.5))), Color(0.9, 0.72, 0.1))
-    # Side Limbo Bar (Fig 3-13): 2x6 bars, lower one sets the 300 clearance.
     lb = (box(2430, 2570, 0, 1000, 300, 300 + LUMBER_T)
           + box(2430, 2570, 0, 1300, 410, 410 + LUMBER_T))
     for yc in (250, 750):
@@ -248,21 +223,18 @@ def centre():
     add('central_high_ground', central_high_ground(), Color(0.62, 0.62, 0.62))
     add('objective_a_cube', Pos(0, dy(W - 1000), 210) * Box(100, 100, 100, align=(C, C, LO)),
         Color(0.95, 0.8, 0.1))
-    # Central Wall: 170 x 3000 x 422 base, 2559 long panel to 1406 (Fig 3-3).
-    base_y1 = W - 2000 - LUMBER_T - 600  # post face + 600 mm opening
+    base_y1 = W - 2000 - LUMBER_T - 600
     base_y0 = base_y1 - 3000
     off = (3000 - 2559) / 2
     add('central_wall_base', box(L / 2 - 85, L / 2 + 85, base_y0, base_y1, 0, 422), DARK)
     add('central_wall_panel', box(L / 2 - 12.5, L / 2 + 12.5, base_y0 + off,
                                   base_y1 - off, 422, 1406), DARK)
-    # Central Limbo Bar (Fig 3-12): 2x4 flat on a post at the High Ground face.
     hx = 88.9 / 2
     bar = (box(L / 2 - hx, L / 2 + hx, W - 2000 - LUMBER_T, W - 2000, 0, 420)
            + box(L / 2 - hx, L / 2 + hx, base_y1 - off, W - 2000, 420, 420 + LUMBER_T))
     add('central_limbo_bar', bar, WOOD)
     for s in bucket_with_pipes():
         items.append(s.moved(Location((0, dy(1000), 0))))
-    # Undimensioned tape pads (Fig 3-2); 400 mm outer size is read off the plan.
     add('objective_b_pad_tape', tape_ring(L / 2 - 200, L / 2 + 200, 800, 1200), GREEN)
     return items
 
@@ -273,7 +245,6 @@ def build():
 
 
 def group_key(label):
-    """Label without its team prefix, or 'team/label' for team-coloured tape."""
     for team in ('red', 'blue'):
         if label.startswith(team + '_'):
             base = label[len(team) + 1:]
@@ -282,7 +253,6 @@ def group_key(label):
 
 
 def export_gz(field, meshes):
-    """Write metre-scale STLs: collision.stl plus one visual mesh per VISUAL group."""
     meshes.mkdir(parents=True, exist_ok=True)
     parts = {}
     for s in field.children:
@@ -295,7 +265,7 @@ def export_gz(field, meshes):
 
     write('collision', COLLISION)
     for name, keys in VISUAL.items():
-        write(f'visual_{name}', keys, 0.005, 1.0)  # coarse: rib arcs dominate the size
+        write(f'visual_{name}', keys, 0.005, 1.0)
     used = COLLISION.union(*VISUAL.values())
     return sorted(set(parts) - used)
 

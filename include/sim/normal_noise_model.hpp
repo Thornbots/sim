@@ -12,12 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Yaw std of a keypoint-PnP plate normal, as roi_depth_node reports it:
-// the same pixel-noise model as roi_depth_query's normalYawStd
-// (Realsense_ROI_Depth_Rectifier/src/plate_pose.cpp), on its default
-// placeholder plate and the D435 colour focal length. Weak head-on, where
-// only bar-length perspective carries yaw. See README.md#target-driver--cv-target-emulator.
-
 #ifndef SIM__NORMAL_NOISE_MODEL_HPP_
 #define SIM__NORMAL_NOISE_MODEL_HPP_
 
@@ -29,7 +23,7 @@
 namespace sim
 {
 
-inline constexpr double kNormalFocalPx = 615.0;      // D435 colour, 640x480
+inline constexpr double kNormalFocalPx = 615.0;      // 640x480 colour; the robot streams 960x540
 inline constexpr double kNormalBarSpacingM = 0.135;  // armor_geometry.yaml
 inline constexpr double kNormalBarLengthM = 0.055;   // armor_geometry.yaml
 
@@ -49,6 +43,6 @@ inline double plate_normal_yaw_std(
   return std::clamp(sd, floor_rad, M_PI);
 }
 
-}  // namespace sim
+}
 
-#endif  // SIM__NORMAL_NOISE_MODEL_HPP_
+#endif

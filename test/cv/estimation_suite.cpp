@@ -60,8 +60,7 @@ public:
           while (!truth.empty() && t - truth.front().t > 2)
             truth.pop_front();
           resolve(t);
-          // No progress from pace_limit on, so the world's hold after a pause
-          // depends only on truth stamps.
+          // No progress past pace_limit, so the hold after a pause depends only on truth stamps.
           if (pacing_ && t < pace_limit) {
             last_progress_ = std::max(last_progress_, t);
             std_msgs::msg::Header h;
@@ -72,7 +71,6 @@ public:
     state_sub_ = create_subscription<dji_serial_bridge::msg::TargetState>(
         "/cv/tracker/target_state", 50,
         [this](const dji_serial_bridge::msg::TargetState &m) {
-          // The lockstep input tick determines arrival; callback scheduling does not.
           pending.emplace_back(std::max(stamp_s(m.input_stamp), stamp_s(m.header.stamp)), m);
         });
     root_sub_ = create_subscription<nav_msgs::msg::Odometry>(
@@ -88,8 +86,6 @@ public:
           current_case = {{std::stoll(m.frame_id), stamp_s(m.stamp)}};
         });
   }
-  // The world is held (start_paused, or the last pause_progress), so the case
-  // parameters land at a fixed sim time; pacing then releases it.
   void start_case(double s, const std::vector<rclcpp::Parameter> &params) {
     stagger = s;
     truth.clear();
@@ -105,13 +101,11 @@ public:
     if (!pacing_) return;
     pace_limit = -std::numeric_limits<double>::infinity();
     set_pacing(false);
-    // The world holds once it has taken our last progress.
     if (!wait_until([&] { return paused_at_ && *paused_at_ >= last_progress_ - 1e-9; }, 60,
                     "bench_world hold"))
       throw std::runtime_error("bench_world failed to hold");
     pacing_ = false;
   }
-  // The viewer at t: the newest odom sample at or before it.
   Eigen::Vector2d viewer_at(double t) const {
     Eigen::Vector2d out = viewer.empty() ? Eigen::Vector2d::Zero() : viewer.front().second;
     for (const auto &[stamp, xy] : viewer)
@@ -243,8 +237,7 @@ EstimationEnvironment *environment = nullptr;
 class EstimationSuite : public testing::TestWithParam<cb::Cell> {};
 TEST_P(EstimationSuite, Estimation) {
   ASSERT_TRUE(environment->error.empty()) << environment->error;
-  // After SIGINT every remaining cell fails at once, so TearDown stops the stack
-  // within the launch's SIGINT window.
+  // After SIGINT fail every cell at once, so TearDown stops the stack in launch's SIGINT window.
   ASSERT_TRUE(rclcpp::ok()) << "interrupted: ROS shut down";
   const auto c = GetParam();
   timing::Case timing_case(
@@ -288,9 +281,8 @@ TEST_P(EstimationSuite, Estimation) {
     s->start_case(c.stagger, params);
   }
   timing::set_sim_clock([s]() { return s->now_s(); });
-  // The clock holds the sampler node. Every exit from this body (a failed ASSERT after
-  // an interrupt included) must drop it, or the node is destroyed in static
-  // destruction against Fast DDS's singleton and the process hangs or aborts.
+  // The clock must drop the sampler node on every exit, or it is destroyed after Fast DDS's
+  // singleton and the process hangs or aborts.
   struct SimClockGuard {
     ~SimClockGuard() { timing::set_sim_clock({}); }
   } sim_clock_guard;

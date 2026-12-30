@@ -12,30 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Releases LockstepGate from hold point to hold point. Each chain in
-// `chains` is a schedule (`<name>.period_s`, `<name>.phase_s`) and a list
-// of ack groups (`<name>.acks`). A group is `a|b|...`: any one topic's newest stamp
-// reaching the tick satisfies it (a frame's TX ack, or the producer's mark that it sent
-// nothing); every group must. A topic prefixed `~` is counted instead: the group (all of
-// its topics `~`) holds when the messages received so far reach the number of this chain's
-// ticks, for a producer that answers once per tick but whose stamps are not the tick's. A topic
-// suffixed `@hold` or `@tick` is satisfied only by a message stamped exactly the chain's hold (tick +
-// `lag_s`, aligned) or exactly the tick, for producers that answer each tick in order: a later tick's
-// mark (or the previous tick's ack) must not release this one. A topic is a std_msgs/Header, or `topic#pkg/msg/Type` for
-// any message whose first field is a Header. A chain may hold `lag_s` after its tick and
-// round that hold up to `align_s`; `start_s` skips earlier ticks (data that is only complete a few steps later); the
-// acks still need the tick's own stamp. With `follow_acks` the ticks are a gz sensor's samples
-// (scan_schedule.hpp): each follows the stamp the last one was acked with, and an ack stamped outside
-// the expected step fails the run. At each hold it waits for every group, however long a
-// live producer takes. A timeout is a dead or stuck producer: a missing group's publisher gone
-// (immediate), or no answer within max_wait_s wall (a deadlock guard, not a speed limit). While it
-// waits it repeats the release so the gate knows it is alive. Publishes counts and per-chain wall
-// time held on /sim/lockstep/status (latched, each wall second). see README.md for design rationale
-// With `flush_topic`/`flushed_topic`, after every hold's chains answer it publishes the hold
-// time on the first and waits for the same stamp on the second (the bridge writes its queued
-// UART frames, in a fixed order, at that hold). Strict startup may also wait on `readiness_topics`: one transient-local Header
-// per topic with stamp 0, and gz held at zero. Nothing positive is released before
-// both, within `startup_timeout_s` wall. Missing or nonzero readiness fails closed.
+// Ack group syntax: `a|b` any one topic, `~t` counted, `t@hold` or `t@tick` that exact stamp,
+// `t#pkg/msg/Type` any message whose first field is a Header.
 
 #include <gz/msgs/clock.pb.h>
 #include <gz/msgs/time.pb.h>
@@ -72,11 +50,11 @@ namespace sim
 namespace
 {
 constexpr int64_t kNever = std::numeric_limits<int64_t>::min();
-constexpr int64_t kFreeSec = 1000000000;  // a release this far ahead runs gz free
+constexpr int64_t kFreeSec = 1000000000;  // far enough ahead to let gz run free
 
 int64_t ns_of(const gz::msgs::Time & t) {return t.sec() * 1000000000LL + t.nsec();}
 
-}  // namespace
+}
 
 class LockstepCoordinator : public rclcpp::Node
 {
@@ -87,12 +65,9 @@ public:
     step_ns_ = static_cast<int64_t>(declare_parameter("step_s", 0.001) * 1e9);
     strict_startup_ = declare_parameter("strict_startup", false);
     shutdown_file_ = declare_parameter("shutdown_file", std::string{});
-    // Deadlock guard: a producer holds a tick for as long as its own (bounded) work takes, e.g.
-    // e2e_suite between cells; on a loaded host that passed 2 s. Load must never fail a run.
     max_wait_ = std::chrono::duration<double>(declare_parameter("max_wait_s", 60.0));
     startup_timeout_ = std::chrono::duration<double>(declare_parameter("startup_timeout_s", 30.0));
     margin_ns_ = static_cast<int64_t>(declare_parameter("learn_margin_s", 0.05) * 1e9);
-    // Hold at the first positive clock until processes that need it finish initialization.
     boot_hold_ns_ = static_cast<int64_t>(declare_parameter("boot_hold_s", 0.0) * 1e9);
     const auto boot_topic = declare_parameter("boot_ready_topic", std::string(""));
     if (!boot_topic.empty()) {
@@ -122,7 +97,7 @@ public:
       c.origin_ns = static_cast<int64_t>(phase * 1e9);
       const double lag = declare_parameter(name + ".lag_s", 0.0);
       const double align = declare_parameter(name + ".align_s", 0.0);
-      const double start = declare_parameter(name + ".start_s", 0.0);  // first tick at or after
+      const double start = declare_parameter(name + ".start_s", 0.0);
       if (lag < 0 || align < 0 || start < 0) {
         throw std::invalid_argument("lockstep chain " + name + " needs lag_s, align_s >= 0");
       }
@@ -275,11 +250,11 @@ private:
   {
     std::string spec, topic, type;  // type empty: std_msgs/Header
     bool counted = false;
-    enum class Match {Newest, Hold, Tick} match = Match::Newest;  // exact: stamp == hold / tick
-    std::set<int64_t> stamps;  // every stamp received, for the exact matches
+    enum class Match {Newest, Hold, Tick} match = Match::Newest;
+    std::set<int64_t> stamps;
     int64_t count = 0;
     int64_t newest_ns = kNever;
-    bool published = false;  // a publisher was seen, so none left means it exited
+    bool published = false;
     rclcpp::SubscriptionBase::SharedPtr sub;
   };
 
@@ -288,11 +263,11 @@ private:
     std::string name;
     int64_t period_ns = 0, origin_ns = kNever, next_ns = kNever;
     int64_t k = 0, lag_ns = 0, align_ns = 0, want_ns = kNever, start_ns = 0;
-    std::vector<std::vector<size_t>> acks;  // each group: any one satisfies
+    std::vector<std::vector<size_t>> acks;
     int holds = 0, timeouts = 0;
-    int64_t ticks = 0;  // ticks completed
-    double wait_s = 0.0, longest_s = 0.0;  // total and longest single hold, wall
-    std::optional<ScanSchedule> samples;  // follow_acks: the tick is its earliest stamp
+    int64_t ticks = 0;
+    double wait_s = 0.0, longest_s = 0.0;
+    std::optional<ScanSchedule> samples;
   };
 
   struct Readiness
@@ -302,15 +277,13 @@ private:
     rclcpp::SubscriptionBase::SharedPtr sub;
   };
 
-  // A chain's k-th tick from its origin, rounded up to a step: when a ROS
-  // timer started at the origin fires on a /clock that moves in steps.
+  // Rounded up to a step, as a ROS timer fires on a /clock that moves in steps.
   int64_t due(const Chain & c, int64_t k) const
   {
     const int64_t t = c.origin_ns + k * c.period_ns;
     return (t + step_ns_ - 1) / step_ns_ * step_ns_;
   }
 
-  // The hold for a tick: lag_s after it, rounded up to align_s.
   int64_t hold_of(const Chain & c, int64_t want) const
   {
     const int64_t t = want + c.lag_ns;
@@ -329,8 +302,6 @@ private:
     c.next_ns = hold_of(c, c.want_ns);
   }
 
-  // Move a chain's next tick past `after` (and past where gz is, plus a margin,
-  // when it is first scheduled, so the release reaches gz in time).
   void schedule(Chain & c, int64_t after)
   {
     while (c.next_ns <= after) {
@@ -339,8 +310,7 @@ private:
     }
   }
 
-  // Caller holds mutex_ and the tick is acked. Every group must name the same sample, inside
-  // its window; the next tick then follows it. Throws otherwise.
+  // Caller holds mutex_.
   void follow(Chain & c)
   {
     std::set<int64_t> stamps;
@@ -373,8 +343,8 @@ private:
             }
           });
       } else {
-        // Best effort matches any publisher; the stamp is the first CDR field after the
-        // 4-byte encapsulation header (byte 1 of it is the endianness).
+        // The stamp is the first CDR field after the 4-byte encapsulation header, whose byte 1 is
+        // the endianness.
         a->sub = create_generic_subscription(
           a->topic, a->type, rclcpp::SensorDataQoS().keep_last(100),
           [this, ack](std::shared_ptr<rclcpp::SerializedMessage> m) {
@@ -407,8 +377,6 @@ private:
     cv_.notify_all();
   }
 
-  // Transient-local, so a publisher that was first (latched) and one that
-  // arrives later both deliver. Only a zero stamp counts as ready.
   void subscribe_readiness()
   {
     for (size_t i = 0; i < readiness_.size(); ++i) {
@@ -431,7 +399,6 @@ private:
       RCLCPP_ERROR(get_logger(), "lockstep: %s", readiness_error_.c_str());
     } else if (!r.ready) {
       r.ready = true;
-      // Unreachable while the barrier waits for every topic; kept as a fail-closed guard.
       if (barrier_passed_) {
         readiness_error_ = "late readiness on " + r.topic + " after the startup barrier";
         RCLCPP_ERROR(get_logger(), "lockstep: %s", readiness_error_.c_str());
@@ -442,14 +409,14 @@ private:
     cv_.notify_all();
   }
 
-  // Caller holds mutex_. Zero-stamped on every topic and gz held at epoch zero.
+  // Caller holds mutex_.
   bool barrier_open() const
   {
     return readiness_error_.empty() && held_ns_ == 0 && gz_ns_ == 0 && gate_timeouts_ == 0 &&
       std::all_of(readiness_.begin(), readiness_.end(), [](const Readiness & r) {return r.ready;});
   }
 
-  // Caller holds mutex_. Each missing topic, space-prefixed.
+  // Caller holds mutex_.
   std::string missing_readiness() const
   {
     std::string missing;
@@ -459,7 +426,7 @@ private:
     return missing;
   }
 
-  // Caller holds lock. Logs, counts and records the failure; then shuts down.
+  // Caller holds lock.
   void startup_fail(const std::string & why, std::unique_lock<std::mutex> & lock)
   {
     ++startup_failures_;
@@ -502,7 +469,6 @@ private:
     released_ns_ = ns;
   }
 
-  // True once `sub` had a publisher and has none left: its producer exited.
   static bool gone(const rclcpp::SubscriptionBase & sub, bool & published)
   {
     const bool any = sub.get_publisher_count() > 0;
@@ -514,7 +480,6 @@ private:
 
   bool stopping() const {return stop_ || !rclcpp::ok();}
 
-  // The launch leader writes this before signaling any producer or the coordinator.
   bool shutdown_requested() const
   {
     if (stopping()) {return true;}
@@ -526,8 +491,6 @@ private:
     return false;
   }
 
-  // Wait on cv_ for pred. Gone as soon as `dead` says the producer exited; Stalled only after
-  // max_wait_ (the deadlock guard). Re-sends the current release every 100 ms meanwhile.
   template<typename Pred, typename Dead>
   Waited wait(std::unique_lock<std::mutex> & lock, Pred pred, Dead dead)
   {
@@ -564,13 +527,12 @@ private:
     if (strict_startup_) {
       for (auto & c : chains_) {
         set_next(c);
-        // A gate held at zero needs a positive release before firmware can tick.
+        // A gate held at zero needs a positive release before the firmware can tick.
         while (c.want_ns <= 0) {++c.k; set_next(c);}
       }
       free = false;
     }
     if (!readiness_.empty()) {
-      // Wall-clock bound only: gz stays at zero, so no scored physics is paced by it.
       const auto end = std::chrono::steady_clock::now() +
         std::chrono::duration_cast<std::chrono::steady_clock::duration>(startup_timeout_);
       while (!stop_ && rclcpp::ok() && !barrier_open()) {
@@ -632,8 +594,6 @@ private:
     }
     while (!stop_ && rclcpp::ok()) {
       if (!readiness_error_.empty()) {startup_fail(readiness_error_, lock); return;}
-      // Startup runs free until every consumer has answered once. Arrival
-      // never sets timer phase: the MCB constructs its timer at sim zero.
       if (!strict_startup_ && std::any_of(acks_.begin(), acks_.end(),
           [](const auto & a) {return a->newest_ns == kNever;})) {
         if (released_ns_ == kNever) {release(kFreeSec * 1000000000LL);}
@@ -661,7 +621,6 @@ private:
       free = false;
       const auto t0 = std::chrono::steady_clock::now();
       if (hold > released_ns_ || released_ns_ >= kFreeSec * 1000000000LL) {release(hold);}
-      // Repeat the first bounded release until discovery has delivered it.
       const auto deadline = std::chrono::steady_clock::now() + max_wait_;
       while (strict_startup_ && held_ns_ < hold && !stopping() &&
         readiness_error_.empty() &&
@@ -675,7 +634,6 @@ private:
         wait(lock, [&] {return held_ns_ >= hold;}) == Waited::Done;
       if (!reached) {
         if (shutdown_requested()) {break;}
-        // A gate timeout already ran gz free; otherwise gz is slow or gone.
         ++hold_timeouts_;
         RCLCPP_ERROR(get_logger(), "lockstep timeout: gz not held at %.3f s after %.1f s wall",
           hold * 1e-9, max_wait_.count());
@@ -707,8 +665,7 @@ private:
                   return a.stamps.count(a.match == Ack::Match::Hold ? hold_of(c, tick) : tick) > 0;
                 });
           };
-        // Alternatives are stages of one pipeline (e.g. bridge ack | tracker's none-mark): once
-        // any of them has exited, the tick cannot be answered. Names the first such topic.
+        // Alternatives are stages of one pipeline: once any has exited, the tick can't be answered.
         std::string exited;
         const auto group_gone = [&](const std::vector<size_t> & group) {
             for (size_t i : group) {
@@ -719,7 +676,6 @@ private:
             }
             return false;
           };
-        // A followed sample just short of the tick: accept() below names it and fails the run.
         const auto too_early = [&]() -> std::optional<int64_t> {
             if (!c.samples) {return std::nullopt;}
             for (const auto & group : c.acks) {
@@ -864,7 +820,7 @@ private:
   rclcpp::TimerBase::SharedPtr report_timer_;
   std::vector<std::shared_ptr<Ack>> acks_;
   std::vector<Chain> chains_;
-  std::vector<Readiness> readiness_;  // fixed after the constructor; indexed by callbacks
+  std::vector<Readiness> readiness_;  // fixed after the constructor; callbacks index it
   std::chrono::duration<double> startup_timeout_{30.0};
   std::string readiness_error_, startup_error_;  // guarded by mutex_
   std::string shutdown_file_;
@@ -876,7 +832,7 @@ private:
   std::chrono::duration<double> max_wait_{2.0};
   std::chrono::duration<double> log_period_{10.0};
   std::chrono::steady_clock::time_point wall_start_, last_log_;
-  std::mutex mutex_;  // acks, gz callbacks and the release loop
+  std::mutex mutex_;
   std::condition_variable cv_;
   int64_t held_ns_ = kNever, gz_ns_ = 0, released_ns_ = kNever;
   int holds_ = 0, gate_timeouts_ = 0, hold_timeouts_ = 0;
@@ -892,7 +848,7 @@ private:
   gz::transport::Node gz_;
 };
 
-}  // namespace sim
+}
 
 int main(int argc, char ** argv)
 {

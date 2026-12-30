@@ -25,12 +25,12 @@ namespace sim::cv_bench {
 struct Options {
   double pose_latency_s = 0;
   std::vector<double> speeds{kBenchSlow, 1, 2, kBenchFast};
-  std::vector<double> stationary_yaws;  // deg; extra tracking cells, measured only
+  std::vector<double> stationary_yaws;  // deg
   std::vector<std::string> paths{"lateral", "radial", "diagonal"};
   std::string layout = "both", path = "lateral", log_dir, stage = "mcb_parked",
               spin_mode = "firmware",
               rtf = "0", filter, backend = "renode";
-  std::vector<std::string> stack_args;  // name:=value, appended to the E2E stack launch
+  std::vector<std::string> stack_args;
   double duration = 0, shooter = 0, chassis = 0, latency = 0;
   std::optional<double> spin, shot_yaw, shot_spin, panel_switch_margin_rad;
   double model_yaw_jitter_rad = 0;
@@ -166,15 +166,13 @@ inline std::vector<rclcpp::Parameter> path_params(const std::string &path) {
             rclcpp::Parameter("half_width", 2.)};
   throw std::runtime_error("unknown target path " + path);
 }
-// The still staggered cell's limits were recorded with the target here on the lateral
-// path (y, m), two panels in view. At the middle only one is, and the pair's height
-// offset and radius can't be seen.
+// m
 constexpr double kStaggeredStationaryStart = -2.4;
 struct Cell {
   std::string layout, name;
   double speed = 0, yaw = 0, spin = 0, stagger = 0;
-  bool measured_only = false;  // never held to a limit
-  double start_s = 0;  // target's start along its path, m from the middle; tracking bench only
+  bool measured_only = false;
+  double start_s = 0;  // m from the middle of the path
 };
 inline std::vector<Cell> cells(bool estimation) {
   std::vector<Cell> out;
@@ -238,5 +236,5 @@ inline std::string gtest_name(const std::string &name) {
     out += std::isalnum(static_cast<unsigned char>(c)) ? c : '_';
   return out;
 }
-} // namespace sim::cv_bench
+}
 #endif

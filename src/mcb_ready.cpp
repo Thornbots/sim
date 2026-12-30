@@ -1,6 +1,4 @@
 // Copyright 2026 Thornbots. SPDX-License-Identifier: Apache-2.0
-// Exits 0 once the MCB PTY carries a CRC-valid POSE.
-// Usage: mcb_ready <pty> [wall_timeout_s=30] [device_only]
 #include <chrono>
 #include <iostream>
 #include <thread>

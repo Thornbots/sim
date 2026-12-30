@@ -74,14 +74,11 @@ class TargetDriver : public rclcpp::Node {
 
  private:
   void on_timer() {
-    // Lockstep: the tick's own time, not the clock this callback happens to see (a later
-    // step when the executor is behind), so dt and the stamp never depend on timing.
+    // The tick's own time, not now(): a late callback must not change dt or the stamp.
     const auto now = deterministic_ ? rclcpp::Time(
         static_cast<int64_t>(std::ceil(static_cast<double>(++ticks_) * 1000.0 / rate_hz_)) *
         1000000, get_clock()->get_clock_type()) : get_clock()->now();
     stamp_ = now;
-    // A parameter change declares the harness tick it was made at (`effective_s`): it applies
-    // to ticks after that one, whatever order this node's callbacks ran in.
     if (!deterministic_ || !cfg_ || now.seconds() > get_parameter("effective_s").as_double()) {
       cfg_ = Cfg{get_parameter("half_width").as_double(), get_parameter("max_accel").as_double(),
         get_parameter("target_speed").as_double(), get_parameter("max_spin_accel").as_double(),
@@ -132,9 +129,6 @@ class TargetDriver : public rclcpp::Node {
     pub_->publish(*last_msg_);
   }
 
-  // Lockstep: a sample the gz side missed (its subscriber not yet connected) would stall the
-  // simulation for good, since the next one is only made once the clock advances; while
-  // the clock stands still, send the last one again (the mover keys samples by stamp).
   void resend_if_stalled() {
     const int64_t clock = get_clock()->now().nanoseconds();
     if (last_msg_ && clock == last_wall_clock_ns_) {pub_->publish(*last_msg_);}

@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Exercise the guarded runner against excerpts from the 2026-11-21 demo logs."""
 from importlib.util import module_from_spec, spec_from_file_location
 import json
 import os
@@ -34,7 +33,6 @@ SPEC.loader.exec_module(SUMMARY)
 
 @pytest.fixture
 def runner(tmp_path, monkeypatch):
-    """Use the actual checker with a launch process that streams fixture evidence."""
     bin_dir = tmp_path / 'bin'
     native = tmp_path / 'lib' / 'sim'
     bin_dir.mkdir()
@@ -92,7 +90,6 @@ fi
 
 
 def await_file(path, process):
-    """Wait for the fixture to reach a known point in its lifecycle."""
     deadline = time.monotonic() + 10
     while not path.exists():
         assert process.poll() is None and time.monotonic() < deadline
@@ -100,13 +97,11 @@ def await_file(path, process):
 
 
 def executable(path, contents):
-    """Write a fixture program with execute permission."""
     path.write_text(contents)
     path.chmod(0o755)
 
 
 def test_tracking_passed_cases_do_not_override_checker(runner):
-    """The 12 native successes retain the historical watchdog rejection."""
     _, run = runner
     report = run('tracking', 'tracking-fixed')
     assert report['verdict'] == 'FAIL'
@@ -120,7 +115,6 @@ def test_tracking_passed_cases_do_not_override_checker(runner):
     (0, {'status': 'FAILED', 'reason': 'Capture interrupted'}, 'Capture interrupted'),
 ])
 def test_localization_passed_cases_do_not_override_wrapper(runner, launch_status, capture, reason):
-    """A complete drift result remains a failed run when its wrapper fails."""
     _, run = runner
     result = run('localization_drift', 'localization_drift-fixed', launch_status, capture)
     assert result['test_cases']['passed'] == 10
@@ -130,7 +124,6 @@ def test_localization_passed_cases_do_not_override_wrapper(runner, launch_status
 
 
 def test_interrupt_after_all_cases_pass(runner):
-    """A runner signal takes precedence over completed native cases."""
     _, run = runner
     result = run('localization_drift', 'localization_drift-fixed', interrupt=True)
     assert result['test_cases']['passed'] == 10
@@ -141,7 +134,6 @@ def test_interrupt_after_all_cases_pass(runner):
 
 
 def test_capture_publishes_pass_after_its_own_completion(runner):
-    """The runner waits for the recorder before publishing the shared verdict."""
     _, run = runner
     capture = {'status': 'COMPLETE'}
     result = run('localization_drift', 'localization_drift-fixed', capture=capture)
@@ -150,7 +142,6 @@ def test_capture_publishes_pass_after_its_own_completion(runner):
 
 
 def test_ekf_teardown_escalation(runner):
-    """Preserve the native success and the RViz teardown diagnosis."""
     _, run = runner
     result = run('ekf', 'ekf-fixed')
     assert result['test_cases']['passed'] == 1
@@ -162,7 +153,6 @@ def test_ekf_teardown_escalation(runner):
 
 @pytest.mark.parametrize('scored', ['match', 'match-zero-attempts'])
 def test_match_reports_native_scoring(runner, scored):
-    """Retain official phase counts and ignore the extra impact rows."""
     directory, run = runner
     metrics_path = directory.parent / 'match.json'
     shutil.copyfile(FIXTURES / (scored + '.json'), metrics_path)
@@ -195,7 +185,6 @@ def test_match_reports_native_scoring(runner, scored):
 ])
 def test_match_teardown_guard_preserves_completed_result(
         tmp_path, group_reaped, node_reaped, lockstep_error, verdict):
-    """Only a reaped process group can preserve a complete native match verdict."""
     launch = tmp_path / 'launch.log'
     launch.write_text((FIXTURES / 'match.txt').read_text() +
                       ('E2E stack process group reaped\n' if group_reaped else ''))
@@ -236,7 +225,6 @@ PLANNER = DIED.format('nav2_planner_host-12', 40, -9)
 ])
 def test_only_the_planner_the_route_suite_killed_is_excused(
         tmp_path, suite, killed, crashes, verdict):
-    """Any other crash, process, signal or stage still fails the run."""
     launch, stack = tmp_path / 'launch.log', tmp_path / 'stack.log'
     launch.write_text(
         '[==========] Running 1 test from 1 test suite.\n[ RUN      ] FieldRoute.Games\n'
@@ -254,7 +242,6 @@ def test_only_the_planner_the_route_suite_killed_is_excused(
 
 
 def test_aborted_and_skipped_cells(runner):
-    """An aborted or skipped selection falls short of the planned count."""
     _, run = runner
     report = run('localization_drift', 'localization-aborted', 1)
     assert report['verdict'] == 'FAIL'

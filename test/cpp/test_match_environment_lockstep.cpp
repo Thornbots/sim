@@ -12,8 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// match_environment in mcb_match lockstep: a robot whose gz truth never arrives.
-
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -106,10 +104,8 @@ TEST(MatchEnvironmentLockstep, MissingTruthFailsTheRunInsteadOfAPartialTick)
     ASSERT_TRUE(wait([&] {publish(ms, true); return paths.count(ms) > 0;}, 5s))
       << ms << " ms\n" << tree.read_log();
   }
-  // The ally's truth stops at 50 ms: the 60 ms tick needs a sample from 52 ms or later.
   publish(60, false);
   EXPECT_TRUE(wait([&] {return timeouts > 0;}, 10s)) << tree.read_log();
-  // Even when it resumes, the failed session makes no more ticks.
   for (int ms = 70; ms <= 90; ms += 10) {
     publish(ms, true);
     wait([] {return false;}, 100ms);

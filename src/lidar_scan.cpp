@@ -25,8 +25,7 @@ public:
   LidarScan() : Node("lidar_scan") {
     publisher_ = create_publisher<sensor_msgs::msg::LaserScan>(
         "/scan_raw", rclcpp::QoS(10).reliable());
-    // Gaussian range noise drawn per (seed, stamp, beam), for a model whose gz sensor
-    // has none: gz's own generator is seeded from the machine, so no two runs agree.
+    // Use this instead of gz's noise, which is seeded from the machine and never repeats.
     noise_stddev_m_ = declare_parameter("noise_stddev_m", 0.0);
     seed_ = static_cast<uint64_t>(declare_parameter("seed", 0));
     subscription_ = create_subscription<sensor_msgs::msg::LaserScan>(

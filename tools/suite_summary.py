@@ -27,7 +27,6 @@ PREFIX = re.compile(r'^\[[\w.-]+-\d+\] ')
 START = re.compile(r'\[=+\] Running (\d+) tests? from \d+ test suites?\.')
 FINISH = re.compile(r'\[=+\] (\d+) tests? from \d+ test suites? ran\.')
 CASE = re.compile(r'\[\s*(RUN|OK|FAILED|SKIPPED)\s*\] (.+)')
-# route_suite ends by killing the planner, and prints which process that was.
 KILLED = re.compile(r'E2E killed nav2_planner_host pid (\d+)')
 FOOTER = re.compile(r'=== \d+ passed(?:, \d+ failed)? in [\d.]+s ===')
 PHASES = ('approach', 'drive', 'spin', 'parked')
@@ -42,14 +41,12 @@ TELEMETRY = {
 
 
 def write_json(path, data):
-    """Publish complete JSON by replacing a temporary file in the same directory."""
     temporary = path.with_name('.' + path.name + '.tmp')
     temporary.write_text(json.dumps(data, indent=2, allow_nan=False) + '\n')
     temporary.replace(path)
 
 
 def native_results(lines, reasons):
-    """Reconcile the GTest plan, individual outcomes and completion records."""
     planned, finished, cases = [], [], []
     footer = False
     for line in lines:
@@ -84,7 +81,6 @@ def native_results(lines, reasons):
 
 
 def checker_result(checker, paths):
-    """Run the native checker and preserve its reasons, notes and shutdown findings."""
     if not paths:
         return {'verdict': 'NOT_RUN', 'exit_code': None, 'reasons': [], 'logs': []}
     code = None
@@ -104,7 +100,6 @@ def checker_result(checker, paths):
 
 
 def localization_metrics(suite, lines):
-    """Retain each drift scenario's native measurements and the EKF sample basis."""
     if suite == 'localization_drift':
         cells = {}
         for line in lines:
@@ -121,7 +116,6 @@ def localization_metrics(suite, lines):
 
 
 def match_metrics(report, reasons):
-    """Use the native scorer's phase reports and scope friendly contacts by shooter."""
     phases = {}
     for row in report['segments']:
         phase = row['segment']
@@ -148,7 +142,6 @@ def match_metrics(report, reasons):
 
 
 def intended_crash(lines, stack):
-    """Return the checker's reason for the one planner route_suite killed, matched by pid."""
     pids = [match[1] for line in lines if (match := KILLED.fullmatch(line))]
     if len(pids) != 1 or not stack.is_file():
         return set()
@@ -160,7 +153,6 @@ def intended_crash(lines, stack):
 
 
 def metrics_for(suite, directory, lines, reasons, counts):
-    """Read metrics from native aggregate outputs and scenario measurements."""
     if suite not in TELEMETRY:
         metrics = localization_metrics(suite, lines)
         if len(metrics['cells']) < counts['passed']:
@@ -185,7 +177,6 @@ def metrics_for(suite, directory, lines, reasons, counts):
 
 
 def revisions(reasons):
-    """Record exact build revisions when the build supplied a manifest."""
     path = os.environ.get('SIM_BUILD_REVISIONS')
     if not path:
         return {}
@@ -203,7 +194,6 @@ def revisions(reasons):
 
 def summarize(directory, suite, launch, launch_status, interrupted, failure, checker, paths,
               capture_result=None):
-    """Combine independent run evidence into one JSON verdict."""
     reasons = [failure] if failure else []
     git_shas = revisions(reasons)
     if interrupted:
@@ -228,8 +218,6 @@ def summarize(directory, suite, launch, launch_status, interrupted, failure, che
     check = checker_result(checker, paths)
     check['reasons'] = [reason for reason in check['reasons'] if reason not in intended]
     check['intended'] = sorted(intended)
-    # A completed E2E case and verified process-group cleanup do not depend on
-    # how long individual nodes took to honor shutdown. Keep those diagnostics.
     reaped = {
         f'stack.log: {reason}' for log in check['logs'] if Path(log['path']).name == 'stack.log'
         for reason in log['reaped_teardown_reasons']
@@ -268,7 +256,6 @@ def summarize(directory, suite, launch, launch_status, interrupted, failure, che
 
 
 def main():
-    """Finish the run and return its verdict as the shell exit status."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--directory', type=Path, required=True)
     parser.add_argument('--suite', required=True)

@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Bridge Gazebo time without sharing subscriber SHM port lifetimes."""
 from launch_ros.actions import Node
 
 from sim.dds_switch import udp_env
@@ -28,7 +27,6 @@ def clock_bridge_node(topic='/clock', condition=None):
         remappings=[(topic, '/clock')],
         condition=condition,
         parameters=[{'use_sim_time': False}],
-        # A departed reader's SHM port can block all future clock publication.
-        # Reuse the robot's UDP-only profile (peers only with remote DDS on).
+        # UDP only: a departed reader's SHM port can block all clock publication.
         additional_env=udp_env(),
     )

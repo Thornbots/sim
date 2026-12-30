@@ -27,19 +27,11 @@ struct ParkedPath {
 const std::map<std::string, ParkedPath> &parked_paths();
 const std::map<std::string, Route> &routes();
 const std::map<std::string, std::string> &teams();
-// Each team fields a Sentry and a Standard; all use the Sentry model, and the
-// role picks the armor sticker (README.md#team-look).
 const std::map<std::string, std::string> &roles();
 constexpr double kRouteAccel = 2.0, kRouteSpeed = 2.0;
 constexpr double kMatchParkDurationS = 0.5;
-// Blue's end of the firmware route (red mirrors x): just south of the Central
-// Wall's tip, with open floor south of it for the parked target paths.
 constexpr Point kCenter{0.6, -1.8};
-// Estimated centre fight zone around (0, kCenterZoneY), south of the Central
-// Wall; not a firmware waypoint or navigation target.
 constexpr double kCenterZoneY = -2.3, kCenterHalfWidth = 1.8, kCenterHalfHeight = 1.0;
-// Chassis footprints for route clearance: spin sweep, and the square chassis
-// held at a quarter-turn heading through the Starting Zone doorway.
 constexpr double kSpinRadius = 0.42, kSquareHalf = 0.32;
 bool in_center_zone(double x, double y);
 double leg_duration(double length, double speed = kRouteSpeed,
@@ -66,5 +58,5 @@ struct RobotSample {
 };
 RobotSample sample_robot(const std::string &name, double seconds,
                          const std::string &stage = "mcb_match");
-} // namespace sim::match_scenario
-#endif // SIM__MATCH_SCENARIO_HPP_
+}
+#endif

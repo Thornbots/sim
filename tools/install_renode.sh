@@ -1,7 +1,5 @@
 #!/bin/bash
-# Install the pinned emulator in an isolated directory inside Linux.
 set -euo pipefail
-# Renode cleans /tmp/renode-* as stale per-process directories.
 DEST="${1:-/tmp/mcb-renode-1.17.0}"
 case "$(uname -m)" in
   aarch64) FILE=renode-1.17.0.linux-arm64-portable.tar.gz

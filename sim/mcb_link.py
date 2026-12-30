@@ -12,18 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Per-stack default for the MCB emulator's PTY link path."""
 import os
 import re
 
 
 def default_mcb_link():
-    """
-    Return /tmp/mcb_emulator_pty-<GZ_PARTITION>-<ROS_DOMAIN_ID>.
-
-    Stacks on different partitions/domains share /tmp, so a fixed path lets one
-    stack steal another's UART. Pass `mcb_device_link` to override.
-    """
     tag = '-'.join(re.sub(r'[^A-Za-z0-9_.]', '_', os.environ.get(name) or default)
                    for name, default in (('GZ_PARTITION', 'default'), ('ROS_DOMAIN_ID', '0')))
     return f'/tmp/mcb_emulator_pty-{tag}'

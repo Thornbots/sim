@@ -11,7 +11,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""On-demand image pipeline integration and repeatability test."""
 import hashlib
 import os
 from pathlib import Path
@@ -23,7 +22,6 @@ import pytest
 
 
 def test_image_estimation(tmp_path):
-    """Each rendered frame has a result and the scored run repeats under load."""
     model = os.environ.get(
         'IMAGE_BENCH_MODEL', '/workspaces/isaac_ros-dev/isaac_ros_assets/models/yolo26/'
         'yolo26s_26_midseason_v4.onnx')

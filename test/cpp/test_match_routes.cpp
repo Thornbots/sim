@@ -45,24 +45,23 @@ TEST(FieldGeometry, DefaultWorldIsTheS2BattlefieldInTheFieldFrame) {
   EXPECT_NEAR(low.y(), -4.37, 1e-6);
   EXPECT_NEAR(high.y(), 4.37, 1e-6);
   EXPECT_NEAR(low.z(), -0.02, 1e-6);
-  EXPECT_NEAR(high.z(), 1.406, 1e-6);  // Central Wall panel
-  EXPECT_NEAR(*hit({2, -3, 1}, {2, -3, -1}), 0.5, 1e-6);  // floor at z = 0
-  EXPECT_NEAR(*hit({5.9, 3.8, 0.3}, {6.1, 3.8, 0.3}), 0.5, 1e-6);  // perimeter x = 6
-  EXPECT_NEAR(*hit({5.8, 3.9, 0.3}, {5.8, 4.1, 0.3}), 0.5, 1e-6);  // perimeter y = 4
-  EXPECT_NEAR(*hit({-1, 3, 1}, {-1, 3, -1}), 0.5 - 0.21 / 2, 1e-6);  // Central High Ground
+  EXPECT_NEAR(high.z(), 1.406, 1e-6);
+  EXPECT_NEAR(*hit({2, -3, 1}, {2, -3, -1}), 0.5, 1e-6);
+  EXPECT_NEAR(*hit({5.9, 3.8, 0.3}, {6.1, 3.8, 0.3}), 0.5, 1e-6);
+  EXPECT_NEAR(*hit({5.8, 3.9, 0.3}, {5.8, 4.1, 0.3}), 0.5, 1e-6);
+  EXPECT_NEAR(*hit({-1, 3, 1}, {-1, 3, -1}), 0.5 - 0.21 / 2, 1e-6);
 }
-// What the AMCL map's lidar slice sees (sentry_localization README "Saved map").
 TEST(FieldGeometry, LidarPlaneSeesWallsAndUpperTierButNotLowFeatures) {
   const double z = lidar_z;
-  EXPECT_NEAR(*hit({-0.2, 0, z}, {0.2, 0, z}), 0.115 / 0.4, 1e-6);  // Central Wall base
-  EXPECT_NEAR(*hit({4.5, -0.5, z}, {4.5, 0, z}), 0.415 / 0.5, 1e-6);  // Side Wall near face, drawing v=3915
-  EXPECT_NEAR(*hit({-2.5, -2.5, z}, {-4.5, -2.5, z}), 0.25, 1e-6);  // 0.41 m upper tier
-  EXPECT_FALSE(hit({-2.5, -1.5, z}, {-4.5, -1.5, z}));  // 0.21 m lower tier
-  EXPECT_FALSE(hit({-0.3, 1.6, z}, {0.3, 1.6, z}));  // under the 0.42 m Central Limbo Bar
-  EXPECT_TRUE(hit({-0.3, 1.98, z}, {0.3, 1.98, z}));  // its post
-  EXPECT_FALSE(hit({-3, -3.5, z}, {-4, -3.5, z}));  // between the Side Limbo Bars
-  EXPECT_TRUE(hit({-3, -3.25, z}, {-4, -3.25, z}));  // a Side Limbo spacer
-  EXPECT_FALSE(hit({-1, 2.5, z}, {1, 2.5, z}));  // Central High Ground top
+  EXPECT_NEAR(*hit({-0.2, 0, z}, {0.2, 0, z}), 0.115 / 0.4, 1e-6);
+  EXPECT_NEAR(*hit({4.5, -0.5, z}, {4.5, 0, z}), 0.415 / 0.5, 1e-6);
+  EXPECT_NEAR(*hit({-2.5, -2.5, z}, {-4.5, -2.5, z}), 0.25, 1e-6);
+  EXPECT_FALSE(hit({-2.5, -1.5, z}, {-4.5, -1.5, z}));
+  EXPECT_FALSE(hit({-0.3, 1.6, z}, {0.3, 1.6, z}));
+  EXPECT_TRUE(hit({-0.3, 1.98, z}, {0.3, 1.98, z}));
+  EXPECT_FALSE(hit({-3, -3.5, z}, {-4, -3.5, z}));
+  EXPECT_TRUE(hit({-3, -3.25, z}, {-4, -3.25, z}));
+  EXPECT_FALSE(hit({-1, 2.5, z}, {1, 2.5, z}));
 }
 std::vector<Triangle> obstacles() {
   const auto field = sim::combat::load_field(SIM_SOURCE_DIR);
@@ -81,7 +80,6 @@ std::vector<Triangle> obstacles() {
   }
   return triangles;
 }
-// A spinning chassis sweeps a disc; a held quarter-turn heading is a square.
 struct Footprint {
   double size;
   bool square;
@@ -156,7 +154,6 @@ TEST(FieldGeometry, DoorwayFitsTheSquareChassisButNotItsSpin) {
   EXPECT_TRUE(std::any_of(data.begin(), data.end(), [](const Triangle &t) {
     return square_overlaps({4.0, -0.635}, route::kSpinRadius, t);
   })) << "the y=-0.635 lane must block the spinning chassis";
-  // The firmware spins again only after the doorway, on its last leg to the centre.
   const auto &sentry = route::routes().at("sentry");
   for (double t = 0; t <= 1.0; t += 0.01) {
     const auto &a = sentry[sentry.size() - 2], &b = sentry.back();
@@ -172,7 +169,7 @@ TEST_P(ParkedPath, ClearsField) {
     const double offset = -path.half_width + 2 * path.half_width * i / 160;
     const double x = path.center_x + offset * std::sin(angle),
                  y = offset * std::cos(angle);
-    // e2e_suite translates these with the parked shooter (origin_yaw -pi/2).
+    // e2e_suite turns these with the parked shooter (origin_yaw -pi/2).
     const route::Point p{route::kCenter[0] + y, route::kCenter[1] - x};
     assert_clear(p, data, {0.40, false});
     EXPECT_GT(std::hypot(p[0] - route::kCenter[0], p[1] - route::kCenter[1]), 0.8);
@@ -184,7 +181,6 @@ class SpawnRoute : public testing::TestWithParam<std::string> {};
 TEST_P(SpawnRoute, ClearsField) {
   const auto data = obstacles();
   const auto &points = route::routes().at(GetParam());
-  // Routes are driven without spin; their ends become spinning fight points.
   for (double t = 0; t < route::route_duration(points) + 0.025; t += 0.025) {
     assert_clear(route::sample_route(points, t).position, data, kSquare);
   }
@@ -215,7 +211,7 @@ TEST(MatchRoutes, CommonBootHeadingPreservesFieldIngress) {
   }
 }
 TEST(MatchRoutes, GhostsReachFightZoneBeforeFastSentry) {
-  constexpr double sentry_zone_entry_s = 6.3;  // Earliest measured e80439c ingress.
+  constexpr double sentry_zone_entry_s = 6.3;  // earliest measured ingress
   for (const auto &name : {"opponent_0", "opponent_1", "ally_0"}) {
     const auto sample = route::sample_robot(name, sentry_zone_entry_s);
     EXPECT_TRUE(route::in_center_zone(sample.position[0], sample.position[1])) << name;

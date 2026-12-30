@@ -37,7 +37,7 @@ inline void write(const std::filesystem::path &path, const std::string &text) {
   if (!output || !(output << text)) throw std::runtime_error("cannot write " + path.string());
 }
 inline Json parse(const std::string &line) {
-  // Python's JSON encoder accepts nonfinite floats; preserve historical logs.
+  // Python's JSON encoder writes NaN and Infinity; old logs contain them.
   std::string text;
   bool quoted = false, escaped = false;
   for (std::size_t i = 0; i < line.size(); ++i) {
@@ -84,8 +84,8 @@ inline std::vector<Json> json_lines(const std::filesystem::path &path) {
 }
 inline double percentile(std::vector<double> values, double percent) {
   std::sort(values.begin(), values.end());
-  // Python round uses ties-to-even; nearbyint uses the default FE_TONEAREST.
+  // Ties to even, as Python's round.
   const auto index = static_cast<std::size_t>(std::nearbyint(percent / 100 * (values.size() - 1)));
   return values.at(std::min(values.size() - 1, index));
 }
-}  // namespace sim::tools
+}
