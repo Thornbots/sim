@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Score Sentry shots at 23 m/s, 0.024 rad below the bore, as the firmware now aims (was
+  22 m/s and 0.042 rad). A test keeps the scorer's launch bias equal to the firmware's.
 - The tracking bench can send plate normals as `roi_depth_node` would, from that node's own
   solver on noisy keypoints, withheld when it can't resolve the flip: `normal_model:=node`.
   **The default is still no normals, so a passing default run says nothing about how the tracker

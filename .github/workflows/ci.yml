@@ -23,4 +23,4 @@ jobs:
     uses: Thornbots/thornbots_workspace/.github/workflows/ros.yml@83a0e84847a50bcfac59d95719df9aa0037be8cd
     with:
       package-repo: sim
-      workspace-ref: a5701077502f43916de4ade37c28f7fb5a4f2e29
+      workspace-ref: 193bbedb13c1b106a2cc373303a045f52a6140bc
