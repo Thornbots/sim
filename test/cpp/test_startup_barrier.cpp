@@ -36,7 +36,7 @@
 namespace
 {
 using namespace std::chrono_literals;
-constexpr int kDomain = 87;
+constexpr int kDomain = 84;  // not next to another test's
 
 // A discovery socket nobody reads, on the last participant id of the domain.
 class FullSocket
