@@ -757,6 +757,9 @@ if(BUILD_TESTING)
   ament_add_pytest_test(sim_mcb_launch_args test/test_mcb_launch_args.py TIMEOUT 60
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     ENV "PYTEST_ADDOPTS=-p no:anyio")
+  ament_add_pytest_test(sim_localization_launch_args test/test_localization_launch_args.py TIMEOUT 60
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    ENV "PYTEST_ADDOPTS=-p no:anyio")
   ament_add_pytest_test(sim_planning_map test/test_planning_map.py TIMEOUT 120
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     ENV "PYTEST_ADDOPTS=-p no:anyio")
