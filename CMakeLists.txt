@@ -343,6 +343,7 @@ install(TARGETS robot_spawn_ready DESTINATION lib/${PROJECT_NAME})
 
 add_executable(startup_barrier src/startup_barrier.cpp)
 target_compile_features(startup_barrier PUBLIC cxx_std_17)
+target_include_directories(startup_barrier PRIVATE include)
 ament_target_dependencies(startup_barrier rclcpp std_msgs)
 install(TARGETS startup_barrier DESTINATION lib/${PROJECT_NAME})
 
@@ -643,7 +644,14 @@ if(BUILD_TESTING)
   ament_target_dependencies(test_sim_clock rclcpp rosgraph_msgs std_msgs)
   ament_add_gtest(test_suite_node test/cpp/test_suite_node.cpp)
   target_include_directories(test_suite_node PRIVATE include)
-  ament_target_dependencies(test_suite_node rclcpp rcl_interfaces)
+  ament_target_dependencies(test_suite_node rclcpp rcl_interfaces rosgraph_msgs)
+  ament_add_gtest(test_startup_barrier test/cpp/test_startup_barrier.cpp TIMEOUT 60)
+  add_dependencies(test_startup_barrier startup_barrier)
+  target_include_directories(test_startup_barrier PRIVATE include)
+  target_compile_definitions(test_startup_barrier PRIVATE
+    STARTUP_BARRIER_EXE="$<TARGET_FILE:startup_barrier>")
+  target_link_libraries(test_startup_barrier suite_support)
+  ament_target_dependencies(test_startup_barrier rclcpp std_msgs)
   ament_add_gtest(test_e2e_referee test/cpp/test_e2e_referee.cpp test/e2e/e2e_harness.cpp)
   add_dependencies(test_e2e_referee e2e_suite display_probe)
   target_compile_definitions(test_e2e_referee PRIVATE

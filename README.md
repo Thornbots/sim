@@ -2188,9 +2188,12 @@ ros2 launch sim e2e.launch.py run_tests:=false backend:=hosted stage:=mcb_match
 The paused gate waits for the robot and opponent scene checks, detector and aim
 timer initialization, MCB bootstrap and `startup_barrier` before the first 5 ms
 release. The barrier (`startup_barrier`) publishes zero-stamped readiness once
-every node of the stage's stack is in the ROS graph and has stayed there for
-2 s of wall time; the gate holds simulation at zero meanwhile, so no startup
-step is timed against the simulation clock. Parked also waits for
+every node of the stage's stack is in the ROS graph and the discovery sockets of
+this ROS domain have gone 3.5 s of wall time without dropping a packet. A whole
+stack starting at once overflows those sockets, and two nodes that lose each
+other's first announcements meet only at Fast DDS's next one, 3 s later; a first
+message sent before that is lost and the run stalls. The gate holds simulation at
+zero meanwhile, so no startup step is timed against the simulation clock. Parked also waits for
 `target_driver`'s epoch-zero timer; driving and match wait for
 `match_environment`'s. Driving and match spawn every ghost (match: both
 opponents and the ally) at the position and yaw `match_scenario` samples at

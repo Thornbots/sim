@@ -3,9 +3,11 @@
 
 // Epoch-zero readiness for a stack of nodes we do not own. Publishes one
 // transient-local, stamp-zero Header on ~/ready once every node in `nodes` is in
-// the ROS graph and the whole set has held for `settle_s` of wall time. Gazebo is
-// held at zero by the strict lockstep gate meanwhile, so the wait is wall time
-// that never reaches the simulation clock. Exits 1 after `timeout_s` wall seconds.
+// the ROS graph and, for `settle_s` of wall time, no discovery socket in this ROS
+// domain has dropped a packet (discovery_drops.hpp). `settle_s` covers one Fast DDS
+// announcement period (3 s), so by then every node has heard every other and no first
+// message is lost. Gazebo is held at zero by the strict lockstep gate meanwhile, so the
+// wait never reaches the simulation clock. Exits 1 after `timeout_s` wall seconds.
 
 #include <algorithm>
 #include <chrono>
@@ -18,6 +20,8 @@
 #include <rclcpp/rclcpp.hpp>
 #include <std_msgs/msg/header.hpp>
 
+#include "sim/discovery_drops.hpp"
+
 namespace
 {
 class StartupBarrier : public rclcpp::Node
@@ -25,10 +29,11 @@ class StartupBarrier : public rclcpp::Node
 public:
   StartupBarrier()
   : Node("startup_barrier", rclcpp::NodeOptions().parameter_overrides(
-      {rclcpp::Parameter("use_sim_time", true)}))
+      {rclcpp::Parameter("use_sim_time", true)})),
+    drops_(get_node_base_interface()->get_context()->get_domain_id())
   {
     nodes_ = declare_parameter("nodes", std::vector<std::string>{});
-    settle_ = std::chrono::duration<double>(declare_parameter("settle_s", 2.0));
+    settle_ = std::chrono::duration<double>(declare_parameter("settle_s", 3.5));
     timeout_ = std::chrono::duration<double>(declare_parameter("timeout_s", 120.0));
     if (nodes_.empty() || !std::isfinite(settle_.count()) || settle_.count() < 0 ||
       !std::isfinite(timeout_.count()) || timeout_.count() <= 0)
@@ -55,6 +60,10 @@ private:
     if (done_) {return;}
     const auto now = std::chrono::steady_clock::now();
     const auto live = get_node_names();
+    if (const auto dropped = drops_.poll()) {
+      dropped_ += dropped;
+      all_since_.reset();
+    }
     std::vector<std::string> missing;
     for (const auto & name : nodes_) {
       if (std::find(live.begin(), live.end(), name) == live.end()) {missing.push_back(name);}
@@ -70,14 +79,19 @@ private:
         }
         ready_pub_->publish(std_msgs::msg::Header{});
         done_ = true;
-        RCLCPP_INFO(get_logger(), "stack ready at epoch zero: %zu nodes", nodes_.size());
+        RCLCPP_INFO(get_logger(), "stack ready at epoch zero: %zu nodes, %ld discovery packets "
+          "dropped before they settled", nodes_.size(), static_cast<int64_t>(dropped_));
+        return;
       }
-      return;
+    } else {
+      all_since_.reset();
     }
-    all_since_.reset();
     if (now - start_ >= std::chrono::duration_cast<std::chrono::steady_clock::duration>(timeout_)) {
       std::string list;
       for (const auto & item : missing) {list += " " + item;}
+      if (missing.empty()) {
+        list = " discovery to stop dropping packets (" + std::to_string(dropped_) + " so far)";
+      }
       fail("startup timeout after " + std::to_string(timeout_.count()) + " s; waiting for" + list);
     }
   }
@@ -91,7 +105,9 @@ private:
   }
 
   std::vector<std::string> nodes_;
-  std::chrono::duration<double> settle_{2.0}, timeout_{120.0};
+  sim::DiscoveryDrops drops_;
+  uint64_t dropped_ = 0;
+  std::chrono::duration<double> settle_{3.5}, timeout_{120.0};
   rclcpp::Publisher<std_msgs::msg::Header>::SharedPtr ready_pub_;
   rclcpp::TimerBase::SharedPtr timer_;
   std::chrono::steady_clock::time_point start_;

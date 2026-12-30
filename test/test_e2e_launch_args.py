@@ -96,6 +96,13 @@ def test_lidar_features_reach_the_stack_and_its_startup_barrier(e2e, monkeypatch
     assert 'lidar_tracker' not in e2e._barrier_nodes('mcb_match')
 
 
+def test_the_startup_barrier_covers_the_nodes_that_start_and_answer_the_chains(e2e):
+    assert {'clock_bridge', 'lockstep_coordinator'} <= set(e2e._barrier_nodes('mcb_parked'))
+    marks = {'pose_consumed', 'scan_odom_gate'}
+    assert marks <= set(e2e._barrier_nodes('mcb_parked', producers=True))
+    assert not marks & set(e2e._barrier_nodes('mcb_parked'))
+
+
 @pytest.mark.parametrize('name, value', [
     ('target_speed', '1.0'), ('target_spin_hz', '0.5'), ('harness_chain', 'true'),
     ('uart_baud', '921600'), ('uart_relay_fixture', 'true'), ('uart_deterministic', 'false'),

@@ -15,6 +15,7 @@
 #include "sim/suite_node.hpp"
 
 #include <gtest/gtest.h>
+#include <rosgraph_msgs/msg/clock.hpp>
 #include <thread>
 
 TEST(SuiteNode, ParameterResponseSurvivesUntilEveryResultIsChecked) {
@@ -45,4 +46,24 @@ TEST(SuiteNode, ParameterResponseSurvivesUntilEveryResultIsChecked) {
   EXPECT_DOUBLE_EQ(server->get_parameter("spin").as_double(), 1.5);
   EXPECT_THROW(client.set_params("suite_parameter_test",
       {rclcpp::Parameter("speed", "wrong type")}), std::runtime_error);
+}
+
+// The coordinator holds the clock at one value that is sent once; a suite node the clock
+// bridge meets afterwards must still get it.
+TEST(SuiteNode, ReliableClockReachesANodeThatJoinsAfterItWasSent) {
+  rclcpp::InitOptions options;
+  options.set_domain_id(88);
+  rclcpp::init(0, nullptr, options);
+  struct Shutdown {
+    ~Shutdown() { rclcpp::shutdown(); }
+  } shutdown;
+  auto bridge = std::make_shared<rclcpp::Node>("held_clock");
+  auto pub = bridge->create_publisher<rosgraph_msgs::msg::Clock>(
+      "/clock", rclcpp::QoS(1).reliable().transient_local());
+  rosgraph_msgs::msg::Clock held;
+  held.clock.nanosec = 1000000;
+  pub->publish(held);
+  sim::SimTimeNode late("suite_late_clock", true);
+  EXPECT_TRUE(late.wait_until([&] { return late.get_clock()->now().nanoseconds() == 1000000; },
+                              10.0, "the held clock"));
 }

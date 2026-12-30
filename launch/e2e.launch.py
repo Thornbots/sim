@@ -275,9 +275,9 @@ def _lidar_args(context):
     return asked
 
 
-def _barrier_nodes(stage, lidar_tracker=False):
+def _barrier_nodes(stage, lidar_tracker=False, producers=False):
     """
-    Return the nodes whose graph presence marks the stack as constructed.
+    Return the nodes that must have met before the stack counts as constructed.
 
     AMCL and its map server are absent: they start on referee data (a pose cannot
     be set before TF exists), they are off the hit path, and so keep that gate.
@@ -288,12 +288,15 @@ def _barrier_nodes(stage, lidar_tracker=False):
              'pose_translator',
              'odom_tf_broadcaster', 'robot_state_publisher', 'lidar_self_filter',
              'ekf_input_publisher', 'ekf_filter_node', 'rf2o_laser_odometry',
-             'scan_navigation_publisher', 'map_pose_publisher']
+             'scan_navigation_publisher', 'map_pose_publisher', 'clock_bridge',
+             'lockstep_coordinator']
     nodes.append('match_environment' if stage in DRIVING else 'target_driver')
     if stage == 'mcb_match':
         nodes += ['opponent_driver_opponent_1', 'opponent_driver_ally_0']
     if lidar_tracker:
         nodes.append('lidar_tracker')
+    if producers:
+        nodes += ['pose_consumed', 'scan_odom_gate']
     return nodes
 
 
@@ -715,8 +718,7 @@ def generate_launch_description():
         barrier = Node(
             package='sim', executable='startup_barrier', name='startup_barrier',
             output='screen',
-            parameters=[{'nodes': _barrier_nodes(stage, bool(_lidar_args(context))),
-                         'settle_s': 2.0,
+            parameters=[{'nodes': _barrier_nodes(stage, bool(_lidar_args(context)), producers),
                          'timeout_s': startup_timeout}]) if deterministic else None
         # With epoch-zero startup AMCL starts before any TF, so it is given its pose later.
         pose_setter = Node(
