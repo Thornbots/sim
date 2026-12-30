@@ -107,8 +107,8 @@ ament_target_dependencies(bench_world
   tf2_ros visualization_msgs)
 install(TARGETS bench_world DESTINATION lib/${PROJECT_NAME})
 
-# The tracking bench's plate normals come from roi_depth_node's own solver, compiled
-# from the checkout (never copied); without it only normal_model:=analytic works.
+# The tracking bench's normal_model:=node runs roi_depth_node's own solver, compiled
+# from the checkout (never copied); without it that model refuses to start.
 set(PLATE_POSE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../Realsense_ROI_Depth_Rectifier/src")
 if(EXISTS "${PLATE_POSE_DIR}/plate_pose.cpp")
   find_package(OpenCV REQUIRED COMPONENTS core calib3d)
@@ -669,6 +669,12 @@ if(BUILD_TESTING)
   target_link_libraries(test_bench_world_pacing suite_support)
   ament_target_dependencies(test_bench_world_pacing
     rclcpp rosgraph_msgs std_msgs std_srvs)
+  ament_add_gtest(test_bench_world_normals test/cpp/test_bench_world_normals.cpp TIMEOUT 120)
+  add_dependencies(test_bench_world_normals bench_world)
+  target_compile_definitions(test_bench_world_normals PRIVATE
+    BENCH_WORLD_EXE="$<TARGET_FILE:bench_world>" $<$<TARGET_EXISTS:plate_normal>:SIM_HAVE_PLATE_POSE>)
+  target_link_libraries(test_bench_world_normals suite_support)
+  ament_target_dependencies(test_bench_world_normals rclcpp dji_serial_bridge)
   ament_add_gtest(test_scan_schedule test/cpp/test_scan_schedule.cpp TIMEOUT 90)
   add_dependencies(test_scan_schedule scan_odom_gate)
   target_compile_definitions(test_scan_schedule PRIVATE

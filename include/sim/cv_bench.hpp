@@ -178,11 +178,11 @@ inline std::string cell_id(const std::string &layout, double speed,
 inline double spin_hz(double speed, double lo, double hi) {
   return 2 - (std::clamp(speed, lo, hi) - lo) / (hi - lo);
 }
-// A cell name prints its speed with `number`; two speeds that print alike would
+// A cell name prints its speed and yaw with `number`; two that print alike would
 // share a name, and so a seed and limits, while running different inputs.
 inline double named_exactly(double x) {
   if (std::stod(number(x)) != x)
-    throw std::runtime_error("speed " + python_float(x) + " prints as " + number(x) +
+    throw std::runtime_error(python_float(x) + " prints as " + number(x) +
                              " in a cell name; give at most six significant digits");
   return x;
 }

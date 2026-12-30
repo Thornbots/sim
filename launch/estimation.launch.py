@@ -98,6 +98,8 @@ def _stack(context):
                 inputs[0].shape[2] != inputs[0].shape[3]):
             raise RuntimeError('model input images must have fixed shape [1,3,N,N]')
         network_size = inputs[0].shape[2]
+    if 'emit_normal' in cfg:
+        raise RuntimeError('emit_normal is gone: use normal_model:=none|analytic|node')
     if float(cfg['normal_flip_probability']) > 0.0 and cfg['normal_model'] != 'analytic':
         raise RuntimeError('normal_flip_probability needs normal_model:=analytic')
     headless = _is_true(context, 'headless') or display_error() is not None
@@ -121,7 +123,6 @@ def _stack(context):
                  'image_observer_ack_topic': cfg['image_observer_ack_topic']}
                 if cfg['cv_source'] == 'images' else {}),
              'face_variant': cfg['face_variant'],
-             'emit_normal': _is_true(context, 'emit_normal'),
              'normal_model': cfg['normal_model'],
              'normal_keypoint_px_std': float(cfg['normal_keypoint_px_std']),
              'normal_yaw_std_floor_rad': float(cfg['normal_yaw_std_floor_rad']),
@@ -206,6 +207,9 @@ def _tests(context):
     speeds = cfg['speeds'].replace(',', ' ').split()
     if speeds:
         cmd += ['--shot-speeds', ','.join(speeds)]
+    yaws = cfg['stationary_yaws'].replace(',', ' ').split()
+    if yaws:
+        cmd += ['--stationary-yaws', ','.join(yaws)]
     for arg, opt in (('duration', '--shot-duration'), ('log_dir', '--log-dir')):
         if cfg[arg]:
             cmd += [opt, cfg[arg]]
@@ -307,17 +311,16 @@ def generate_launch_description():
                                           'empty = its default'),
         DeclareLaunchArgument('log_innovations', default_value='false',
                               description='log target_tracker innovation diagnostics'),
-        DeclareLaunchArgument('emit_normal', default_value='true',
-                              description='bench_world sends plate normals (has_normal)'),
-        DeclareLaunchArgument('normal_model', default_value='pipeline',
-                              choices=['pipeline', 'analytic'],
-                              description="pipeline: roi_depth_node's solver, withheld when "
-                                          'ambiguous; analytic: a noisy normal every time'),
+        DeclareLaunchArgument('normal_model', default_value='none',
+                              choices=['none', 'analytic', 'node'],
+                              description="bench_world's plate normals (has_normal). none; "
+                                          'analytic: a noisy normal, no flip check; node: '
+                                          "roi_depth_node's solver, withheld when ambiguous"),
         DeclareLaunchArgument('normal_keypoint_px_std', default_value='1.0',
                               description="keypoint pixel noise behind normals' yaw std "
-                                          "(roi_depth_node's model), with emit_normal"),
+                                          "(roi_depth_node's model), with a normal_model"),
         DeclareLaunchArgument('normal_yaw_std_floor_rad', default_value='0.03',
-                              description="floor on normals' yaw std (rad), with emit_normal"),
+                              description="floor on normals' yaw std (rad), with a normal_model"),
         DeclareLaunchArgument('normal_flip_probability', default_value='0.0',
                               description="chance a normal is IPPE's mirrored solution, "
                                           'with normal_model:=analytic'),
@@ -327,6 +330,9 @@ def generate_launch_description():
                               choices=['flat', 'staggered', 'both']),
         DeclareLaunchArgument('skip_stationary', default_value='false'),
         DeclareLaunchArgument('only_stationary', default_value='false'),
+        DeclareLaunchArgument('stationary_yaws', default_value='',
+                              description='extra still targets turned this far (deg), e.g. '
+                                          "'10 20 30'; measurements only, no limits"),
         DeclareLaunchArgument('log_dir', default_value='',
                               description='where estimation.jsonl and '
                                           'estimation_states.jsonl go'),

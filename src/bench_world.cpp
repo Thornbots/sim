@@ -201,7 +201,7 @@ public:
         {"publish_latency_s", 0.06}, {"camera_latency_s", 0.0},
         {"blackout_period_s", 0.0}, {"blackout_s", 0.0},
         {"panel_radius_x", 0.253729}, {"panel_radius_y", 0.249716}, {"panel_stagger_m", 0.0},
-        // Plate normals, when emit_normal. The flip is the analytic model's only.
+        // Plate normals, per normal_model. The flip is the analytic model's only.
         {"normal_keypoint_px_std", 1.0}, {"normal_yaw_std_floor_rad", 0.03},
         {"normal_flip_probability", 0.0},
         // Each case: detections off this long while the head aims at the
@@ -214,24 +214,26 @@ public:
       live_[name] = declare_parameter(name, value);
     }
     detections_enabled_ = declare_parameter("detections_enabled", true);
-    emit_normal_ = declare_parameter("emit_normal", false);
-    // pipeline: roi_depth_node's solver, which withholds normals it can't resolve.
-    // analytic: cv_target_emulator's, a noisy normal on every detection.
-    const auto normal_model = declare_parameter("normal_model", std::string("pipeline"));
-    if (normal_model != "pipeline" && normal_model != "analytic") {
-      throw std::invalid_argument("normal_model must be pipeline or analytic");
+    // none: no normals. analytic: cv_target_emulator's, noisy, dropped only if facing away.
+    // node: roi_depth_node's solver, which withholds normals it can't resolve.
+    const auto normal_model = declare_parameter("normal_model", std::string("none"));
+    if (normal_model == "node") {
+      normal_model_ = NormalModel::kNode;
+    } else if (normal_model == "analytic") {
+      normal_model_ = NormalModel::kAnalytic;
+    } else if (normal_model != "none") {
+      throw std::invalid_argument("normal_model must be none, analytic or node");
     }
-    pipeline_normal_ = normal_model == "pipeline";
-    // roi_depth_node refuses to start on this too.
-    if (emit_normal_ && pipeline_normal_ && !(live_["normal_keypoint_px_std"] > 0.0)) {
-      throw std::invalid_argument("normal_model pipeline needs normal_keypoint_px_std > 0");
-    }
+    if (normal_model_ == NormalModel::kNode) {
 #ifndef SIM_HAVE_PLATE_POSE
-    if (emit_normal_ && pipeline_normal_) {
-      throw std::runtime_error("normal_model pipeline needs sim built beside "
+      throw std::runtime_error("normal_model node needs sim built beside "
               "Realsense_ROI_Depth_Rectifier");
-    }
 #endif
+      // roi_depth_node refuses to start on this too.
+      if (!(live_["normal_keypoint_px_std"] > 0.0)) {
+        throw std::invalid_argument("normal_model node needs normal_keypoint_px_std > 0");
+      }
+    }
     // Setting it jumps the target to this yaw at the commanded spin rate,
     // and each case starts there.
     declare_parameter("target_yaw", 0.0);
@@ -1112,7 +1114,7 @@ private:
       d.depth_m = c.x();
       d.confidence = 1.0;
       d.class_id = class_id_;
-      if (emit_normal_ && pipeline_normal_) {
+      if (normal_model_ == NormalModel::kNode) {
 #ifdef SIM_HAVE_PLATE_POSE
         // Drawn after the position noise, so those draws match runs without normals.
         const double px_std = live_["normal_keypoint_px_std"];
@@ -1129,7 +1131,7 @@ private:
           d.normal_yaw_std = measured->yaw_std;
         }
 #endif
-      } else if (emit_normal_) {
+      } else if (normal_model_ == NormalModel::kAnalytic) {
         // Drawn after the position noise, so those draws match runs without normals.
         const double yaw_std = sim::plate_normal_yaw_std(p.normal, to_cam, range,
           live_["normal_keypoint_px_std"], live_["normal_yaw_std_floor_rad"]);
@@ -1279,7 +1281,8 @@ private:
   int substeps_;
   std::map<std::string, double> live_;  // changed at runtime by the bench
   bool detections_enabled_;
-  bool emit_normal_ = false, pipeline_normal_ = true;
+  enum class NormalModel {kNone, kAnalytic, kNode};
+  NormalModel normal_model_ = NormalModel::kNone;
   double frame_rate_hz_, hfov_, vfov_, range_near_, range_far_, view_half_angle_;
   int64_t class_id_;
   int image_width_, image_height_;
