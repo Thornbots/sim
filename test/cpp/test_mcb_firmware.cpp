@@ -419,8 +419,9 @@ TEST_F(McbFirmware, AimsAtTheFacingPanelAndFiresFromATargetState) {
   EXPECT_TRUE(std::isfinite(result.outputs.back().pitch));
   EXPECT_GE(result.shots.size(), 3U);
 }
-// At 5 m a 1 m/s or 0.018 rad speed/bias mismatch with the firmware misses the panel's
-// 0.0625 m half-height, so the head never aligns and nothing fires.
+// At 5 m a 0.018 rad bias mismatch with the firmware (alone ~0.09 m, with the old 22 m/s
+// ~0.10 m) misses the panel's 0.0625 m half-height, so nothing fires. A 1 m/s speed
+// mismatch alone is only ~0.03 m; test_mcb_aim checks the speed.
 TEST_F(McbFirmware, FiresAtAFarPanelWhenTheReferenceMatchesTheFirmware) {
   const auto result = run_aligned(1000, state_frame(5.0F, 1, 0.2F), 5, 1, .2);
   EXPECT_GE(result.shots.size(), 3U);
