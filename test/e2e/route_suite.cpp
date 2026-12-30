@@ -22,8 +22,10 @@
 #include "sim/gazebo_helpers.hpp"
 #include "sim/planned_goals.hpp"
 #include "sim/process.hpp"
+#include "sim/push_check.hpp"
 
 #include <ament_index_cpp/get_package_share_directory.hpp>
+#include <geometry_msgs/msg/transform_stamped.hpp>
 #include <geometry_msgs/msg/point_stamped.hpp>
 #include <gtest/gtest.h>
 #include <yaml-cpp/yaml.h>
@@ -43,6 +45,8 @@ std::string_view team = "blue";
 int chassis_power = 80;
 bool nav2 = false;
 bool carry_only = false;
+// A fault the checks must catch: nan, stale-carry, stale-start or sparse (README "Field route").
+std::string_view inject;
 
 constexpr double kSample = 0.05;
 constexpr double kLegTimeout = 120.0;
@@ -58,8 +62,18 @@ constexpr double kStopDistance = 2.2, kStopTime = 4.0, kHoldRadius = 0.3;
 // away by 87 mm, about AMCL's 80 mm sigma_hit; good runs reached 0.5 deg. The relay corrects
 // errors past 0.10 m, so 0.15 m means localization is wrong; good runs reached 0.09 m.
 constexpr double kPushHeading = M_PI / 180, kPushMapError = 0.15;
+// Transforms older than three periods of their slowest publisher are stale: the heading's come
+// with each 90 Hz POSE, map->root's with the EKF's 34 ms steps. AMCL dates map->nav_odom
+// ahead, so that link is timed from its last new stamp instead, one per 11.2 Hz scan.
+constexpr double kHeadingAge = 3 / 90.0, kMapAge = 3 * 0.034, kAmclAge = 3 / 11.2;
+// Still when a push reads the pose to keep: a push then hides under 0.1 deg and 2 mm of motion
+// in the 20 ms since that pose.
+constexpr double kStillRate = 5 * M_PI / 180, kStillSpeed = 0.1;
+constexpr double kStillTime = 0.5, kStillTimeout = 5.0;
+constexpr double kLevel = 2 * M_PI / 180;
 
 double yaw_of(const Eigen::Matrix4d & T) {return std::atan2(T(1, 0), T(0, 0));}
+double tilt_of(const Eigen::Matrix4d & T) {return std::acos(std::clamp(T(2, 2), -1.0, 1.0));}
 
 struct Route
 {
@@ -183,7 +197,7 @@ public:
 
   void drive(const std::string & mode)
   {
-    pushed_ = false;
+    finish_push();
     control_->set_params("mcb_emulator", {rclcpp::Parameter("drive", mode)});
   }
 
@@ -307,15 +321,53 @@ public:
       {"from_fixed_route_m", route}};
   }
 
+  // Yaw rate and speed between two truth poses 0.1 s apart.
+  static std::pair<double, double> motion(const Eigen::Matrix4d & a, const Eigen::Matrix4d & b)
+  {
+    return {std::abs(std::remainder(yaw_of(b) - yaw_of(a), 2 * M_PI)) / 0.1,
+      (b.block<2, 1>(0, 3) - a.block<2, 1>(0, 3)).norm() / 0.1};
+  }
+
+  // In a game the chassis spins at its hold, at about 9 rad/s. Call before a push made in one;
+  // push() checks the result itself.
+  void stop_spinning()
+  {
+    drive("stop");
+    double since = -1;
+    const bool still = run_until(
+      [&] {
+        const auto now = scorer_->histories.at("sentry")->at(scorer_->tick_s() - 0.02);
+        const auto before = scorer_->histories.at("sentry")->at(scorer_->tick_s() - 0.12);
+        bool slow = false;
+        if (now && before) {
+          const auto [rate, speed] = motion(before->root, now->root);
+          slow = rate < kStillRate && speed < kStillSpeed;
+        }
+        if (!slow) {since = -1;} else if (since < 0) {since = scorer_->tick_s();}
+        return since >= 0 && scorer_->tick_s() - since >= kStillTime - 1e-6;
+      }, kStillTimeout);
+    if (!still) {
+      throw std::runtime_error(phase_ + ": the chassis never came to rest before the push");
+    }
+  }
+
   // The board tracks its attitude from the gyro alone, which set_pose never moves: a turn, tilt
   // or drop made by a step stays in its heading. So every step keeps the settled orientation
   // and height. README "Field route".
   void push(const std::vector<Point> & via)
   {
     drive("stop");
-    pushed_ = true;
     const auto settled = scorer_->histories.at("sentry")->at(scorer_->tick_s() - 0.02);
-    if (!settled) {throw std::runtime_error("no truth pose before the push");}
+    const auto before = scorer_->histories.at("sentry")->at(scorer_->tick_s() - 0.12);
+    if (!settled || !before) {throw std::runtime_error("no truth pose before the push");}
+    const auto [rate, speed] = motion(before->root, settled->root);
+    EXPECT_LT(rate, kStillRate) << phase_ << ": pushed while turning, rad/s";
+    EXPECT_LT(speed, kStillSpeed) << phase_ << ": pushed while moving, m/s";
+    EXPECT_LT(tilt_of(settled->root), kLevel) << phase_ << ": pushed while tilted";
+    EXPECT_GE(field_.clearance(settled->root).distance, sim::field::kContactMargin)
+      << phase_ << ": pushed while touching the field";
+    pushes_.push_back({phase_, sim::PushCheck(scorer_->tick_s(), kSample)});
+    pushing_ = true;
     const Eigen::Quaterniond q(Eigen::Matrix3d(settled->root.block<3, 3>(0, 0)));
     gz::msgs::Pose request;
     request.set_name("sentry");
@@ -347,32 +399,61 @@ public:
   {
     const auto now = scorer_->histories.at("sentry")->at(scorer_->tick_s() - 0.02);
     ASSERT_TRUE(now) << "no truth pose before the game";
-    const double tilt = std::acos(std::clamp(now->root(2, 2), -1.0, 1.0));
+    const Point xy = now->root.block<2, 1>(0, 3);
+    const double tilt = tilt_of(now->root);
     const double clearance = field_.clearance(now->root).distance;
+    const auto json = [](const std::optional<double> & v) {return v ? cb::Json(*v) : cb::Json();};
     report_["next_game_start"] = {
-      {"xy", {now->root(0, 3), now->root(1, 3)}}, {"z", now->root(2, 3)},
+      {"xy", {xy.x(), xy.y()}}, {"z", now->root(2, 3)},
       {"yaw", yaw_of(now->root)}, {"tilt", tilt}, {"clearance", clearance},
-      {"heading_error", heading_error_}, {"map_error", map_error_}};
-    EXPECT_LT((position_ - route_.points[0]).norm(), kHoldDrift)
+      {"heading_error", json(heading_error_)}, {"map_error", json(map_error_)}};
+    EXPECT_LT((xy - route_.points[0]).norm(), kHoldDrift)
       << "the robot must hold still before the game starts";
-    EXPECT_LT(tilt, 2 * M_PI / 180) << "the robot must stand level";
+    EXPECT_LT(tilt, kLevel) << "the robot must stand level";
     EXPECT_GE(clearance, sim::field::kContactMargin) << "the robot must stand clear of the field";
-    EXPECT_LE(std::abs(heading_error_), kPushHeading) << "the MCB's heading is wrong, rad";
-    EXPECT_LE(map_error_, kPushMapError) << "localization is wrong, m";
+    // Written so that NaN fails.
+    EXPECT_TRUE(heading_error_ && std::abs(*heading_error_) <= kPushHeading)
+      << "the MCB's heading is wrong or not measured now, rad: " << json(heading_error_);
+    EXPECT_TRUE(map_error_ && *map_error_ <= kPushMapError)
+      << "localization is wrong or not measured now, m: " << json(map_error_);
   }
 
-  void check_push()
+  void finish_push()
+  {
+    if (pushing_) {pushes_.back().second.finish(scorer_->tick_s());}
+    pushing_ = false;
+  }
+
+  // What holds for the carry alone too.
+  void check_carry()
   {
     scorer_->check_lockstep();
-    EXPECT_GT(push_samples_, 0) << "no heading and map error measured after a push";
-    EXPECT_LE(push_heading_, kPushHeading) << "the MCB's heading went wrong while pushed, rad";
-    EXPECT_LE(push_map_error_, kPushMapError) << "localization went wrong while pushed, m";
+    EXPECT_FALSE(pushes_.empty());
+    for (const auto & [phase, push] : pushes_) {
+      for (const auto & why : push.failures(kPushHeading, kPushMapError)) {
+        ADD_FAILURE() << phase << " push: " << why;
+      }
+    }
+    EXPECT_EQ(non_finite_, 0) << "heading or map errors were not finite";
+    EXPECT_GT(samples_, 0);
+    EXPECT_LE(missing_ * 100, samples_) << team << ": truth poses were missing";
+    EXPECT_EQ(contacts_, 0) << team << ": the chassis footprint touched the field";
+    EXPECT_EQ(zone_samples_, 0) << team << ": the chassis entered a zone it must stay out of";
   }
 
   void report()
   {
-    report_["push"] = {{"samples", push_samples_}, {"max_heading_error_rad", push_heading_},
-      {"max_map_error_m", push_map_error_}};
+    finish_push();
+    report_["carry_only"] = carry_only;
+    if (!inject.empty()) {report_["injected"] = std::string(inject);}
+    report_["non_finite_samples"] = non_finite_;
+    report_["pushes"] = cb::Json::array();
+    for (const auto & [phase, push] : pushes_) {
+      report_["pushes"].push_back(
+        {{"phase", phase}, {"samples", push.valid()}, {"expected_samples", push.expected()},
+          {"longest_gap_s", push.longest_gap()}, {"max_heading_error_rad", push.max_heading()},
+          {"max_map_error_m", push.max_map()}});
+    }
     for (auto & [key, value] : legs_) {
       report_["doorway_leg"][key] = value;
     }
@@ -397,18 +478,15 @@ public:
     report_["arrivals"] = arrivals_;
     report_["first_4m_s"] = four_m_ ? cb::Json(*four_m_) : cb::Json(nullptr);
     std::ofstream(cb::options.log_dir + "/route_report.jsonl") << report_.dump() << '\n';
+    if (carry_only) {std::cout << "CARRY ONLY: this is not a two-game run" << std::endl;}
     std::cout << "ROUTE REPORT " << report_.dump() << std::endl;
   }
 
   void check()
   {
-    check_push();
-    EXPECT_GT(samples_, 0);
-    EXPECT_LE(missing_ * 100, samples_) << team << ": truth poses were missing";
-    EXPECT_EQ(contacts_, 0) << team << ": the chassis footprint touched the field";
+    check_carry();
     EXPECT_EQ(route_breaks_, 0) << team
                                 << ": a goal was off the route or plan, or skipped a waypoint";
-    EXPECT_EQ(zone_samples_, 0) << team << ": the chassis entered a zone it must stay out of";
     if (nav2) {
       auto times = plan_ms();
       ASSERT_FALSE(times.empty()) << "Nav2 planned nothing";
@@ -469,9 +547,84 @@ private:
     return sim::plan_breaks(sim::read_plans(log), sent_goals_, tolerance + kEstimateAllowance);
   }
 
+  // The newest transform, or none. `--inject` spoils it as a fault would.
+  std::optional<geometry_msgs::msg::TransformStamped> newest(
+    const std::string & target, const std::string & source)
+  {
+    geometry_msgs::msg::TransformStamped out;
+    try {
+      out = scorer_->tf.lookupTransform(target, source, tf2::TimePointZero);
+    } catch (const tf2::TransformException &) {
+      return std::nullopt;
+    }
+    if (inject.empty() || !pushing_) {return out;}
+    const double t = scorer_->tick_s();
+    if (carried_) {carry_end_ = t;}
+    const bool stale = inject == "stale-carry" ? carried_ :
+      inject == "stale-start" && !carried_ && t > carry_end_ + 2.5;
+    // A dead publisher leaves its last transform in the buffer.
+    if (stale) {return frozen_.emplace(target + source, out).first->second;}
+    if (inject == "nan" && carried_ && !spoiled_ && source == "head_pitch") {
+      spoiled_ = true;
+      out.transform.rotation.z = NAN;
+    }
+    if (inject == "sparse" && std::lround(t / kSample) % 4 != 0) {return std::nullopt;}
+    return out;
+  }
+
+  // The heading and map->root errors, each left empty without a fresh measurement.
+  void measure(cb::Json & row)
+  {
+    const double now = scorer_->tick_s();
+    const auto truth = [&](double stamp) {return scorer_->histories.at("sentry")->at(stamp);};
+    const auto amcl = newest("map", "nav_odom");
+    if (amcl) {
+      const double stamp = ee::Scorer::stamp_s(amcl->header.stamp);
+      if (stamp != amcl_stamp_) {amcl_seen_ = now;}
+      amcl_stamp_ = stamp;
+      row["amcl_age"] = now - amcl_seen_;
+    }
+    if (const auto map = newest("map", "root")) {
+      const double stamp = ee::Scorer::stamp_s(map->header.stamp);
+      row["map_age"] = now - stamp;
+      const auto then = truth(stamp);
+      if (then && amcl && sim::fresh(now - stamp, kMapAge) &&
+        sim::fresh(now - amcl_seen_, kAmclAge))
+      {
+        const double error = std::hypot(
+          map->transform.translation.x - then->root(0, 3),
+          map->transform.translation.y - then->root(1, 3));
+        row["map_error"] = error;
+        map_error_ = error;
+        if (error > max_map_error_.value("m", 0.0)) {
+          max_map_error_ = {{"m", error}, {"truth_xy", {position_.x(), position_.y()}},
+            {"phase", phase_}};
+        }
+      }
+    }
+    // root keeps field axes, so this is the MCB's head yaw in the field.
+    if (const auto head = newest("odom", "head_pitch")) {
+      const double stamp = ee::Scorer::stamp_s(head->header.stamp);
+      row["heading_age"] = now - stamp;
+      const auto then = truth(stamp);
+      if (then && then->head && sim::fresh(now - stamp, kHeadingAge)) {
+        const auto & q = head->transform.rotation;
+        const double yaw = std::atan2(
+          2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z));
+        heading_error_ = std::remainder(yaw - yaw_of(*then->head), 2 * M_PI);
+        row["heading_error"] = *heading_error_;
+      }
+    }
+    non_finite_ += (heading_error_ && !std::isfinite(*heading_error_)) ||
+      (map_error_ && !std::isfinite(*map_error_));
+    if (pushing_) {pushes_.back().second.add(now, heading_error_, map_error_);}
+  }
+
   void sample()
   {
     scorer_->run_to(scorer_->tick_s() + kSample);
+    heading_error_.reset();
+    map_error_.reset();
     if (!launch_->alive()) {throw std::runtime_error("stack exited; see stack.log");}
     for (int i = 0; i < 10; ++i) {control_->spin_once_some();}
     const double t = scorer_->tick_s() - 0.02;
@@ -505,35 +658,7 @@ private:
         }
       }
     }
-    try {
-      const auto map = scorer_->tf.lookupTransform("map", "root", tf2::TimePointZero);
-      const double stamp = ee::Scorer::stamp_s(map.header.stamp);
-      if (const auto then = scorer_->histories.at("sentry")->at(stamp)) {
-        const double error = std::hypot(
-          map.transform.translation.x - then->root(0, 3),
-          map.transform.translation.y - then->root(1, 3));
-        row["map_error"] = map_error_ = error;
-        if (error > max_map_error_.value("m", 0.0)) {
-          max_map_error_ = {{"m", error}, {"truth_xy", {xy.x(), xy.y()}}, {"phase", phase_}};
-        }
-      }
-      // root keeps field axes, so this is the MCB's head yaw in the field.
-      const auto head = scorer_->tf.lookupTransform("odom", "head_pitch", tf2::TimePointZero);
-      const auto then = scorer_->histories.at("sentry")->at(ee::Scorer::stamp_s(head.header.stamp));
-      if (then && then->head) {
-        const auto & q = head.transform.rotation;
-        const double yaw = std::atan2(
-          2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z));
-        heading_error_ = std::remainder(yaw - yaw_of(*then->head), 2 * M_PI);
-        row["heading_error"] = heading_error_;
-      }
-      if (pushed_ && row.contains("heading_error") && row.contains("map_error")) {
-        ++push_samples_;
-        push_heading_ = std::max(push_heading_, std::abs(heading_error_));
-        push_map_error_ = std::max(push_map_error_, map_error_);
-      }
-    } catch (const tf2::TransformException &) {
-    }
+    measure(row);
     trace_ << row.dump() << '\n';
     if (carried_) {return;}
     if (!min_clearance_.contains("m") || clear.distance < min_clearance_.at("m")) {
@@ -621,9 +746,12 @@ private:
   std::deque<std::pair<double, Point>> estimates_;
   Point position_ = Point::Zero(), estimate_ = Point::Zero();
   double speed_ = 0, travelled_ = 0, closest_truth_ = 0, closest_estimate_ = 0;
-  bool carried_ = false, pushed_ = false;
-  int push_samples_ = 0;
-  double heading_error_ = 0, map_error_ = 0, push_heading_ = 0, push_map_error_ = 0;
+  bool carried_ = false, pushing_ = false, spoiled_ = false;
+  std::vector<std::pair<std::string, sim::PushCheck>> pushes_;
+  std::optional<double> heading_error_, map_error_;  // this sample's
+  double amcl_stamp_ = 0, amcl_seen_ = 0, carry_end_ = 0;
+  std::map<std::string, geometry_msgs::msg::TransformStamped> frozen_;
+  int non_finite_ = 0;
   int goal_ = -1, last_goal_ = -1, contacts_ = 0, samples_ = 0, missing_ = 0, route_breaks_ = 0,
     zone_samples_ = 0, fixed_goals_ = 0, holds_before_kill_ = 0;
   Point goal_xy_ = Point::Zero();
@@ -637,24 +765,27 @@ private:
   std::map<std::string, cb::Json> legs_;
 };
 
+// Runs only with --carry-only, under its own name: it never plays game two.
+TEST(FieldRoute, CarryOnly)
+{
+  RouteRun run;
+  run.start();
+  run.phase("game1-advance");
+  run.drive("simple");
+  run.expect_settles(3);
+  run.phase("between-games");
+  run.referee("game_stage", 5);
+  run.run_for(3.0);
+  run.push_home({2, 1, 0});
+  run.expect_ready();
+  run.report();
+  run.check_carry();
+}
+
 TEST(FieldRoute, TwoGamesWithRetreats)
 {
   RouteRun run;
   run.start();
-
-  if (carry_only) {
-    run.phase("game1-advance");
-    run.drive("simple");
-    run.expect_settles(3);
-    run.phase("between-games");
-    run.referee("game_stage", 5);
-    run.run_for(3.0);
-    run.push_home({2, 1, 0});
-    run.expect_ready();
-    run.report();
-    run.check_push();
-    return;
-  }
 
   run.phase("game1-advance");
   run.arm_clock();
@@ -710,6 +841,7 @@ TEST(FieldRoute, TwoGamesWithRetreats)
     // Mid-field, on no leg of the fixed route: the fixed route would give no goal here.
     run.phase("off-route-advance");
     const double side = team == "blue" ? 1.0 : -1.0;
+    run.stop_spinning();
     run.push({{side * 1.6, -1.6}, {side * 1.6, 0.8}});
     run.drive("simple");
     run.expect_settles(3);
@@ -717,6 +849,7 @@ TEST(FieldRoute, TwoGamesWithRetreats)
     // The retreat needs a new plan. In the far half the way to the route's end stays metres
     // from the fixed route, so it cannot be joined either.
     run.phase("planner-killed");
+    run.stop_spinning();
     run.push({{side * -1.6, -1.6}, {side * -1.6, 0.8}, {side * -3.0, 0.8}, {side * -3.0, 3.0}});
     run.drive("simple");
     const Point begin = run.position();
@@ -746,6 +879,13 @@ int main(int argc, char ** argv)
       chassis_power = std::stoi(argv[++i]);
     } else if (arg == "--carry-only") {
       carry_only = true;
+    } else if (arg == "--inject" && i + 1 < argc) {
+      inject = argv[++i];
+      if (inject != "nan" && inject != "stale-carry" && inject != "stale-start" &&
+        inject != "sparse")
+      {
+        throw std::invalid_argument("--inject takes nan, stale-carry, stale-start or sparse");
+      }
     } else if (arg == "--planner" && i + 1 < argc) {
       nav2 = std::string(argv[++i]) == "nav2";
     } else {
@@ -754,6 +894,8 @@ int main(int argc, char ** argv)
   }
   argc = keep;
   testing::InitGoogleTest(&argc, argv);
+  testing::GTEST_FLAG(filter) = std::string("FieldRoute.") +
+    (carry_only ? "CarryOnly" : "TwoGamesWithRetreats");
   rclcpp::init(0, nullptr);
   const auto begin = std::chrono::steady_clock::now();
   const int result = RUN_ALL_TESTS();

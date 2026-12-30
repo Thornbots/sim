@@ -2545,9 +2545,19 @@ restart cover the advance, an HP retreat, the retreat/advance hysteresis, and a
 retreat from inside the doorway. Between games the harness carries the robot
 home with `set_pose` while the drive is stopped, keeping its settled height, roll, pitch and
 yaw: the board's attitude comes from its gyro alone, so a turn or tilt made by `set_pose` would
-stay as a heading error. From each push until the robot drives, and as game 2 starts, that error
-must stay within 1° and `map->root` within 0.15 m. `pytest_args:="--carry-only"` runs just the first advance and the
-carry, with those checks. `route_team:=` picks the start
+stay as a heading error. The robot must be still, level and clear when that pose is read. The
+two Nav2 pushes below happen in a game, where the chassis spins at its hold, so they first
+stop the drive and wait up to 5 s for it to come to rest.
+
+From each push until the robot drives, and as game 2 starts, the heading error must stay
+within 1° and `map->root` within 0.15 m. Both must be measured from transforms at most three
+publishing periods old. Each push fails with less than 95% of its samples, with a gap over
+three samples, or on any NaN. `pytest_args:="--carry-only"` runs just the first advance and
+the carry, with those checks; its report says `carry_only`, and its test is `CarryOnly`.
+Adding `--inject nan`, `stale-carry`, `stale-start` or `sparse` spoils the measurements and
+must fail.
+
+`route_team:=` picks the start
 (default `blue`), `pytest_args:="--chassis-power 240"` replaces the 80 W referee
 limit.
 

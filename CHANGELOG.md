@@ -5,7 +5,9 @@
 - `mcb_route` keeps the robot's settled height and orientation while it carries it home. Each
   `set_pose` step used to reset them, which the board's gyro never sees, so its heading and then
   localization went wrong ([#200](https://github.com/Thornbots/sim/issues/200)). The stage now
-  fails on a heading or `map->root` error after a carry, and `--carry-only` runs the carry alone.
+  fails on a heading or `map->root` error after a carry, and on a stale, missing or non-finite
+  measurement of either. `--carry-only` runs the carry alone. The two in-game Nav2 pushes now
+  stop the chassis first: they froze it while it spun at 516 deg/s.
 - The drift suite caps the sim at 2x real time by default. Uncapped, a fast machine ran it
   at 3.8x, where `jerk_with_motion`'s typical error doubled, and all 5 runs failed once a bag
   recorder shared the machine. Pass `real_time_factor:=0` for the old behaviour; the ekf suite
