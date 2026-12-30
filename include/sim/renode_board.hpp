@@ -13,6 +13,7 @@
 #include <thread>
 #include <utility>
 #include <vector>
+#include "sim/gyro_counts.hpp"
 #include "sim/mcb_firmware.hpp"
 extern "C" {
 #define _Alignas alignas
@@ -92,8 +93,7 @@ public:
           std::clamp(std::round(value), -32768.0, 32767.0))));
     };
     // Gyroscope rad/s and specific force in g, in the yaw-link sensor frame.
-    for (size_t axis = 0; axis < 3; ++axis)
-      word(imu[axis] * 32767 / (2000 * mcb_motor::kPi / 180));
+    for (const int16_t count : gyro_.sample({imu[0], imu[1], imu[2]})) word(count);
     for (size_t axis = 3; axis < 6; ++axis) word(imu[axis] * 32768 / 3.0);
     // The pod steering encoder is inverted by the board's hardware definition.
     const double turn = (readings[4] - readings[6]) / (2 * mcb_motor::kPi);
@@ -187,6 +187,7 @@ private:
     machine_ = nullptr;
   }
   std::string port_;
+  GyroCounts gyro_;
   renode_t *connection_ = nullptr;
   renode_machine_t *machine_ = nullptr;
   renode_bus_context_t *bus_ = nullptr;

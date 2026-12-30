@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The Renode board's gyro carries each axis's rounding remainder into its next sample. Rates
+  under half a count (0.03 deg/s) used to reach the firmware as zero, so its heading drifted
+  about 0.014 deg/s while the chassis stood still. A non-finite gyro rate now stops the board
+  ([#215](https://github.com/Thornbots/sim/issues/215)).
 - The drift suite caps the sim at 2x real time by default. Uncapped, a fast machine ran it
   at 3.8x, where `jerk_with_motion`'s typical error doubled, and all 5 runs failed once a bag
   recorder shared the machine. Pass `real_time_factor:=0` for the old behaviour; the ekf suite
