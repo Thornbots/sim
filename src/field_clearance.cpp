@@ -23,12 +23,22 @@
 #include <stdexcept>
 #include <tinyxml2.h>
 #include <utility>
+#include <yaml-cpp/yaml.h>
 
 namespace sim::field
 {
+using Point = Eigen::Vector2d;
+
+double point_segment(const Point & p, const Point & a, const Point & b)
+{
+  const Point ab = b - a;
+  const double n = ab.squaredNorm();
+  const double s = n > 0 ? std::clamp((p - a).dot(ab) / n, 0.0, 1.0) : 0.0;
+  return (p - a - s * ab).norm();
+}
+
 namespace
 {
-using Point = Eigen::Vector2d;
 
 double cross(const Point & a, const Point & b) {return a.x() * b.y() - a.y() * b.x();}
 
@@ -47,14 +57,6 @@ std::vector<Point> convex_hull(std::vector<Point> p)
   }
   h.resize(k - 1);
   return h;
-}
-
-double point_segment(const Point & p, const Point & a, const Point & b)
-{
-  const Point ab = b - a;
-  const double n = ab.squaredNorm();
-  const double s = n > 0 ? std::clamp((p - a).dot(ab) / n, 0.0, 1.0) : 0.0;
-  return (p - a - s * ab).norm();
 }
 
 bool segments_cross(const Point & a, const Point & b, const Point & c, const Point & d)
@@ -189,13 +191,52 @@ ClearanceMap::ClearanceMap(const std::string & share)
   if (walls_.empty()) {throw std::runtime_error("field has no walls");}
 }
 
-Clearance ClearanceMap::clearance(const Eigen::Matrix4d & root) const
+void ClearanceMap::add_planning_map(const std::string & file, const std::string & team)
+{
+  int discs = 0;
+  for (const auto & shape : YAML::LoadFile(file)["added"]) {
+    const auto blocks = shape["blocks"].as<std::string>();
+    if (shape["disc"]) {
+      // A wall like any other, though gz lets the robot through.
+      const auto d = shape["disc"].as<std::vector<double>>();
+      const Point centre(d[0], d[1]);
+      const auto rim = [&](int i) -> Point {
+          return centre + d[2] * Point(std::cos(i * M_PI / 12), std::sin(i * M_PI / 12));
+        };
+      for (int i = 0; i < 24; ++i) {walls_.push_back({centre, rim(i), rim(i + 1)});}
+      ++discs;
+    }
+    if (!shape["rectangle"] || (blocks != "both" && blocks != team)) {continue;}
+    const auto r = shape["rectangle"].as<std::vector<double>>();
+    const Point a(r[0], r[1]), b(r[2], r[1]), c(r[2], r[3]), d(r[0], r[3]);
+    zones_.push_back({a, b, c});
+    zones_.push_back({a, c, d});
+  }
+  if (zones_.empty() || discs != 1) {
+    throw std::runtime_error(file + " needs zones and one bucket");
+  }
+}
+
+std::vector<Point> ClearanceMap::hull(const Eigen::Matrix4d & root) const
 {
   std::vector<Point> points;
   for (const auto & p : footprint_) {
     points.push_back((root * p.homogeneous()).head<2>());
   }
-  const auto hull = convex_hull(points);
+  return convex_hull(points);
+}
+
+bool ClearanceMap::in_zone(const Eigen::Matrix4d & root) const
+{
+  const auto footprint = hull(root);
+  return std::any_of(
+    zones_.begin(), zones_.end(),
+    [&](const auto & zone) {return footprint_distance(footprint, zone) <= 0;});
+}
+
+Clearance ClearanceMap::clearance(const Eigen::Matrix4d & root) const
+{
+  const auto footprint = hull(root);
   const Point centre = root.block<2, 1>(0, 3);
   Clearance out;
   for (const auto & wall : walls_) {
@@ -207,7 +248,7 @@ Clearance ClearanceMap::clearance(const Eigen::Matrix4d & root) const
         std::max({wall[0][axis], wall[1][axis], wall[2][axis]}) < centre[axis] - 1.5;
     }
     if (far) {continue;}
-    const double d = footprint_distance(hull, wall);
+    const double d = footprint_distance(footprint, wall);
     if (d < out.distance) {
       out.distance = d;
       out.wall = (wall[0] + wall[1] + wall[2]) / 3;

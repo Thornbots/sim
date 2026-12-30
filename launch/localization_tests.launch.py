@@ -50,6 +50,9 @@ SIM_PASSTHROUGH = ('odom_noise_enabled', 'odom_drift_stddev', 'odom_jitter_stdde
 # Head start for gz and the robot spawn before localization subscribes, so
 # its early "waiting for transform" noise stays out of the scanned logs.
 LOCALIZATION_DELAY_S = 8.0
+# Uncapped, a fast host ran jerk_with_motion at 3.8x with twice the typical
+# error, and failed every run with a bag recorder alongside (#212).
+DRIFT_REAL_TIME_FACTOR = '2'
 
 
 def _spawn(backend):
@@ -59,6 +62,11 @@ def _spawn(backend):
 
 def _is_true(context, name):
     return context.launch_configurations[name].lower() in ('true', '1', 'yes')
+
+
+def _real_time_factor(config):
+    default = DRIFT_REAL_TIME_FACTOR if config['suite'] == 'drift' else '0'
+    return config['real_time_factor'] or default
 
 
 def _stack(context):
@@ -71,7 +79,7 @@ def _stack(context):
     backend = config['backend']
     # foxglove: this launch's own bridge (_foxglove) covers the whole run.
     sim_args = {'gui': gui, 'rviz': gui, 'foxglove': 'false',
-                'real_time_factor': config['real_time_factor'],
+                'real_time_factor': _real_time_factor(config),
                 'rviz_config': os.path.join(rviz_dir, 'recording', 'localization.rviz'),
                 'gz_gui_config': os.path.join(rviz_dir, 'localization-gz.config')}
     sim_args['x'], sim_args['y'] = (str(v) for v in _spawn(backend))
@@ -120,7 +128,7 @@ def _tests(context):
     config = context.launch_configurations
     suite = config['suite']
     cmd = [os.path.join(get_package_prefix('sim'), 'lib', 'sim', 'localization_suite'),
-           '--suite', suite, '--real-time-factor', config['real_time_factor']]
+           '--suite', suite, '--real-time-factor', _real_time_factor(config)]
     if _is_true(context, 'headless'):
         cmd.append('--headless')
     if config['speed']:
@@ -182,8 +190,9 @@ def generate_launch_description():
                               description='fresh sim per scenario instead of one per run'),
         DeclareLaunchArgument('headless', default_value='false',
                               description='skip the gz GUI and rviz2'),
-        DeclareLaunchArgument('real_time_factor', default_value='0',
-                              description='sim speed cap; 0 = as fast as it runs'),
+        DeclareLaunchArgument('real_time_factor', default_value='',
+                              description='sim speed cap; 0 = as fast as it runs, '
+                                          'empty = 2 for drift, 0 for ekf'),
         DeclareLaunchArgument('backend', default_value='amcl',
                               choices=['slam', 'mapping', 'amcl', 'none'],
                               description='who owns map->nav_odom (drift suite)'),

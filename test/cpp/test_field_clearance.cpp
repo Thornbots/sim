@@ -19,6 +19,9 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <fstream>
+#include <stdexcept>
+#include <string>
 
 namespace
 {
@@ -46,6 +49,54 @@ TEST(FieldClearance, DriftLoopCornersClearEveryWall)
         << x << " " << y;
     }
   }
+}
+
+Eigen::Matrix4d at(double x, double y)
+{
+  return sim::combat::pose_matrix({x, y, 0.03}, Eigen::Quaterniond::Identity());
+}
+
+sim::field::ClearanceMap with_planning_map(const std::string & team, const std::string & added)
+{
+  const auto file = testing::TempDir() + "planning_map.yaml";
+  std::ofstream(file) << "added:\n" << added;
+  sim::field::ClearanceMap out(SIM_SOURCE_DIR);
+  out.add_planning_map(file, team);
+  return out;
+}
+const char kBucket[] = "  - {blocks: both, disc: [0.0, -3.0, 0.10]}\n";
+const char kZones[] =
+  "  - {blocks: both, rectangle: [-5.2, 2.7484, -4.7984, 3.15]}\n"
+  "  - {blocks: red, rectangle: [4.5, -4.0, 6.0, -2.0]}\n";
+
+TEST(FieldClearance, TheBucketIsAWallOnlyWithThePlanningMap)
+{
+  const auto added = with_planning_map("red", std::string(kBucket) + kZones);
+  const sim::field::ClearanceMap plain(SIM_SOURCE_DIR);
+  EXPECT_EQ(added.clearance(at(0.0, -3.0)).distance, 0.0);
+  EXPECT_GT(plain.clearance(at(0.0, -3.0)).distance, 0.1);
+  EXPECT_NEAR(added.clearance(at(0.0, -2.4)).distance, 0.16, 0.05);
+}
+
+TEST(FieldClearance, ZonesDependOnTheTeamAndAreNoWalls)
+{
+  const auto red = with_planning_map("red", std::string(kBucket) + kZones);
+  const auto blue = with_planning_map("blue", std::string(kBucket) + kZones);
+  const sim::field::ClearanceMap plain(SIM_SOURCE_DIR);
+  EXPECT_TRUE(red.in_zone(at(-5.0, 2.95)));
+  EXPECT_TRUE(blue.in_zone(at(-5.0, 2.95)));
+  EXPECT_TRUE(red.in_zone(at(5.25, -3.0)));
+  EXPECT_FALSE(blue.in_zone(at(5.25, -3.0)));
+  EXPECT_FALSE(red.in_zone(at(1.0, 0.0)));
+  EXPECT_FALSE(plain.in_zone(at(-5.0, 2.95)));
+  EXPECT_EQ(
+    red.clearance(at(5.25, -3.0)).distance, plain.clearance(at(5.25, -3.0)).distance);
+}
+
+TEST(FieldClearance, APlanningMapWithoutABucketOrZonesIsRefused)
+{
+  EXPECT_THROW(with_planning_map("red", kBucket), std::runtime_error);
+  EXPECT_THROW(with_planning_map("red", kZones), std::runtime_error);
 }
 
 TEST(FieldClearance, TiltWidensTheFootprint)

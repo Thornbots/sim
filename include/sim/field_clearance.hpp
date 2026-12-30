@@ -28,6 +28,9 @@ namespace sim::field
 // brief hit between samples still leaves the footprint this close at one of them.
 constexpr double kContactMargin = 0.01;
 
+double point_segment(
+  const Eigen::Vector2d & p, const Eigen::Vector2d & a, const Eigen::Vector2d & b);
+
 struct Clearance
 {
   double distance = std::numeric_limits<double>::infinity();
@@ -42,9 +45,17 @@ public:
   // root: the chassis pose in the world, tilt included.
   Clearance clearance(const Eigen::Matrix4d & root) const;
 
+  // Also use what sentry_localization's planning_map.yaml adds and sim's field lacks: its
+  // bucket as a wall, and the zones `team` must stay out of. Throws unless it has both.
+  void add_planning_map(const std::string & file, const std::string & team);
+  // Whether the footprint overlaps one of those zones.
+  bool in_zone(const Eigen::Matrix4d & root) const;
+
 private:
+  std::vector<Eigen::Vector2d> hull(const Eigen::Matrix4d & root) const;
+
   std::vector<Eigen::Vector3d> footprint_;
-  std::vector<std::array<Eigen::Vector2d, 3>> walls_;
+  std::vector<std::array<Eigen::Vector2d, 3>> walls_, zones_;
 };
 }  // namespace sim::field
 

@@ -216,6 +216,43 @@ def test_match_teardown_guard_preserves_completed_result(
     assert report['checker']['verdict'] == 'FAIL'
 
 
+DIED = '[ERROR] [{}]: process has died [pid {}, exit code {}, cmd x].\n'
+PLANNER = DIED.format('nav2_planner_host-12', 40, -9)
+
+
+@pytest.mark.parametrize(('suite', 'killed', 'crashes', 'verdict'), [
+    ('mcb_route', 'E2E killed nav2_planner_host pid 40\n', PLANNER, 'PASS'),
+    ('mcb_route', '', PLANNER, 'FAIL'),
+    ('mcb_route', 'E2E killed nav2_planner_host pid 41\n', PLANNER, 'FAIL'),
+    ('mcb_route', 'E2E killed nav2_planner_host pid 40\n',
+     DIED.format('nav2_planner_host-12', 40, -11), 'FAIL'),
+    ('mcb_route', 'E2E killed nav2_planner_host pid 40\n',
+     DIED.format('waypoint_nav-9', 40, -9), 'FAIL'),
+    ('mcb_route', 'E2E killed nav2_planner_host pid 40\n',
+     PLANNER + DIED.format('waypoint_nav-9', 41, -9), 'FAIL'),
+    ('mcb_route', 'E2E killed nav2_planner_host pid 40\n',
+     PLANNER + DIED.format('nav2_planner_host-13', 42, -9), 'FAIL'),
+    ('mcb_parked', 'E2E killed nav2_planner_host pid 40\n', PLANNER, 'FAIL'),
+])
+def test_only_the_planner_the_route_suite_killed_is_excused(
+        tmp_path, suite, killed, crashes, verdict):
+    """Any other crash, process, signal or stage still fails the run."""
+    launch, stack = tmp_path / 'launch.log', tmp_path / 'stack.log'
+    launch.write_text(
+        '[==========] Running 1 test from 1 test suite.\n[ RUN      ] FieldRoute.Games\n'
+        + ''.join(f'[e2e_tests-1] {line}\n' for line in killed.splitlines())
+        + '[       OK ] FieldRoute.Games (9 ms)\n'
+        + '[==========] 1 test from 1 test suite ran. (9 ms total)\n'
+        + '=== 1 passed in 0.01s ===\n')
+    stack.write_text(crashes)
+    for name in ('route_report.jsonl', 'scores.jsonl'):
+        (tmp_path / name).write_text('{}\n')
+    report = SUMMARY.summarize(
+        tmp_path, suite, ['e2e.launch.py'], 0, False, '',
+        os.environ['SIM_CHECK_BENCH_LOG'], [launch, stack])
+    assert report['verdict'] == verdict, report['reasons']
+
+
 def test_aborted_and_skipped_cells(runner):
     """An aborted or skipped selection falls short of the planned count."""
     _, run = runner
