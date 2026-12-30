@@ -36,10 +36,10 @@ using PoseHistory = std::function<std::optional<Eigen::Matrix4d>(double)>;
 using Histories = std::vector<std::pair<std::string, PoseHistory>>;
 
 constexpr double kGravity = -9.80665;
-constexpr double kMuzzleSpeed = 22.0;  // sentry shot speed, as MCBV3 and v_muzzle
+constexpr double kMuzzleSpeed = 23.0;  // sentry shot speed, as MCBV3's initialShotVelocity
 // Sentry shots leave this far below the barrel line (rad), as MCBV3's
-// SHOT_PITCH_DOWN_BIAS fitted on the robot (2026-10-31).
-constexpr double kShotPitchDownBias = 0.042;
+// SHOT_PITCH_DOWN_BIAS (robot fit less the head sag it included).
+constexpr double kShotPitchDownBias = 0.024;
 // Ghost bodies reuse the sentry collision hull, shrunk horizontally so no hull
 // part covers the sentry armor layout: E27 R42 forbids self-obscured armor.
 // 0.75 still hid part of armor_0 behind the hull's +x+y corner.

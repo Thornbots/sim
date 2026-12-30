@@ -93,6 +93,8 @@ TEST(McbAim, AJumpingModelHoldsFireAsTheSentryDoes) {
 }
 TEST(McbAim, SentryTuningAndContinuousFiveMsPlans) {
   EXPECT_DOUBLE_EQ(aim::AimTuning{}.v_muzzle_mps, sim::combat::kMuzzleSpeed);
+  // The scorer must launch as far below the bore as the firmware aims above it.
+  EXPECT_FLOAT_EQ(aim::BallisticModel{}.bias, sim::combat::kShotPitchDownBias);
   EXPECT_FLOAT_EQ(aim::AimTuning{}.firmware_latency_s, .020f);
   EXPECT_FLOAT_EQ(aim::AimTuning{}.replan_period_s, .005f);
   EXPECT_TRUE(aim::AimTuning{}.chase);

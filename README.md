@@ -2650,14 +2650,14 @@ ghosts spin and use a truth-fed aimer with seed 2026,
 0.015 rad Gaussian aim noise, and a 2 Hz fire rate. The selector sees both
 red opponents and the blue ally. Only our robot runs the real CV stack.
 
-The scorer advances 22 m/s ballistic shots under gravity against the field
+The scorer advances 23 m/s ballistic shots under gravity against the field
 mesh, chassis hulls and canted armor. Ghosts use the sentry collision hull
 shrunk horizontally to `combat::kGhostHullScale` (0.65), the largest tested
 scale that hides no part of any armor panel within +-45 degrees (E27 R42; 0.75
 hid half of `armor_0`). It includes the physical muzzle velocity
-at launch, including chassis motion. 22 m/s matches the checked-out sentry
+at launch, including chassis motion. 23 m/s matches the checked-out sentry
 firmware ballistic solver; the E2E Jetson planner uses the same value. Sentry
-shots leave 0.042 rad below the bore, the robot-fitted `SHOT_PITCH_DOWN_BIAS`
+shots leave 0.024 rad below the bore, the sentry's `SHOT_PITCH_DOWN_BIAS`
 the firmware aims against (`combat::kShotPitchDownBias`); the ghosts' truth-fed
 aimers shoot along the bore. Air drag is not modelled: the firmware's 0.02/m
 adds about 2% to a 2 m flight. The

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Score Sentry shots at 23 m/s, 0.024 rad below the bore, as the firmware now aims (was
+  22 m/s and 0.042 rad). A test keeps the scorer's launch bias equal to the firmware's.
 - The drift suite caps the sim at 2x real time by default. Uncapped, a fast machine ran it
   at 3.8x, where `jerk_with_motion`'s typical error doubled, and all 5 runs failed once a bag
   recorder shared the machine. Pass `real_time_factor:=0` for the old behaviour; the ekf suite

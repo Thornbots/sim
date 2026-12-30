@@ -47,7 +47,8 @@ TEST(CombatVisuals, SamplesTheBallFromMuzzleUntilImpact)
   ASSERT_TRUE(flight.position(2.0));
   EXPECT_TRUE(flight.position(2.0)->isApprox(muzzle));
   ASSERT_TRUE(flight.position(2.1));
-  const Eigen::Vector3d expected(3.1, 2.2, 0.55 + 0.005 * sim::combat::kGravity);
+  const Eigen::Vector3d expected(
+    1.0 + 0.1 * (sim::combat::kMuzzleSpeed - 1.0), 2.2, 0.55 + 0.005 * sim::combat::kGravity);
   EXPECT_TRUE(flight.position(2.1)->isApprox(expected));
   ASSERT_TRUE(flight.position(2.15));
   EXPECT_TRUE(flight.position(2.15)->isApprox(expected));
