@@ -55,9 +55,7 @@ std::optional<PlateNormal> measure_plate_normal(
     kFocalPx, 0.0, kWidthPx / 2.0, 0.0, kFocalPx, kHeightPx / 2.0, 0.0, 0.0, 1.0);
   const auto pose = roi_depth_query::solvePlatePose(
     px, plate, K, cv::Mat::zeros(1, 5, CV_64F), kMaxReprojErrPx);
-  if (!pose.ok || roi_depth_query::plateYawAmbiguous(
-      pose, plate, kFocalPx, px_std, floor_rad, kMaxReprojErrPx))
-  {
+  if (!pose.ok) {
     return std::nullopt;
   }
   const cv::Vec3d n = roi_depth_query::opticalToBody(pose.outwardNormalOptical());

@@ -81,7 +81,8 @@ Never loosen these to pass.
 - `aim`: per-cell `FLOORS` in `include/sim/shot_floors_data.hpp` (lowest of three runs minus 10
   points, from `ros2 run sim shot_floors`). Cells without a floor use placeholders and say so.
 - `tracking`: `LIMITS` in `include/sim/estimation_limits_data.hpp` (from `estimation_limits`). A cell
-  without limits passes on liveness only; this includes the two default `stationary45` cells.
+  without limits passes on liveness only: the two default `stationary45` cells and the still targets
+  turned 10, 20 and 30° (`stationary_yaws:=''` drops those).
 - `localization_drift`: bounds in `include/sim/drift_score.hpp` and
   `test/localization/localization_suite.cpp`. `odom_stuck` checks liveness only, not recovered
   localization. Thresholds are unvalidated at a `speed:=` other than 4.0.

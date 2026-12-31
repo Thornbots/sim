@@ -282,7 +282,7 @@ def generate_launch_description():
                               choices=['none', 'analytic', 'node'],
                               description="bench_world's plate normals (has_normal). none; "
                                           'analytic: a noisy normal, no flip check; node: '
-                                          "roi_depth_node's solver, withheld when ambiguous"),
+                                          "roi_depth_node's solver and std"),
         DeclareLaunchArgument('normal_keypoint_px_std', default_value='1.0',
                               description="keypoint pixel noise behind normals' yaw std "
                                           "(roi_depth_node's model), with a normal_model"),
@@ -297,9 +297,9 @@ def generate_launch_description():
                               choices=['flat', 'staggered', 'both']),
         DeclareLaunchArgument('skip_stationary', default_value='false'),
         DeclareLaunchArgument('only_stationary', default_value='false'),
-        DeclareLaunchArgument('stationary_yaws', default_value='',
-                              description='extra still targets turned this far (deg), e.g. '
-                                          "'10 20 30'; measurements only, no limits"),
+        DeclareLaunchArgument('stationary_yaws', default_value='10 20 30',
+                              description="extra still targets turned this far (deg); '' for "
+                                          'none; measurements only, no limits'),
         DeclareLaunchArgument('log_dir', default_value='',
                               description='where estimation.jsonl and '
                                           'estimation_states.jsonl go'),

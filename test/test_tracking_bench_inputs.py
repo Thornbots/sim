@@ -72,11 +72,12 @@ def test_a_flip_probability_needs_the_analytic_model(monkeypatch, model):
         _bench_world(monkeypatch, normal_flip_probability='0.1', normal_model=model)
 
 
-@pytest.mark.parametrize('yaws, expected', [('', None), ('10 20 30', '10,20,30')])
-def test_turned_targets_are_opt_in(monkeypatch, yaws, expected):
+@pytest.mark.parametrize('args, expected', [
+    ({}, '10,20,30'), ({'stationary_yaws': ''}, None), ({'stationary_yaws': '15'}, '15')])
+def test_turned_targets_run_by_default(monkeypatch, args, expected):
     module = _launch()
     monkeypatch.setattr(module, 'suite_command', lambda suite: [suite])
-    context = _context(module, **({'stationary_yaws': yaws} if yaws else {}))
+    context = _context(module, **args)
     cmd = [perform_substitutions(context, part) for part in module._tests(context)[0].cmd]
     got = cmd[cmd.index('--stationary-yaws') + 1] if '--stationary-yaws' in cmd else None
     assert got == expected
