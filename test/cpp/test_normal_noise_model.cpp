@@ -25,7 +25,7 @@ double std_at(double theta, double range, double px = 1.0, double floor = 0.03)
 {
   const Eigen::Vector3d to_cam(1.0, 0.0, 0.0);
   const Eigen::Vector3d n(std::cos(theta), std::sin(theta), 0.0);
-  return sim::plate_normal_yaw_std(n, to_cam, range, px, floor);
+  return sim::plate_normal_yaw_std(n, to_cam, range, px, floor, sim::PlateBars{});
 }
 
 }  // namespace

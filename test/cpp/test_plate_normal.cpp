@@ -45,7 +45,7 @@ Plate plate_at(double range, double yaw)
   return {{range, 0.0, 0.0}, right, normal.cross(right)};
 }
 
-Sample sample(double range, double yaw)
+Sample sample(double range, double yaw, const sim::PlateBars & bars = {})
 {
   constexpr int kDraws = 1500;
   std::mt19937_64 rng(1);
@@ -55,7 +55,7 @@ Sample sample(double range, double yaw)
   for (int i = 0; i < kDraws; ++i) {
     std::array<double, 8> noise;
     for (double & n : noise) {n = pixel(rng);}
-    const auto got = sim::measure_plate_normal(p.center, p.right, p.up, noise, 1.0, 0.03);
+    const auto got = sim::measure_plate_normal(p.center, p.right, p.up, noise, 1.0, 0.03, bars);
     if (!got) {continue;}
     EXPECT_NEAR(got->normal.norm(), 1.0, 1e-9);
     EXPECT_LT(got->normal.x(), 0.0) << "the normal faces the camera";
@@ -97,11 +97,24 @@ TEST(PlateNormal, TurnedNormalsArePublishedAndCoveredUpToTheirMirror)
   }
 }
 
+TEST(PlateNormal, TheSolverUsesTheGivenPanelSize)
+{
+  const sim::PlateBars sticker{0.135, 0.055}, led{0.10931, 0.08359};
+  const auto p = plate_at(3.0, M_PI / 4.0);
+  const auto old_panel = sim::measure_plate_normal(p.center, p.right, p.up, {}, 1.0, 0.0, sticker);
+  const auto new_panel = sim::measure_plate_normal(p.center, p.right, p.up, {}, 1.0, 0.0, led);
+  ASSERT_TRUE(old_panel && new_panel);
+  EXPECT_NEAR(std::atan2(-old_panel->normal.y(), -old_panel->normal.x()), M_PI / 4.0, 1e-6);
+  EXPECT_NEAR(std::atan2(-new_panel->normal.y(), -new_panel->normal.x()), M_PI / 4.0, 1e-6);
+  EXPECT_GT(std::abs(old_panel->yaw_std - new_panel->yaw_std), 0.01);
+  EXPECT_GT(sample(3.0, M_PI / 4.0, sticker).covered, 0.95);
+}
+
 TEST(PlateNormal, OffTheColourImageOrBehindIsWithheld)
 {
   auto p = plate_at(3.0, 0.0);
   p.center.y() = 2.2;
-  EXPECT_FALSE(sim::measure_plate_normal(p.center, p.right, p.up, {}, 1.0, 0.03));
+  EXPECT_FALSE(sim::measure_plate_normal(p.center, p.right, p.up, {}, 1.0, 0.03, {}));
   p.center = {-3.0, 0.0, 0.0};
-  EXPECT_FALSE(sim::measure_plate_normal(p.center, p.right, p.up, {}, 1.0, 0.03));
+  EXPECT_FALSE(sim::measure_plate_normal(p.center, p.right, p.up, {}, 1.0, 0.03, {}));
 }

@@ -273,7 +273,8 @@ TEST_P(EstimationSuite, Estimation) {
        rclcpp::Parameter("shooter_speed", cb::options.shooter),
        rclcpp::Parameter("shooter_half_width", 1.),
        rclcpp::Parameter("case_hold_s", 1.),
-       rclcpp::Parameter("case_seed", seed)});
+       rclcpp::Parameter("case_seed", seed),
+       rclcpp::Parameter("normal_keypoint_px_std", c.px)});
   if (cb::options.blackout)
     params.push_back(rclcpp::Parameter("blackout_s", .3));
   {

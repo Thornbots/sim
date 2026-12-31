@@ -15,6 +15,7 @@
 #ifndef SIM__CV_SUITE_OPTIONS_HPP_
 #define SIM__CV_SUITE_OPTIONS_HPP_
 #include "sim/cv_bench.hpp"
+#include <algorithm>
 #include <cctype>
 #include <filesystem>
 #include <fstream>
@@ -26,6 +27,9 @@ struct Options {
   double pose_latency_s = 0;
   std::vector<double> speeds{kBenchSlow, 1, 2, kBenchFast};
   std::vector<double> stationary_yaws;  // deg
+  // Keypoint noise (px) of the extra noise cells, and of every other cell.
+  std::vector<double> noise_px;
+  double normal_px = 1;
   std::vector<std::string> paths{"lateral", "radial", "diagonal"};
   std::string layout = "both", path = "lateral", log_dir, stage = "mcb_parked",
               spin_mode = "firmware",
@@ -38,6 +42,7 @@ struct Options {
   bool headless = false, external = false, skip_stationary = false,
        only_stationary = false, blackout = false, no_firmware_fixes = false,
        fail_fast = false, lockstep = true, images = false;
+  bool measured_normals = true;
 };
 inline Options options;
 inline std::vector<std::string> split(const std::string &s) {
@@ -89,6 +94,13 @@ inline void parse_options(int &argc, char **argv) {
         options.speeds.push_back(std::stod(s));
     } else if (arg == "--e2e-paths")
       options.paths = split(value());
+    else if (arg == "--noise-px") {
+      for (const auto &s : split(value()))
+        options.noise_px.push_back(std::stod(s));
+    } else if (arg == "--normal-px")
+      options.normal_px = std::stod(value());
+    else if (arg == "--no-measured-normals")
+      options.measured_normals = false;
     else if (arg == "--stationary-yaws") {
       for (const auto &s : split(value()))
         options.stationary_yaws.push_back(std::stod(s));
@@ -168,10 +180,12 @@ inline std::vector<rclcpp::Parameter> path_params(const std::string &path) {
 }
 // m
 constexpr double kStaggeredStationaryStart = -2.4;
+constexpr double kNoiseCellSpeed = 2;  // m/s
 struct Cell {
   std::string layout, name;
   double speed = 0, yaw = 0, spin = 0, stagger = 0;
   double start_s = 0;  // m from the middle of the path
+  double px = 0;
 };
 inline std::vector<Cell> cells(bool estimation) {
   std::vector<Cell> out;
@@ -180,7 +194,7 @@ inline std::vector<Cell> cells(bool estimation) {
                      ? std::vector<std::string>{"flat", "staggered"}
                      : std::vector<std::string>{options.layout};
   for (const auto &layout : layouts) {
-    auto add = [&](double speed, double yaw) {
+    auto add = [&](double speed, double yaw, double px = 0) {
       Cell c;
       c.layout = layout;
       c.speed = named_exactly(speed);
@@ -199,6 +213,11 @@ inline std::vector<Cell> cells(bool estimation) {
                        estimation && options.blackout,
                        estimation ? options.latency : 0, c.yaw,
                        estimation ? options.chassis : 0);
+      c.px = px ? named_exactly(px) : options.normal_px;
+      if (px)
+        c.name += "-px" + number(px);
+      if (estimation && !options.measured_normals)
+        c.name += "-nonormals";
       if (!estimation && (options.shot_yaw || options.shot_spin ||
                           options.model_yaw_jitter_rad != 0)) {
         if (options.shot_yaw)
@@ -225,6 +244,18 @@ inline std::vector<Cell> cells(bool estimation) {
     if (!options.only_stationary)
       for (double s : options.speeds)
         add(s, 0);
+    if (estimation && options.measured_normals && options.path == "lateral" &&
+        !options.blackout && !options.latency && !options.chassis)
+      for (double px : options.noise_px) {
+        if (!(px > 0))
+          throw std::runtime_error("noise cells need a keypoint noise above 0 px");
+        if (!options.skip_stationary)
+          add(0, 0, px);
+        if (!options.only_stationary &&
+            std::find(options.speeds.begin(), options.speeds.end(), kNoiseCellSpeed) !=
+                options.speeds.end())
+          add(kNoiseCellSpeed, 0, px);
+      }
   }
   return out;
 }

@@ -23,13 +23,20 @@ namespace sim::cv_bench {
 // est_default_r5, est_default_r6, est_diagonal_r1, est_diagonal_r2,
 // est_diagonal_r3, est_radial_r1, est_radial_r2, est_radial_r3, est_s1_r1,
 // est_s1_r2, est_s1_r3, est_est_spin9_1, est_est_spin9_2, est_est_spin9_3,
-// est_turned_blackout-s0, est_turned_blackout-s1, est_turned_blackout-s2,
-// est_turned_camlat-s0, est_turned_camlat-s1, est_turned_camlat-s2,
-// est_turned_chassis9-s0, est_turned_chassis9-s1, est_turned_chassis9-s2,
-// est_turned_diagonal-s0, est_turned_diagonal-s1, est_turned_diagonal-s2,
-// est_turned_lateral-s0, est_turned_lateral-s1, est_turned_lateral-s2,
-// est_turned_radial-s0, est_turned_radial-s1, est_turned_radial-s2,
-// est_turned_shooter1-s0, est_turned_shooter1-s1, est_turned_shooter1-s2
+// est_b2off_blackout-s0, est_b2off_blackout-s1, est_b2off_blackout-s2,
+// est_b2off_camlat-s0, est_b2off_camlat-s1, est_b2off_camlat-s2,
+// est_b2off_chassis9-s0, est_b2off_chassis9-s1, est_b2off_chassis9-s2,
+// est_b2off_diagonal-s0, est_b2off_diagonal-s1, est_b2off_diagonal-s2,
+// est_b2off_lateral-s0, est_b2off_lateral-s1, est_b2off_lateral-s2,
+// est_b2off_radial-s0, est_b2off_radial-s1, est_b2off_radial-s2,
+// est_b2off_shooter1-s0, est_b2off_shooter1-s1, est_b2off_shooter1-s2,
+// est_b2on1_blackout-s0, est_b2on1_blackout-s1, est_b2on1_blackout-s2,
+// est_b2on1_camlat-s0, est_b2on1_camlat-s1, est_b2on1_camlat-s2,
+// est_b2on1_chassis9-s0, est_b2on1_chassis9-s1, est_b2on1_chassis9-s2,
+// est_b2on1_diagonal-s0, est_b2on1_diagonal-s1, est_b2on1_diagonal-s2,
+// est_b2on1_lateral-s0, est_b2on1_lateral-s1, est_b2on1_lateral-s2,
+// est_b2on1_radial-s0, est_b2on1_radial-s1, est_b2on1_radial-s2,
+// est_b2on1_shooter1-s0, est_b2on1_shooter1-s1, est_b2on1_shooter1-s2
 inline const std::map<std::string, std::map<std::string, double>> LIMITS{
     {"flat-speed0.5-diagonal-shooter0",
      {
@@ -43,6 +50,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.6096},  // 0.2922, 0.2777, 0.3048
          {"radius_m", 0.0384},        // 0.0188, 0.0192, 0.0187
          {"z_offset_m", 0.0200},      // 0.0018, 0.0015, 0.0015
+     }},
+    {"flat-speed0.5-diagonal-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0864},  // 0.0427, 0.0432, 0.0411
+         {"panel_m", 0.1096},         // 0.0548, 0.0547, 0.0531
+         {"center_m", 0.0938},        // 0.0451, 0.0469, 0.0447
+         {"center_along_m", 0.0724},  // 0.0353, 0.0362, 0.0328
+         {"center_across_m", 0.0692}, // 0.0305, 0.0346, 0.0334
+         {"velocity_m_s", 0.6872},    // 0.2949, 0.3436, 0.3342
+         {"yaw_rad", 0.2872},         // 0.1436, 0.1362, 0.1382
+         {"yaw_rate_rad_s", 0.8648},  // 0.4291, 0.3899, 0.4324
+         {"radius_m", 0.0200},        // 0.0065, 0.0061, 0.0058
+         {"z_offset_m", 0.0200},      // 0.0018, 0.0015, 0.0014
      }},
     {"flat-speed0.5-lateral-shooter0",
      {
@@ -76,6 +96,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0604},        // 0.0302, 0.0283, 0.0214, 0.0237
          {"z_offset_m", 0.0200},      // 0.0023, 0.0020, 0.0022, 0.0020
      }},
+    {"flat-speed0.5-lateral-shooter0-blackout-nonormals",
+     {
+         {"facing_panel_m", 0.0878},  // 0.0439, 0.0391, 0.0413
+         {"panel_m", 0.1244},         // 0.0622, 0.0542, 0.0554
+         {"center_m", 0.1018},        // 0.0509, 0.0451, 0.0448
+         {"center_along_m", 0.0708},  // 0.0354, 0.0302, 0.0342
+         {"center_across_m", 0.0796}, // 0.0398, 0.0345, 0.0355
+         {"velocity_m_s", 0.5810},    // 0.2905, 0.2667, 0.2838
+         {"yaw_rad", 0.3844},         // 0.1922, 0.1572, 0.1632
+         {"yaw_rate_rad_s", 1.2488},  // 0.6244, 0.5534, 0.5196
+         {"radius_m", 0.0200},        // 0.0072, 0.0062, 0.0061
+         {"z_offset_m", 0.0200},      // 0.0019, 0.0016, 0.0017
+     }},
     {"flat-speed0.5-lateral-shooter0-camlat0.03",
      {
          {"facing_panel_m", 0.1650},  // 0.0788, 0.0785, 0.0825
@@ -88,6 +121,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.6390},  // 0.3152, 0.3195, 0.3087
          {"radius_m", 0.0390},        // 0.0195, 0.0182, 0.0189
          {"z_offset_m", 0.0200},      // 0.0017, 0.0014, 0.0020
+     }},
+    {"flat-speed0.5-lateral-shooter0-camlat0.03-nonormals",
+     {
+         {"facing_panel_m", 0.0810},  // 0.0405, 0.0385, 0.0366
+         {"panel_m", 0.1132},         // 0.0566, 0.0480, 0.0493
+         {"center_m", 0.0884},        // 0.0442, 0.0397, 0.0411
+         {"center_along_m", 0.0646},  // 0.0315, 0.0323, 0.0283
+         {"center_across_m", 0.0754}, // 0.0377, 0.0299, 0.0324
+         {"velocity_m_s", 0.5662},    // 0.2722, 0.2831, 0.2652
+         {"yaw_rad", 0.3276},         // 0.1638, 0.1409, 0.1408
+         {"yaw_rate_rad_s", 0.9176},  // 0.4588, 0.4148, 0.4247
+         {"radius_m", 0.0200},        // 0.0056, 0.0062, 0.0059
+         {"z_offset_m", 0.0200},      // 0.0017, 0.0018, 0.0019
      }},
     {"flat-speed0.5-lateral-shooter0-chassis9",
      {
@@ -102,6 +148,32 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0496},        // 0.0248, 0.0248, 0.0196
          {"z_offset_m", 0.0200},      // 0.0019, 0.0021, 0.0017
      }},
+    {"flat-speed0.5-lateral-shooter0-chassis9-nonormals",
+     {
+         {"facing_panel_m", 0.0784},  // 0.0392, 0.0365, 0.0371
+         {"panel_m", 0.1072},         // 0.0536, 0.0518, 0.0527
+         {"center_m", 0.0850},        // 0.0425, 0.0407, 0.0424
+         {"center_along_m", 0.0628},  // 0.0314, 0.0303, 0.0309
+         {"center_across_m", 0.0684}, // 0.0342, 0.0332, 0.0328
+         {"velocity_m_s", 0.5706},    // 0.2770, 0.2853, 0.2509
+         {"yaw_rad", 0.3134},         // 0.1535, 0.1488, 0.1567
+         {"yaw_rate_rad_s", 0.9050},  // 0.4320, 0.4136, 0.4525
+         {"radius_m", 0.0200},        // 0.0056, 0.0051, 0.0059
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0015, 0.0016
+     }},
+    {"flat-speed0.5-lateral-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0808},  // 0.0387, 0.0381, 0.0404
+         {"panel_m", 0.1132},         // 0.0510, 0.0504, 0.0566
+         {"center_m", 0.0916},        // 0.0399, 0.0419, 0.0458
+         {"center_along_m", 0.0634},  // 0.0317, 0.0315, 0.0315
+         {"center_across_m", 0.0724}, // 0.0316, 0.0339, 0.0362
+         {"velocity_m_s", 0.5712},    // 0.2641, 0.2757, 0.2856
+         {"yaw_rad", 0.3282},         // 0.1475, 0.1324, 0.1641
+         {"yaw_rate_rad_s", 0.9318},  // 0.4230, 0.3937, 0.4659
+         {"radius_m", 0.0200},        // 0.0063, 0.0060, 0.0063
+         {"z_offset_m", 0.0200},      // 0.0011, 0.0015, 0.0018
+     }},
     {"flat-speed0.5-lateral-shooter1",
      {
          {"facing_panel_m", 0.1676},  // 0.0811, 0.0838, 0.0717
@@ -114,6 +186,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.6782},  // 0.3301, 0.3391, 0.3195
          {"radius_m", 0.0470},        // 0.0235, 0.0210, 0.0159
          {"z_offset_m", 0.0200},      // 0.0019, 0.0017, 0.0016
+     }},
+    {"flat-speed0.5-lateral-shooter1-nonormals",
+     {
+         {"facing_panel_m", 0.0832},  // 0.0369, 0.0416, 0.0358
+         {"panel_m", 0.1086},         // 0.0527, 0.0543, 0.0530
+         {"center_m", 0.0882},        // 0.0406, 0.0441, 0.0413
+         {"center_along_m", 0.0658},  // 0.0281, 0.0329, 0.0289
+         {"center_across_m", 0.0700}, // 0.0327, 0.0343, 0.0350
+         {"velocity_m_s", 0.5204},    // 0.2367, 0.2560, 0.2602
+         {"yaw_rad", 0.3260},         // 0.1401, 0.1630, 0.1547
+         {"yaw_rate_rad_s", 0.9128},  // 0.4240, 0.4458, 0.4564
+         {"radius_m", 0.0200},        // 0.0059, 0.0061, 0.0058
+         {"z_offset_m", 0.0200},      // 0.0018, 0.0013, 0.0018
      }},
     {"flat-speed0.5-radial-shooter0",
      {
@@ -128,6 +213,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0466},        // 0.0231, 0.0233, 0.0203
          {"z_offset_m", 0.0200},      // 0.0025, 0.0019, 0.0027
      }},
+    {"flat-speed0.5-radial-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.1084},  // 0.0495, 0.0490, 0.0542
+         {"panel_m", 0.1244},         // 0.0601, 0.0566, 0.0622
+         {"center_m", 0.1146},        // 0.0535, 0.0520, 0.0573
+         {"center_along_m", 0.1012},  // 0.0481, 0.0459, 0.0506
+         {"center_across_m", 0.0588}, // 0.0288, 0.0294, 0.0289
+         {"velocity_m_s", 0.7520},    // 0.3615, 0.3718, 0.3760
+         {"yaw_rad", 0.2972},         // 0.1486, 0.1336, 0.1337
+         {"yaw_rate_rad_s", 0.8298},  // 0.4130, 0.4100, 0.4149
+         {"radius_m", 0.0200},        // 0.0077, 0.0071, 0.0068
+         {"z_offset_m", 0.0200},      // 0.0017, 0.0018, 0.0018
+     }},
     {"flat-speed1-diagonal-shooter0",
      {
          {"facing_panel_m", 0.2310},  // 0.1077, 0.1126, 0.1155
@@ -140,6 +238,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.6608},  // 0.3211, 0.3304, 0.3275
          {"radius_m", 0.0390},        // 0.0139, 0.0195, 0.0191
          {"z_offset_m", 0.0200},      // 0.0016, 0.0019, 0.0026
+     }},
+    {"flat-speed1-diagonal-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.1424},  // 0.0712, 0.0649, 0.0650
+         {"panel_m", 0.1604},         // 0.0778, 0.0714, 0.0802
+         {"center_m", 0.1538},        // 0.0762, 0.0687, 0.0769
+         {"center_along_m", 0.1246},  // 0.0623, 0.0530, 0.0559
+         {"center_across_m", 0.1000}, // 0.0444, 0.0459, 0.0500
+         {"velocity_m_s", 1.5316},    // 0.7588, 0.7356, 0.7658
+         {"yaw_rad", 0.3052},         // 0.1350, 0.1314, 0.1526
+         {"yaw_rate_rad_s", 0.9762},  // 0.4200, 0.4227, 0.4881
+         {"radius_m", 0.0200},        // 0.0061, 0.0061, 0.0072
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0017, 0.0015
      }},
     {"flat-speed1-lateral-shooter0",
      {
@@ -173,6 +284,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.1200},        // 0.0282, 0.0276, 0.0300, 0.0600
          {"z_offset_m", 0.0200},      // 0.0018, 0.0016, 0.0015, 0.0024
      }},
+    {"flat-speed1-lateral-shooter0-blackout-nonormals",
+     {
+         {"facing_panel_m", 0.1702},  // 0.0785, 0.0681, 0.0851
+         {"panel_m", 0.2052},         // 0.0885, 0.0779, 0.1026
+         {"center_m", 0.1890},        // 0.0847, 0.0696, 0.0945
+         {"center_along_m", 0.1286},  // 0.0595, 0.0518, 0.0643
+         {"center_across_m", 0.1252}, // 0.0575, 0.0483, 0.0626
+         {"velocity_m_s", 1.7478},    // 0.8152, 0.7250, 0.8739
+         {"yaw_rad", 0.4526},         // 0.1716, 0.1740, 0.2263
+         {"yaw_rate_rad_s", 1.6680},  // 0.6175, 0.5663, 0.8340
+         {"radius_m", 0.0210},        // 0.0094, 0.0075, 0.0105
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0016, 0.0015
+     }},
     {"flat-speed1-lateral-shooter0-camlat0.03",
      {
          {"facing_panel_m", 0.2254},  // 0.0983, 0.1127, 0.1018
@@ -185,6 +309,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.9110},  // 0.3461, 0.4555, 0.3753
          {"radius_m", 0.0544},        // 0.0207, 0.0272, 0.0242
          {"z_offset_m", 0.0200},      // 0.0014, 0.0018, 0.0016
+     }},
+    {"flat-speed1-lateral-shooter0-camlat0.03-nonormals",
+     {
+         {"facing_panel_m", 0.1378},  // 0.0637, 0.0679, 0.0689
+         {"panel_m", 0.1580},         // 0.0686, 0.0713, 0.0790
+         {"center_m", 0.1462},        // 0.0674, 0.0686, 0.0731
+         {"center_along_m", 0.1126},  // 0.0495, 0.0532, 0.0563
+         {"center_across_m", 0.1014}, // 0.0429, 0.0404, 0.0507
+         {"velocity_m_s", 1.3918},    // 0.6959, 0.6741, 0.6639
+         {"yaw_rad", 0.3160},         // 0.1365, 0.1500, 0.1580
+         {"yaw_rate_rad_s", 1.0166},  // 0.4200, 0.4482, 0.5083
+         {"radius_m", 0.0200},        // 0.0063, 0.0063, 0.0068
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0016, 0.0018
      }},
     {"flat-speed1-lateral-shooter0-chassis9",
      {
@@ -199,6 +336,32 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0340},        // 0.0170, 0.0149, 0.0133
          {"z_offset_m", 0.0200},      // 0.0021, 0.0018, 0.0020
      }},
+    {"flat-speed1-lateral-shooter0-chassis9-nonormals",
+     {
+         {"facing_panel_m", 0.1376},  // 0.0636, 0.0613, 0.0688
+         {"panel_m", 0.1492},         // 0.0673, 0.0694, 0.0746
+         {"center_m", 0.1386},        // 0.0645, 0.0660, 0.0693
+         {"center_along_m", 0.1144},  // 0.0495, 0.0502, 0.0572
+         {"center_across_m", 0.0960}, // 0.0446, 0.0426, 0.0480
+         {"velocity_m_s", 1.3858},    // 0.6544, 0.6929, 0.6614
+         {"yaw_rad", 0.3300},         // 0.1402, 0.1459, 0.1650
+         {"yaw_rate_rad_s", 1.0268},  // 0.4562, 0.4328, 0.5134
+         {"radius_m", 0.0200},        // 0.0064, 0.0062, 0.0062
+         {"z_offset_m", 0.0200},      // 0.0021, 0.0016, 0.0015
+     }},
+    {"flat-speed1-lateral-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.1424},  // 0.0632, 0.0628, 0.0712
+         {"panel_m", 0.1590},         // 0.0763, 0.0722, 0.0795
+         {"center_m", 0.1544},        // 0.0698, 0.0691, 0.0772
+         {"center_along_m", 0.1136},  // 0.0556, 0.0502, 0.0568
+         {"center_across_m", 0.1034}, // 0.0517, 0.0454, 0.0485
+         {"velocity_m_s", 1.4686},    // 0.6897, 0.6698, 0.7343
+         {"yaw_rad", 0.3508},         // 0.1754, 0.1459, 0.1475
+         {"yaw_rate_rad_s", 1.0748},  // 0.5374, 0.4426, 0.4436
+         {"radius_m", 0.0200},        // 0.0069, 0.0058, 0.0066
+         {"z_offset_m", 0.0200},      // 0.0018, 0.0018, 0.0016
+     }},
     {"flat-speed1-lateral-shooter1",
      {
          {"facing_panel_m", 0.2336},  // 0.1142, 0.1168, 0.1119
@@ -211,6 +374,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.9048},  // 0.3506, 0.4524, 0.3813
          {"radius_m", 0.0432},        // 0.0216, 0.0208, 0.0200
          {"z_offset_m", 0.0200},      // 0.0015, 0.0021, 0.0020
+     }},
+    {"flat-speed1-lateral-shooter1-nonormals",
+     {
+         {"facing_panel_m", 0.1312},  // 0.0646, 0.0656, 0.0654
+         {"panel_m", 0.1610},         // 0.0754, 0.0738, 0.0805
+         {"center_m", 0.1508},        // 0.0695, 0.0716, 0.0754
+         {"center_along_m", 0.1034},  // 0.0514, 0.0517, 0.0506
+         {"center_across_m", 0.1036}, // 0.0486, 0.0471, 0.0518
+         {"velocity_m_s", 1.4566},    // 0.7210, 0.7283, 0.6893
+         {"yaw_rad", 0.3212},         // 0.1584, 0.1395, 0.1606
+         {"yaw_rate_rad_s", 1.0178},  // 0.4777, 0.4358, 0.5089
+         {"radius_m", 0.0200},        // 0.0059, 0.0063, 0.0064
+         {"z_offset_m", 0.0200},      // 0.0017, 0.0017, 0.0015
      }},
     {"flat-speed1-radial-shooter0",
      {
@@ -225,6 +401,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0518},        // 0.0250, 0.0259, 0.0250
          {"z_offset_m", 0.0200},      // 0.0033, 0.0017, 0.0024
      }},
+    {"flat-speed1-radial-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.1686},  // 0.0843, 0.0733, 0.0702
+         {"panel_m", 0.1728},         // 0.0847, 0.0864, 0.0797
+         {"center_m", 0.1646},        // 0.0823, 0.0789, 0.0755
+         {"center_along_m", 0.1616},  // 0.0808, 0.0768, 0.0718
+         {"center_across_m", 0.0638}, // 0.0304, 0.0319, 0.0316
+         {"velocity_m_s", 1.5894},    // 0.7862, 0.7947, 0.7885
+         {"yaw_rad", 0.2984},         // 0.1486, 0.1470, 0.1492
+         {"yaw_rate_rad_s", 0.8566},  // 0.4070, 0.4283, 0.4142
+         {"radius_m", 0.0200},        // 0.0067, 0.0066, 0.0073
+         {"z_offset_m", 0.0200},      // 0.0022, 0.0023, 0.0017
+     }},
     {"flat-speed2-diagonal-shooter0",
      {
          {"facing_panel_m", 0.3376},  // 0.1592, 0.1643, 0.1688
@@ -237,6 +426,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.6312},  // 0.2982, 0.2987, 0.3156
          {"radius_m", 0.0344},        // 0.0172, 0.0137, 0.0128
          {"z_offset_m", 0.0200},      // 0.0015, 0.0015, 0.0020
+     }},
+    {"flat-speed2-diagonal-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.2782},  // 0.1285, 0.1328, 0.1391
+         {"panel_m", 0.2736},         // 0.1263, 0.1312, 0.1368
+         {"center_m", 0.2728},        // 0.1250, 0.1306, 0.1364
+         {"center_along_m", 0.2628},  // 0.1234, 0.1272, 0.1314
+         {"center_across_m", 0.1350}, // 0.0626, 0.0675, 0.0608
+         {"velocity_m_s", 2.3252},    // 1.1437, 1.1252, 1.1626
+         {"yaw_rad", 0.3406},         // 0.1455, 0.1703, 0.1460
+         {"yaw_rate_rad_s", 1.1272},  // 0.4999, 0.5636, 0.4787
+         {"radius_m", 0.0200},        // 0.0077, 0.0077, 0.0070
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0019, 0.0015
      }},
     {"flat-speed2-lateral-shooter0",
      {
@@ -270,6 +472,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0912},        // 0.0252, 0.0192, 0.0456, 0.0381
          {"z_offset_m", 0.0200},      // 0.0020, 0.0024, 0.0019, 0.0021
      }},
+    {"flat-speed2-lateral-shooter0-blackout-nonormals",
+     {
+         {"facing_panel_m", 0.2186},  // 0.0999, 0.1093, 0.1036
+         {"panel_m", 0.2418},         // 0.1057, 0.1209, 0.1186
+         {"center_m", 0.2266},        // 0.1018, 0.1133, 0.1095
+         {"center_along_m", 0.1722},  // 0.0846, 0.0861, 0.0855
+         {"center_across_m", 0.1642}, // 0.0657, 0.0821, 0.0689
+         {"velocity_m_s", 2.1152},    // 0.9417, 1.0576, 0.9929
+         {"yaw_rad", 0.4890},         // 0.2130, 0.2242, 0.2445
+         {"yaw_rate_rad_s", 2.4292},  // 0.8270, 1.2146, 1.0028
+         {"radius_m", 0.0308},        // 0.0093, 0.0154, 0.0112
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0018, 0.0018
+     }},
     {"flat-speed2-lateral-shooter0-camlat0.03",
      {
          {"facing_panel_m", 0.2468},  // 0.1139, 0.1170, 0.1234
@@ -282,6 +497,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.6802},  // 0.3094, 0.3220, 0.3401
          {"radius_m", 0.0372},        // 0.0168, 0.0180, 0.0186
          {"z_offset_m", 0.0200},      // 0.0019, 0.0023, 0.0016
+     }},
+    {"flat-speed2-lateral-shooter0-camlat0.03-nonormals",
+     {
+         {"facing_panel_m", 0.1982},  // 0.0989, 0.0991, 0.0988
+         {"panel_m", 0.2110},         // 0.1004, 0.1055, 0.1038
+         {"center_m", 0.2058},        // 0.0994, 0.1029, 0.1024
+         {"center_along_m", 0.1792},  // 0.0880, 0.0896, 0.0880
+         {"center_across_m", 0.1280}, // 0.0592, 0.0640, 0.0596
+         {"velocity_m_s", 1.9186},    // 0.9531, 0.9593, 0.9508
+         {"yaw_rad", 0.3306},         // 0.1461, 0.1653, 0.1501
+         {"yaw_rate_rad_s", 1.0396},  // 0.4911, 0.5198, 0.4791
+         {"radius_m", 0.0200},        // 0.0074, 0.0075, 0.0077
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0016, 0.0016
      }},
     {"flat-speed2-lateral-shooter0-chassis9",
      {
@@ -296,6 +524,45 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0342},        // 0.0170, 0.0132, 0.0171
          {"z_offset_m", 0.0200},      // 0.0016, 0.0019, 0.0016
      }},
+    {"flat-speed2-lateral-shooter0-chassis9-nonormals",
+     {
+         {"facing_panel_m", 0.1992},  // 0.0982, 0.0954, 0.0996
+         {"panel_m", 0.2064},         // 0.1027, 0.1004, 0.1032
+         {"center_m", 0.2036},        // 0.1010, 0.0983, 0.1018
+         {"center_along_m", 0.1808},  // 0.0868, 0.0850, 0.0904
+         {"center_across_m", 0.1260}, // 0.0591, 0.0593, 0.0630
+         {"velocity_m_s", 1.9462},    // 0.9731, 0.9712, 0.9490
+         {"yaw_rad", 0.3196},         // 0.1598, 0.1505, 0.1509
+         {"yaw_rate_rad_s", 1.0344},  // 0.5172, 0.4798, 0.4813
+         {"radius_m", 0.0200},        // 0.0079, 0.0074, 0.0072
+         {"z_offset_m", 0.0200},      // 0.0021, 0.0016, 0.0016
+     }},
+    {"flat-speed2-lateral-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.1988},  // 0.0981, 0.0931, 0.0994
+         {"panel_m", 0.2006},         // 0.1003, 0.0984, 0.1001
+         {"center_m", 0.1974},        // 0.0987, 0.0976, 0.0987
+         {"center_along_m", 0.1736},  // 0.0868, 0.0828, 0.0842
+         {"center_across_m", 0.1238}, // 0.0584, 0.0619, 0.0587
+         {"velocity_m_s", 1.8910},    // 0.9394, 0.9436, 0.9455
+         {"yaw_rad", 0.3524},         // 0.1635, 0.1550, 0.1762
+         {"yaw_rate_rad_s", 1.0790},  // 0.5395, 0.4976, 0.5188
+         {"radius_m", 0.0200},        // 0.0081, 0.0083, 0.0075
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0016, 0.0018
+     }},
+    {"flat-speed2-lateral-shooter0-px2",
+     {
+         {"facing_panel_m", 0.2064},  // 0.0978, 0.0969, 0.1032
+         {"panel_m", 0.2150},         // 0.1034, 0.0984, 0.1075
+         {"center_m", 0.2126},        // 0.1012, 0.0977, 0.1063
+         {"center_along_m", 0.1872},  // 0.0875, 0.0857, 0.0936
+         {"center_across_m", 0.1226}, // 0.0575, 0.0573, 0.0613
+         {"velocity_m_s", 1.9282},    // 0.9641, 0.9552, 0.9496
+         {"yaw_rad", 0.2826},         // 0.1413, 0.1305, 0.1361
+         {"yaw_rate_rad_s", 1.0746},  // 0.5373, 0.5012, 0.5276
+         {"radius_m", 0.0200},        // 0.0076, 0.0075, 0.0079
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0017, 0.0016
+     }},
     {"flat-speed2-lateral-shooter1",
      {
          {"facing_panel_m", 0.2784},  // 0.1305, 0.1392, 0.1331
@@ -308,6 +575,32 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.8116},  // 0.3841, 0.4058, 0.3572
          {"radius_m", 0.0428},        // 0.0165, 0.0214, 0.0193
          {"z_offset_m", 0.0200},      // 0.0023, 0.0032, 0.0015
+     }},
+    {"flat-speed2-lateral-shooter1-nonormals",
+     {
+         {"facing_panel_m", 0.2106},  // 0.0978, 0.1053, 0.1009
+         {"panel_m", 0.2212},         // 0.1038, 0.1106, 0.1058
+         {"center_m", 0.2160},        // 0.1011, 0.1080, 0.1046
+         {"center_along_m", 0.1908},  // 0.0864, 0.0954, 0.0889
+         {"center_across_m", 0.1284}, // 0.0632, 0.0604, 0.0642
+         {"velocity_m_s", 1.9140},    // 0.9514, 0.9570, 0.9535
+         {"yaw_rad", 0.3356},         // 0.1678, 0.1665, 0.1543
+         {"yaw_rate_rad_s", 1.0732},  // 0.5366, 0.5353, 0.5072
+         {"radius_m", 0.0200},        // 0.0078, 0.0081, 0.0079
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0017, 0.0019
+     }},
+    {"flat-speed2-lateral-shooter1-px2",
+     {
+         {"facing_panel_m", 0.2190},  // 0.0960, 0.1005, 0.1095
+         {"panel_m", 0.2222},         // 0.1049, 0.1021, 0.1111
+         {"center_m", 0.2210},        // 0.1020, 0.1007, 0.1105
+         {"center_along_m", 0.1962},  // 0.0847, 0.0882, 0.0981
+         {"center_across_m", 0.1342}, // 0.0671, 0.0600, 0.0627
+         {"velocity_m_s", 1.9734},    // 0.9737, 0.9632, 0.9867
+         {"yaw_rad", 0.3166},         // 0.1583, 0.1379, 0.1549
+         {"yaw_rate_rad_s", 1.1712},  // 0.5856, 0.5333, 0.5796
+         {"radius_m", 0.0200},        // 0.0081, 0.0078, 0.0074
+         {"z_offset_m", 0.0200},      // 0.0018, 0.0014, 0.0018
      }},
     {"flat-speed2-radial-shooter0",
      {
@@ -322,6 +615,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0344},        // 0.0134, 0.0146, 0.0172
          {"z_offset_m", 0.0200},      // 0.0033, 0.0023, 0.0018
      }},
+    {"flat-speed2-radial-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.3544},  // 0.1763, 0.1630, 0.1772
+         {"panel_m", 0.3536},         // 0.1768, 0.1662, 0.1752
+         {"center_m", 0.3528},        // 0.1764, 0.1661, 0.1752
+         {"center_along_m", 0.3500},  // 0.1750, 0.1633, 0.1747
+         {"center_across_m", 0.0676}, // 0.0320, 0.0338, 0.0288
+         {"velocity_m_s", 2.8386},    // 1.3981, 1.3954, 1.4193
+         {"yaw_rad", 0.3278},         // 0.1536, 0.1639, 0.1345
+         {"yaw_rate_rad_s", 0.9234},  // 0.4580, 0.4617, 0.3885
+         {"radius_m", 0.0200},        // 0.0077, 0.0076, 0.0060
+         {"z_offset_m", 0.0200},      // 0.0019, 0.0020, 0.0019
+     }},
     {"flat-speed4-diagonal-shooter0",
      {
          {"facing_panel_m", 0.4822},  // 0.2411, 0.2023, 0.2114
@@ -334,6 +640,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.8560},  // 0.4280, 0.3675, 0.3723
          {"radius_m", 0.1336},        // 0.0668, 0.0333, 0.0449
          {"z_offset_m", 0.0200},      // 0.0026, 0.0021, 0.0023
+     }},
+    {"flat-speed4-diagonal-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.3272},  // 0.1632, 0.1600, 0.1636
+         {"panel_m", 0.3310},         // 0.1605, 0.1594, 0.1655
+         {"center_m", 0.3272},        // 0.1599, 0.1588, 0.1636
+         {"center_along_m", 0.3178},  // 0.1556, 0.1544, 0.1589
+         {"center_across_m", 0.1576}, // 0.0780, 0.0738, 0.0788
+         {"velocity_m_s", 2.6206},    // 1.2875, 1.2497, 1.3103
+         {"yaw_rad", 0.3524},         // 0.1577, 0.1621, 0.1762
+         {"yaw_rate_rad_s", 1.1510},  // 0.5328, 0.5755, 0.5260
+         {"radius_m", 0.0200},        // 0.0097, 0.0097, 0.0100
+         {"z_offset_m", 0.0200},      // 0.0014, 0.0017, 0.0016
      }},
     {"flat-speed4-lateral-shooter0",
      {
@@ -367,6 +686,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.1244},        // 0.0385, 0.0349, 0.0519, 0.0622
          {"z_offset_m", 0.0200},      // 0.0022, 0.0019, 0.0023, 0.0027
      }},
+    {"flat-speed4-lateral-shooter0-blackout-nonormals",
+     {
+         {"facing_panel_m", 0.2126},  // 0.0968, 0.1063, 0.1028
+         {"panel_m", 0.2390},         // 0.1105, 0.1195, 0.1111
+         {"center_m", 0.2188},        // 0.1057, 0.1094, 0.1084
+         {"center_along_m", 0.1890},  // 0.0802, 0.0945, 0.0906
+         {"center_across_m", 0.1576}, // 0.0782, 0.0788, 0.0711
+         {"velocity_m_s", 1.9440},    // 0.9645, 0.9547, 0.9720
+         {"yaw_rad", 0.4938},         // 0.2140, 0.2469, 0.2021
+         {"yaw_rate_rad_s", 1.9648},  // 0.9725, 0.9824, 0.7688
+         {"radius_m", 0.0286},        // 0.0130, 0.0143, 0.0123
+         {"z_offset_m", 0.0200},      // 0.0021, 0.0017, 0.0021
+     }},
     {"flat-speed4-lateral-shooter0-camlat0.03",
      {
          {"facing_panel_m", 0.5294},  // 0.2108, 0.2647, 0.1292
@@ -379,6 +711,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 1.3312},  // 0.4120, 0.6656, 0.3197
          {"radius_m", 0.1720},        // 0.0722, 0.0860, 0.0279
          {"z_offset_m", 0.0200},      // 0.0027, 0.0030, 0.0022
+     }},
+    {"flat-speed4-lateral-shooter0-camlat0.03-nonormals",
+     {
+         {"facing_panel_m", 0.1860},  // 0.0930, 0.0905, 0.0900
+         {"panel_m", 0.2176},         // 0.1088, 0.1049, 0.0989
+         {"center_m", 0.2096},        // 0.1048, 0.1030, 0.0954
+         {"center_along_m", 0.1630},  // 0.0815, 0.0791, 0.0790
+         {"center_across_m", 0.1536}, // 0.0768, 0.0742, 0.0725
+         {"velocity_m_s", 1.8588},    // 0.9294, 0.9158, 0.8988
+         {"yaw_rad", 0.3860},         // 0.1930, 0.1743, 0.1847
+         {"yaw_rate_rad_s", 1.2648},  // 0.6324, 0.5840, 0.6161
+         {"radius_m", 0.0258},        // 0.0123, 0.0129, 0.0118
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0022, 0.0017
      }},
     {"flat-speed4-lateral-shooter0-chassis9",
      {
@@ -393,6 +738,32 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.1426},        // 0.0707, 0.0477, 0.0713
          {"z_offset_m", 0.0200},      // 0.0030, 0.0023, 0.0028
      }},
+    {"flat-speed4-lateral-shooter0-chassis9-nonormals",
+     {
+         {"facing_panel_m", 0.1846},  // 0.0914, 0.0923, 0.0873
+         {"panel_m", 0.2088},         // 0.1044, 0.1030, 0.0955
+         {"center_m", 0.2032},        // 0.1016, 0.1000, 0.0936
+         {"center_along_m", 0.1688},  // 0.0827, 0.0844, 0.0775
+         {"center_across_m", 0.1418}, // 0.0709, 0.0649, 0.0681
+         {"velocity_m_s", 1.8372},    // 0.9186, 0.9061, 0.8763
+         {"yaw_rad", 0.3354},         // 0.1663, 0.1639, 0.1677
+         {"yaw_rate_rad_s", 1.1408},  // 0.5704, 0.5607, 0.5688
+         {"radius_m", 0.0252},        // 0.0114, 0.0113, 0.0126
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0015, 0.0016
+     }},
+    {"flat-speed4-lateral-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.1894},  // 0.0937, 0.0891, 0.0947
+         {"panel_m", 0.2112},         // 0.1055, 0.1018, 0.1056
+         {"center_m", 0.2082},        // 0.1019, 0.0988, 0.1041
+         {"center_along_m", 0.1780},  // 0.0854, 0.0801, 0.0890
+         {"center_across_m", 0.1440}, // 0.0671, 0.0688, 0.0720
+         {"velocity_m_s", 1.8312},    // 0.9019, 0.9082, 0.9156
+         {"yaw_rad", 0.3646},         // 0.1823, 0.1652, 0.1776
+         {"yaw_rate_rad_s", 1.1996},  // 0.5820, 0.5747, 0.5998
+         {"radius_m", 0.0248},        // 0.0118, 0.0124, 0.0119
+         {"z_offset_m", 0.0200},      // 0.0018, 0.0015, 0.0019
+     }},
     {"flat-speed4-lateral-shooter1",
      {
          {"facing_panel_m", 0.3976},  // 0.1988, 0.1601, 0.1883
@@ -405,6 +776,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.9128},  // 0.4564, 0.3733, 0.4412
          {"radius_m", 0.1456},        // 0.0711, 0.0602, 0.0728
          {"z_offset_m", 0.0200},      // 0.0032, 0.0019, 0.0029
+     }},
+    {"flat-speed4-lateral-shooter1-nonormals",
+     {
+         {"facing_panel_m", 0.2156},  // 0.1078, 0.1023, 0.0996
+         {"panel_m", 0.2298},         // 0.1149, 0.1070, 0.1089
+         {"center_m", 0.2242},        // 0.1121, 0.1052, 0.1067
+         {"center_along_m", 0.2010},  // 0.1005, 0.0958, 0.0962
+         {"center_across_m", 0.1362}, // 0.0680, 0.0681, 0.0652
+         {"velocity_m_s", 1.9104},    // 0.9552, 0.9353, 0.9287
+         {"yaw_rad", 0.3638},         // 0.1819, 0.1723, 0.1760
+         {"yaw_rate_rad_s", 1.1732},  // 0.5865, 0.5866, 0.5782
+         {"radius_m", 0.0230},        // 0.0115, 0.0112, 0.0111
+         {"z_offset_m", 0.0200},      // 0.0020, 0.0019, 0.0018
      }},
     {"flat-speed4-radial-shooter0",
      {
@@ -419,6 +803,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.1232},        // 0.0219, 0.0429, 0.0616
          {"z_offset_m", 0.0200},      // 0.0023, 0.0027, 0.0035
      }},
+    {"flat-speed4-radial-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.4806},  // 0.2399, 0.2261, 0.2403
+         {"panel_m", 0.4818},         // 0.2382, 0.2250, 0.2409
+         {"center_m", 0.4764},        // 0.2382, 0.2237, 0.2382
+         {"center_along_m", 0.4730},  // 0.2365, 0.2226, 0.2363
+         {"center_across_m", 0.0800}, // 0.0371, 0.0377, 0.0400
+         {"velocity_m_s", 3.3192},    // 1.6529, 1.6056, 1.6596
+         {"yaw_rad", 0.3868},         // 0.1714, 0.1720, 0.1934
+         {"yaw_rate_rad_s", 1.0532},  // 0.4733, 0.4619, 0.5266
+         {"radius_m", 0.0200},        // 0.0079, 0.0079, 0.0076
+         {"z_offset_m", 0.0200},      // 0.0018, 0.0020, 0.0020
+     }},
     {"flat-stationary-diagonal-shooter0",
      {
          {"facing_panel_m", 0.0200},  // 0.0070, 0.0074, 0.0073
@@ -431,6 +828,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
          {"radius_m", 0.0400},        // 0.0180, 0.0195, 0.0200
          {"z_offset_m", 0.0200},      // 0.0057, 0.0024, 0.0053
+     }},
+    {"flat-stationary-diagonal-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0090, 0.0077, 0.0075
+         {"panel_m", 0.0550},         // 0.0208, 0.0275, 0.0262
+         {"center_m", 0.0466},        // 0.0156, 0.0233, 0.0214
+         {"center_along_m", 0.0448},  // 0.0149, 0.0224, 0.0209
+         {"center_across_m", 0.0200}, // 0.0060, 0.0065, 0.0059
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0300},         // 0.0146, 0.0149, 0.0150
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0462},        // 0.0203, 0.0230, 0.0231
+         {"z_offset_m", 0.0200},      // 0.0012, 0.0036, 0.0022
      }},
     {"flat-stationary-lateral-shooter0",
      {
@@ -464,6 +874,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0508},        // 0.0180, 0.0180, 0.0254, 0.0181
          {"z_offset_m", 0.0200},      // 0.0068, 0.0033, 0.0068, 0.0075
      }},
+    {"flat-stationary-lateral-shooter0-blackout-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0082, 0.0078, 0.0089
+         {"panel_m", 0.0430},         // 0.0174, 0.0199, 0.0215
+         {"center_m", 0.0324},        // 0.0109, 0.0138, 0.0162
+         {"center_along_m", 0.0300},  // 0.0095, 0.0125, 0.0150
+         {"center_across_m", 0.0200}, // 0.0059, 0.0060, 0.0062
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0300},         // 0.0149, 0.0149, 0.0150
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
+         {"z_offset_m", 0.0200},      // 0.0028, 0.0039, 0.0033
+     }},
     {"flat-stationary-lateral-shooter0-camlat0.03",
      {
          {"facing_panel_m", 0.0200},  // 0.0079, 0.0075, 0.0071
@@ -476,6 +899,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
          {"radius_m", 0.0370},        // 0.0180, 0.0185, 0.0180
          {"z_offset_m", 0.0262},      // 0.0131, 0.0061, 0.0015
+     }},
+    {"flat-stationary-lateral-shooter0-camlat0.03-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0077, 0.0081, 0.0069
+         {"panel_m", 0.0478},         // 0.0219, 0.0233, 0.0239
+         {"center_m", 0.0380},        // 0.0165, 0.0184, 0.0190
+         {"center_along_m", 0.0362},  // 0.0150, 0.0181, 0.0178
+         {"center_across_m", 0.0200}, // 0.0057, 0.0051, 0.0056
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0298},         // 0.0149, 0.0146, 0.0148
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
+         {"z_offset_m", 0.0200},      // 0.0051, 0.0014, 0.0041
      }},
     {"flat-stationary-lateral-shooter0-chassis9",
      {
@@ -490,6 +926,45 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0410},        // 0.0197, 0.0195, 0.0205
          {"z_offset_m", 0.0230},      // 0.0115, 0.0115, 0.0029
      }},
+    {"flat-stationary-lateral-shooter0-chassis9-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0076, 0.0072, 0.0066
+         {"panel_m", 0.0484},         // 0.0242, 0.0219, 0.0205
+         {"center_m", 0.0388},        // 0.0194, 0.0157, 0.0150
+         {"center_along_m", 0.0366},  // 0.0183, 0.0133, 0.0142
+         {"center_across_m", 0.0200}, // 0.0060, 0.0060, 0.0059
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0298},         // 0.0149, 0.0147, 0.0147
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
+         {"z_offset_m", 0.0200},      // 0.0040, 0.0069, 0.0028
+     }},
+    {"flat-stationary-lateral-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0096, 0.0088, 0.0079
+         {"panel_m", 0.0654},         // 0.0234, 0.0175, 0.0327
+         {"center_m", 0.0522},        // 0.0183, 0.0111, 0.0261
+         {"center_along_m", 0.0384},  // 0.0174, 0.0099, 0.0192
+         {"center_across_m", 0.0200}, // 0.0062, 0.0058, 0.0062
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0304},         // 0.0149, 0.0149, 0.0152
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0418},        // 0.0203, 0.0203, 0.0209
+         {"z_offset_m", 0.0348},      // 0.0015, 0.0022, 0.0174
+     }},
+    {"flat-stationary-lateral-shooter0-px2",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0096, 0.0067, 0.0080
+         {"panel_m", 0.0496},         // 0.0229, 0.0197, 0.0248
+         {"center_m", 0.0378},        // 0.0165, 0.0139, 0.0189
+         {"center_along_m", 0.0332},  // 0.0136, 0.0132, 0.0166
+         {"center_across_m", 0.0200}, // 0.0056, 0.0063, 0.0061
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0302},         // 0.0147, 0.0150, 0.0151
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
+         {"z_offset_m", 0.0200},      // 0.0077, 0.0012, 0.0079
+     }},
     {"flat-stationary-lateral-shooter1",
      {
          {"facing_panel_m", 0.0302},  // 0.0128, 0.0136, 0.0151
@@ -502,6 +977,32 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
          {"radius_m", 0.1444},        // 0.0722, 0.0722, 0.0722
          {"z_offset_m", 0.0200},      // 0.0022, 0.0047, 0.0016
+     }},
+    {"flat-stationary-lateral-shooter1-nonormals",
+     {
+         {"facing_panel_m", 0.0224},  // 0.0106, 0.0112, 0.0110
+         {"panel_m", 0.1824},         // 0.0912, 0.0909, 0.0898
+         {"center_m", 0.1782},        // 0.0890, 0.0891, 0.0876
+         {"center_along_m", 0.1636},  // 0.0809, 0.0818, 0.0808
+         {"center_across_m", 0.0914}, // 0.0457, 0.0457, 0.0438
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.3842},         // 0.1897, 0.1921, 0.1884
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1474},        // 0.0737, 0.0737, 0.0737
+         {"z_offset_m", 0.0200},      // 0.0034, 0.0050, 0.0030
+     }},
+    {"flat-stationary-lateral-shooter1-px2",
+     {
+         {"facing_panel_m", 0.0224},  // 0.0110, 0.0110, 0.0112
+         {"panel_m", 0.1768},         // 0.0871, 0.0884, 0.0875
+         {"center_m", 0.1728},        // 0.0857, 0.0864, 0.0850
+         {"center_along_m", 0.1612},  // 0.0795, 0.0790, 0.0806
+         {"center_across_m", 0.0822}, // 0.0411, 0.0407, 0.0407
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.3358},         // 0.1679, 0.1616, 0.1587
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1474},        // 0.0737, 0.0737, 0.0737
+         {"z_offset_m", 0.0200},      // 0.0035, 0.0020, 0.0026
      }},
     {"flat-stationary-radial-shooter0",
      {
@@ -516,18 +1017,44 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0406},        // 0.0203, 0.0197, 0.0188
          {"z_offset_m", 0.0306},      // 0.0153, 0.0043, 0.0009
      }},
+    {"flat-stationary-radial-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0226},  // 0.0113, 0.0096, 0.0087
+         {"panel_m", 0.0546},         // 0.0273, 0.0234, 0.0219
+         {"center_m", 0.0444},        // 0.0222, 0.0166, 0.0168
+         {"center_along_m", 0.0386},  // 0.0193, 0.0158, 0.0160
+         {"center_across_m", 0.0200}, // 0.0055, 0.0057, 0.0055
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0264},         // 0.0132, 0.0132, 0.0131
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0440},        // 0.0220, 0.0206, 0.0203
+         {"z_offset_m", 0.0200},      // 0.0091, 0.0043, 0.0024
+     }},
     {"flat-stationary10-diagonal-shooter0",
      {
          {"facing_panel_m", 0.0200},  // 0.0067, 0.0091, 0.0079
          {"panel_m", 0.1442},         // 0.0700, 0.0721, 0.0713
          {"center_m", 0.1184},        // 0.0583, 0.0592, 0.0585
-         {"center_along_m", 0.0466},  // 0.0233, 0.0194, 0.0206
+         {"center_along_m", 0.0466},  // 0.0233, 0.0194, 0.0205
          {"center_across_m", 0.1090}, // 0.0542, 0.0545, 0.0539
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
          {"yaw_rad", 0.4112},         // 0.2056, 0.2055, 0.2054
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
          {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
          {"z_offset_m", 0.0324},      // 0.0033, 0.0162, 0.0134
+     }},
+    {"flat-stationary10-diagonal-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0071, 0.0072, 0.0082
+         {"panel_m", 0.1412},         // 0.0686, 0.0706, 0.0682
+         {"center_m", 0.1172},        // 0.0567, 0.0586, 0.0559
+         {"center_along_m", 0.0454},  // 0.0194, 0.0227, 0.0174
+         {"center_across_m", 0.1098}, // 0.0543, 0.0549, 0.0541
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.4112},         // 0.2055, 0.2056, 0.2053
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
+         {"z_offset_m", 0.0200},      // 0.0013, 0.0083, 0.0045
      }},
     {"flat-stationary10-lateral-shooter0",
      {
@@ -555,44 +1082,109 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0532},        // 0.0203, 0.0203, 0.0266
          {"z_offset_m", 0.0200},      // 0.0061, 0.0015, 0.0006
      }},
+    {"flat-stationary10-lateral-shooter0-blackout-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0091, 0.0091, 0.0078
+         {"panel_m", 0.1420},         // 0.0710, 0.0684, 0.0693
+         {"center_m", 0.1178},        // 0.0589, 0.0560, 0.0572
+         {"center_along_m", 0.0490},  // 0.0245, 0.0185, 0.0226
+         {"center_across_m", 0.1088}, // 0.0544, 0.0536, 0.0540
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.4116},         // 0.2058, 0.2053, 0.2052
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0436},        // 0.0218, 0.0203, 0.0203
+         {"z_offset_m", 0.0200},      // 0.0086, 0.0041, 0.0012
+     }},
     {"flat-stationary10-lateral-shooter0-camlat0.03",
      {
          {"facing_panel_m", 0.0200},  // 0.0086, 0.0070, 0.0073
          {"panel_m", 0.1404},         // 0.0701, 0.0702, 0.0698
-         {"center_m", 0.1172},        // 0.0582, 0.0586, 0.0580
-         {"center_along_m", 0.0488},  // 0.0236, 0.0244, 0.0223
-         {"center_across_m", 0.1088}, // 0.0544, 0.0539, 0.0541
+         {"center_m", 0.1172},        // 0.0582, 0.0586, 0.0581
+         {"center_along_m", 0.0486},  // 0.0236, 0.0243, 0.0224
+         {"center_across_m", 0.1088}, // 0.0544, 0.0540, 0.0542
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
          {"yaw_rad", 0.4104},         // 0.2052, 0.2052, 0.2052
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0436},        // 0.0215, 0.0218, 0.0203
+         {"radius_m", 0.0434},        // 0.0215, 0.0217, 0.0203
          {"z_offset_m", 0.0200},      // 0.0010, 0.0036, 0.0014
+     }},
+    {"flat-stationary10-lateral-shooter0-camlat0.03-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0078, 0.0086, 0.0082
+         {"panel_m", 0.1396},         // 0.0693, 0.0686, 0.0698
+         {"center_m", 0.1160},        // 0.0570, 0.0560, 0.0580
+         {"center_along_m", 0.0438},  // 0.0198, 0.0146, 0.0219
+         {"center_across_m", 0.1094}, // 0.0540, 0.0536, 0.0547
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.4114},         // 0.2057, 0.2051, 0.2056
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0446},        // 0.0203, 0.0203, 0.0223
+         {"z_offset_m", 0.0200},      // 0.0068, 0.0100, 0.0006
      }},
     {"flat-stationary10-lateral-shooter0-chassis9",
      {
          {"facing_panel_m", 0.0200},  // 0.0082, 0.0074, 0.0075
-         {"panel_m", 0.1406},         // 0.0703, 0.0699, 0.0697
-         {"center_m", 0.1166},        // 0.0583, 0.0580, 0.0578
+         {"panel_m", 0.1406},         // 0.0703, 0.0699, 0.0698
+         {"center_m", 0.1168},        // 0.0584, 0.0580, 0.0578
          {"center_along_m", 0.0470},  // 0.0235, 0.0195, 0.0233
          {"center_across_m", 0.1092}, // 0.0544, 0.0546, 0.0539
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.4112},         // 0.2056, 0.2056, 0.2051
+         {"yaw_rad", 0.4112},         // 0.2056, 0.2056, 0.2054
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0440},        // 0.0220, 0.0203, 0.0203
+         {"radius_m", 0.0442},        // 0.0221, 0.0203, 0.0203
          {"z_offset_m", 0.0200},      // 0.0029, 0.0081, 0.0027
+     }},
+    {"flat-stationary10-lateral-shooter0-chassis9-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0087, 0.0075, 0.0083
+         {"panel_m", 0.1404},         // 0.0694, 0.0702, 0.0680
+         {"center_m", 0.1172},        // 0.0576, 0.0586, 0.0559
+         {"center_along_m", 0.0478},  // 0.0194, 0.0239, 0.0194
+         {"center_across_m", 0.1092}, // 0.0546, 0.0542, 0.0532
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.4112},         // 0.2054, 0.2056, 0.2051
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
+         {"z_offset_m", 0.0200},      // 0.0044, 0.0039, 0.0020
+     }},
+    {"flat-stationary10-lateral-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0085, 0.0073, 0.0091
+         {"panel_m", 0.1372},         // 0.0680, 0.0686, 0.0684
+         {"center_m", 0.1128},        // 0.0556, 0.0564, 0.0563
+         {"center_along_m", 0.0414},  // 0.0169, 0.0207, 0.0197
+         {"center_across_m", 0.1082}, // 0.0535, 0.0537, 0.0541
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.4108},         // 0.2053, 0.2054, 0.2054
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
+         {"z_offset_m", 0.0200},      // 0.0060, 0.0007, 0.0010
      }},
     {"flat-stationary10-lateral-shooter1",
      {
-         {"facing_panel_m", 0.0200},  // 0.0086, 0.0082, 0.0088
-         {"panel_m", 0.0628},         // 0.0289, 0.0314, 0.0291
-         {"center_m", 0.0486},        // 0.0241, 0.0243, 0.0227
-         {"center_along_m", 0.0216},  // 0.0108, 0.0098, 0.0084
-         {"center_across_m", 0.0472}, // 0.0224, 0.0236, 0.0222
+         {"facing_panel_m", 0.0200},  // 0.0084, 0.0079, 0.0089
+         {"panel_m", 0.0720},         // 0.0360, 0.0357, 0.0354
+         {"center_m", 0.0636},        // 0.0318, 0.0299, 0.0293
+         {"center_along_m", 0.0358},  // 0.0179, 0.0173, 0.0152
+         {"center_across_m", 0.0584}, // 0.0292, 0.0280, 0.0283
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.2056},         // 0.0936, 0.1028, 0.0952
+         {"yaw_rad", 0.2266},         // 0.1114, 0.1129, 0.1133
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0230},        // 0.0113, 0.0115, 0.0095
+         {"radius_m", 0.0386},        // 0.0192, 0.0193, 0.0164
          {"z_offset_m", 0.0200},      // 0.0012, 0.0013, 0.0015
+     }},
+    {"flat-stationary10-lateral-shooter1-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0080, 0.0084, 0.0093
+         {"panel_m", 0.1448},         // 0.0722, 0.0724, 0.0717
+         {"center_m", 0.1378},        // 0.0686, 0.0689, 0.0682
+         {"center_along_m", 0.1104},  // 0.0511, 0.0552, 0.0494
+         {"center_across_m", 0.1062}, // 0.0531, 0.0515, 0.0511
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.4200},         // 0.2100, 0.2036, 0.2090
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1002},        // 0.0500, 0.0501, 0.0500
+         {"z_offset_m", 0.0200},      // 0.0017, 0.0018, 0.0022
      }},
     {"flat-stationary10-radial-shooter0",
      {
@@ -607,200 +1199,564 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0460},        // 0.0203, 0.0203, 0.0230
          {"z_offset_m", 0.0200},      // 0.0017, 0.0040, 0.0065
      }},
+    {"flat-stationary10-radial-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0210},  // 0.0101, 0.0103, 0.0105
+         {"panel_m", 0.1360},         // 0.0669, 0.0673, 0.0680
+         {"center_m", 0.1128},        // 0.0553, 0.0552, 0.0564
+         {"center_along_m", 0.0422},  // 0.0175, 0.0185, 0.0211
+         {"center_across_m", 0.1068}, // 0.0534, 0.0534, 0.0532
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.4030},         // 0.2015, 0.2011, 0.2012
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
+         {"z_offset_m", 0.0200},      // 0.0002, 0.0019, 0.0008
+     }},
     {"flat-stationary20-diagonal-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0080, 0.0080, 0.0072
-         {"panel_m", 0.0202},         // 0.0094, 0.0101, 0.0086
-         {"center_m", 0.0200},        // 0.0078, 0.0085, 0.0076
-         {"center_along_m", 0.0200},  // 0.0062, 0.0069, 0.0066
-         {"center_across_m", 0.0200}, // 0.0057, 0.0065, 0.0051
+         {"facing_panel_m", 0.0200},  // 0.0076, 0.0078, 0.0071
+         {"panel_m", 0.0200},         // 0.0095, 0.0098, 0.0091
+         {"center_m", 0.0200},        // 0.0086, 0.0088, 0.0085
+         {"center_along_m", 0.0200},  // 0.0068, 0.0075, 0.0069
+         {"center_across_m", 0.0200}, // 0.0058, 0.0060, 0.0051
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0554},         // 0.0259, 0.0277, 0.0216
+         {"yaw_rad", 0.0442},         // 0.0221, 0.0207, 0.0177
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0066, 0.0073, 0.0070
+         {"radius_m", 0.0200},        // 0.0069, 0.0078, 0.0066
          {"z_offset_m", 0.0200},      // 0.0017, 0.0015, 0.0020
+     }},
+    {"flat-stationary20-diagonal-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0604},  // 0.0173, 0.0302, 0.0181
+         {"panel_m", 0.3280},         // 0.1313, 0.1640, 0.1265
+         {"center_m", 0.2844},        // 0.1206, 0.1422, 0.1168
+         {"center_along_m", 0.0390},  // 0.0195, 0.0164, 0.0188
+         {"center_across_m", 0.2842}, // 0.1203, 0.1421, 0.1165
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 1.0344},         // 0.3956, 0.5172, 0.3788
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0014, 0.0017, 0.0013
      }},
     {"flat-stationary20-lateral-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0080, 0.0085, 0.0081
-         {"panel_m", 0.0200},         // 0.0087, 0.0096, 0.0087
-         {"center_m", 0.0200},        // 0.0075, 0.0076, 0.0070
-         {"center_along_m", 0.0200},  // 0.0064, 0.0053, 0.0050
-         {"center_across_m", 0.0200}, // 0.0055, 0.0062, 0.0058
+         {"facing_panel_m", 0.0200},  // 0.0078, 0.0085, 0.0077
+         {"panel_m", 0.0200},         // 0.0086, 0.0086, 0.0082
+         {"center_m", 0.0200},        // 0.0080, 0.0070, 0.0072
+         {"center_along_m", 0.0200},  // 0.0070, 0.0051, 0.0052
+         {"center_across_m", 0.0200}, // 0.0050, 0.0054, 0.0056
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0520},         // 0.0234, 0.0260, 0.0243
+         {"yaw_rad", 0.0426},         // 0.0172, 0.0213, 0.0178
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0068, 0.0084, 0.0067
+         {"radius_m", 0.0200},        // 0.0064, 0.0077, 0.0068
          {"z_offset_m", 0.0200},      // 0.0018, 0.0018, 0.0015
      }},
     {"flat-stationary20-lateral-shooter0-blackout",
      {
-         {"facing_panel_m", 0.0200},  // 0.0073, 0.0078, 0.0072
-         {"panel_m", 0.0200},         // 0.0087, 0.0093, 0.0095
-         {"center_m", 0.0200},        // 0.0067, 0.0079, 0.0084
-         {"center_along_m", 0.0200},  // 0.0050, 0.0062, 0.0066
-         {"center_across_m", 0.0200}, // 0.0058, 0.0058, 0.0061
+         {"facing_panel_m", 0.0200},  // 0.0069, 0.0075, 0.0069
+         {"panel_m", 0.0200},         // 0.0081, 0.0086, 0.0082
+         {"center_m", 0.0200},        // 0.0070, 0.0079, 0.0074
+         {"center_along_m", 0.0200},  // 0.0055, 0.0064, 0.0068
+         {"center_across_m", 0.0200}, // 0.0056, 0.0050, 0.0046
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0522},         // 0.0245, 0.0261, 0.0232
+         {"yaw_rad", 0.0438},         // 0.0191, 0.0219, 0.0181
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0066, 0.0074, 0.0082
+         {"radius_m", 0.0200},        // 0.0068, 0.0066, 0.0077
          {"z_offset_m", 0.0200},      // 0.0013, 0.0014, 0.0016
+     }},
+    {"flat-stationary20-lateral-shooter0-blackout-nonormals",
+     {
+         {"facing_panel_m", 0.0492},  // 0.0157, 0.0195, 0.0246
+         {"panel_m", 0.2960},         // 0.1249, 0.1380, 0.1480
+         {"center_m", 0.2642},        // 0.1166, 0.1256, 0.1321
+         {"center_along_m", 0.0362},  // 0.0178, 0.0181, 0.0176
+         {"center_across_m", 0.2638}, // 0.1159, 0.1251, 0.1319
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.9162},         // 0.3719, 0.4159, 0.4581
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0017, 0.0012, 0.0015
      }},
     {"flat-stationary20-lateral-shooter0-camlat0.03",
      {
-         {"facing_panel_m", 0.0200},  // 0.0081, 0.0076, 0.0075
-         {"panel_m", 0.0200},         // 0.0080, 0.0095, 0.0089
-         {"center_m", 0.0200},        // 0.0066, 0.0080, 0.0072
-         {"center_along_m", 0.0200},  // 0.0056, 0.0057, 0.0062
-         {"center_across_m", 0.0200}, // 0.0050, 0.0068, 0.0054
+         {"facing_panel_m", 0.0200},  // 0.0079, 0.0070, 0.0073
+         {"panel_m", 0.0200},         // 0.0082, 0.0083, 0.0089
+         {"center_m", 0.0200},        // 0.0072, 0.0075, 0.0079
+         {"center_along_m", 0.0200},  // 0.0062, 0.0060, 0.0070
+         {"center_across_m", 0.0200}, // 0.0048, 0.0058, 0.0054
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0558},         // 0.0232, 0.0279, 0.0248
+         {"yaw_rad", 0.0394},         // 0.0186, 0.0197, 0.0195
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0060, 0.0076, 0.0069
+         {"radius_m", 0.0200},        // 0.0068, 0.0066, 0.0070
          {"z_offset_m", 0.0200},      // 0.0015, 0.0016, 0.0016
+     }},
+    {"flat-stationary20-lateral-shooter0-camlat0.03-nonormals",
+     {
+         {"facing_panel_m", 0.0450},  // 0.0176, 0.0225, 0.0188
+         {"panel_m", 0.2830},         // 0.1331, 0.1415, 0.1325
+         {"center_m", 0.2568},        // 0.1233, 0.1284, 0.1237
+         {"center_along_m", 0.0388},  // 0.0186, 0.0182, 0.0194
+         {"center_across_m", 0.2562}, // 0.1227, 0.1281, 0.1227
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.8590},         // 0.4029, 0.4295, 0.3913
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0014, 0.0012
      }},
     {"flat-stationary20-lateral-shooter0-chassis9",
      {
-         {"facing_panel_m", 0.0200},  // 0.0078, 0.0084, 0.0081
-         {"panel_m", 0.0202},         // 0.0101, 0.0093, 0.0090
-         {"center_m", 0.0200},        // 0.0082, 0.0080, 0.0077
-         {"center_along_m", 0.0200},  // 0.0051, 0.0069, 0.0059
-         {"center_across_m", 0.0200}, // 0.0073, 0.0060, 0.0053
+         {"facing_panel_m", 0.0200},  // 0.0076, 0.0082, 0.0078
+         {"panel_m", 0.0200},         // 0.0085, 0.0092, 0.0094
+         {"center_m", 0.0200},        // 0.0072, 0.0085, 0.0083
+         {"center_along_m", 0.0200},  // 0.0053, 0.0076, 0.0068
+         {"center_across_m", 0.0200}, // 0.0056, 0.0052, 0.0056
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0518},         // 0.0259, 0.0242, 0.0216
+         {"yaw_rad", 0.0382},         // 0.0183, 0.0191, 0.0180
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0091, 0.0073, 0.0070
+         {"radius_m", 0.0200},        // 0.0080, 0.0078, 0.0074
          {"z_offset_m", 0.0200},      // 0.0014, 0.0015, 0.0014
+     }},
+    {"flat-stationary20-lateral-shooter0-chassis9-nonormals",
+     {
+         {"facing_panel_m", 0.0550},  // 0.0275, 0.0179, 0.0199
+         {"panel_m", 0.3048},         // 0.1524, 0.1301, 0.1358
+         {"center_m", 0.2714},        // 0.1357, 0.1198, 0.1232
+         {"center_along_m", 0.0404},  // 0.0202, 0.0187, 0.0183
+         {"center_across_m", 0.2708}, // 0.1354, 0.1194, 0.1229
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.9406},         // 0.4703, 0.3913, 0.4141
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0017, 0.0014, 0.0016
+     }},
+    {"flat-stationary20-lateral-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0588},  // 0.0294, 0.0174, 0.0128
+         {"panel_m", 0.3088},         // 0.1544, 0.1254, 0.1220
+         {"center_m", 0.2734},        // 0.1367, 0.1156, 0.1142
+         {"center_along_m", 0.0474},  // 0.0189, 0.0196, 0.0237
+         {"center_across_m", 0.2732}, // 0.1366, 0.1152, 0.1136
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.9586},         // 0.4793, 0.3791, 0.3651
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0019, 0.0014, 0.0016
      }},
     {"flat-stationary20-lateral-shooter1",
      {
-         {"facing_panel_m", 0.0200},  // 0.0088, 0.0089, 0.0083
-         {"panel_m", 0.0796},         // 0.0377, 0.0398, 0.0390
-         {"center_m", 0.0632},        // 0.0300, 0.0316, 0.0307
-         {"center_along_m", 0.0200},  // 0.0079, 0.0072, 0.0072
-         {"center_across_m", 0.0632}, // 0.0296, 0.0316, 0.0305
+         {"facing_panel_m", 0.0200},  // 0.0083, 0.0084, 0.0082
+         {"panel_m", 0.0910},         // 0.0450, 0.0451, 0.0455
+         {"center_m", 0.0738},        // 0.0363, 0.0369, 0.0359
+         {"center_along_m", 0.0232},  // 0.0115, 0.0107, 0.0116
+         {"center_across_m", 0.0728}, // 0.0359, 0.0364, 0.0357
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.2614},         // 0.1229, 0.1307, 0.1282
+         {"yaw_rad", 0.2964},         // 0.1454, 0.1449, 0.1482
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0224},        // 0.0105, 0.0112, 0.0107
+         {"radius_m", 0.0368},        // 0.0173, 0.0184, 0.0184
          {"z_offset_m", 0.0200},      // 0.0011, 0.0014, 0.0012
+     }},
+    {"flat-stationary20-lateral-shooter1-nonormals",
+     {
+         {"facing_panel_m", 0.0216},  // 0.0108, 0.0088, 0.0086
+         {"panel_m", 0.1602},         // 0.0792, 0.0744, 0.0801
+         {"center_m", 0.1554},        // 0.0770, 0.0718, 0.0777
+         {"center_along_m", 0.1088},  // 0.0544, 0.0514, 0.0544
+         {"center_across_m", 0.1342}, // 0.0671, 0.0627, 0.0660
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.4502},         // 0.2222, 0.2103, 0.2251
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1206},        // 0.0603, 0.0516, 0.0574
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0014, 0.0014
      }},
     {"flat-stationary20-radial-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0085, 0.0084, 0.0093
-         {"panel_m", 0.0236},         // 0.0105, 0.0118, 0.0113
-         {"center_m", 0.0214},        // 0.0095, 0.0103, 0.0107
-         {"center_along_m", 0.0200},  // 0.0084, 0.0087, 0.0099
-         {"center_across_m", 0.0200}, // 0.0059, 0.0073, 0.0059
+         {"facing_panel_m", 0.0200},  // 0.0083, 0.0081, 0.0090
+         {"panel_m", 0.0246},         // 0.0111, 0.0123, 0.0111
+         {"center_m", 0.0218},        // 0.0100, 0.0109, 0.0107
+         {"center_along_m", 0.0200},  // 0.0082, 0.0092, 0.0095
+         {"center_across_m", 0.0200}, // 0.0069, 0.0076, 0.0060
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0566},         // 0.0283, 0.0282, 0.0246
+         {"yaw_rad", 0.0510},         // 0.0255, 0.0250, 0.0237
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0066, 0.0096, 0.0083
+         {"radius_m", 0.0200},        // 0.0075, 0.0099, 0.0079
          {"z_offset_m", 0.0200},      // 0.0018, 0.0018, 0.0016
+     }},
+    {"flat-stationary20-radial-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0516},  // 0.0230, 0.0258, 0.0251
+         {"panel_m", 0.2834},         // 0.1369, 0.1417, 0.1397
+         {"center_m", 0.2532},        // 0.1242, 0.1266, 0.1260
+         {"center_along_m", 0.0346},  // 0.0168, 0.0172, 0.0173
+         {"center_across_m", 0.2532}, // 0.1240, 0.1266, 0.1258
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.8834},         // 0.4254, 0.4417, 0.4326
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0017, 0.0016, 0.0017
      }},
     {"flat-stationary30-diagonal-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0082, 0.0081, 0.0074
-         {"panel_m", 0.0200},         // 0.0094, 0.0099, 0.0092
-         {"center_m", 0.0200},        // 0.0080, 0.0085, 0.0078
-         {"center_along_m", 0.0200},  // 0.0065, 0.0057, 0.0059
-         {"center_across_m", 0.0200}, // 0.0063, 0.0066, 0.0064
+         {"facing_panel_m", 0.0200},  // 0.0080, 0.0075, 0.0071
+         {"panel_m", 0.0232},         // 0.0100, 0.0116, 0.0094
+         {"center_m", 0.0208},        // 0.0093, 0.0104, 0.0080
+         {"center_along_m", 0.0200},  // 0.0071, 0.0062, 0.0061
+         {"center_across_m", 0.0200}, // 0.0071, 0.0085, 0.0065
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0524},         // 0.0229, 0.0247, 0.0262
+         {"yaw_rad", 0.0540},         // 0.0223, 0.0270, 0.0238
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0077, 0.0072, 0.0065
+         {"radius_m", 0.0200},        // 0.0072, 0.0080, 0.0062
          {"z_offset_m", 0.0200},      // 0.0014, 0.0015, 0.0014
+     }},
+    {"flat-stationary30-diagonal-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0398},  // 0.0157, 0.0092, 0.0199
+         {"panel_m", 0.2740},         // 0.1259, 0.1050, 0.1370
+         {"center_m", 0.2498},        // 0.1159, 0.1006, 0.1249
+         {"center_along_m", 0.0342},  // 0.0124, 0.0095, 0.0171
+         {"center_across_m", 0.2472}, // 0.1153, 0.1000, 0.1236
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.8240},         // 0.3768, 0.3093, 0.4120
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0014, 0.0015, 0.0020
      }},
     {"flat-stationary30-lateral-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0080, 0.0070, 0.0083
-         {"panel_m", 0.0200},         // 0.0090, 0.0093, 0.0093
-         {"center_m", 0.0200},        // 0.0078, 0.0077, 0.0082
-         {"center_along_m", 0.0200},  // 0.0062, 0.0058, 0.0068
-         {"center_across_m", 0.0200}, // 0.0066, 0.0061, 0.0060
+         {"facing_panel_m", 0.0200},  // 0.0075, 0.0068, 0.0082
+         {"panel_m", 0.0222},         // 0.0101, 0.0103, 0.0111
+         {"center_m", 0.0202},        // 0.0088, 0.0089, 0.0101
+         {"center_along_m", 0.0200},  // 0.0067, 0.0064, 0.0079
+         {"center_across_m", 0.0200}, // 0.0069, 0.0076, 0.0075
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0528},         // 0.0238, 0.0264, 0.0228
+         {"yaw_rad", 0.0502},         // 0.0209, 0.0247, 0.0251
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0069, 0.0066, 0.0084
+         {"radius_m", 0.0200},        // 0.0076, 0.0081, 0.0087
          {"z_offset_m", 0.0200},      // 0.0016, 0.0016, 0.0014
      }},
     {"flat-stationary30-lateral-shooter0-blackout",
      {
-         {"facing_panel_m", 0.0200},  // 0.0087, 0.0084, 0.0091
-         {"panel_m", 0.0200},         // 0.0096, 0.0098, 0.0100
-         {"center_m", 0.0200},        // 0.0082, 0.0074, 0.0078
-         {"center_along_m", 0.0200},  // 0.0069, 0.0056, 0.0046
-         {"center_across_m", 0.0200}, // 0.0061, 0.0063, 0.0071
+         {"facing_panel_m", 0.0200},  // 0.0082, 0.0078, 0.0091
+         {"panel_m", 0.0214},         // 0.0107, 0.0092, 0.0096
+         {"center_m", 0.0200},        // 0.0098, 0.0078, 0.0082
+         {"center_along_m", 0.0200},  // 0.0078, 0.0061, 0.0049
+         {"center_across_m", 0.0200}, // 0.0071, 0.0064, 0.0075
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0568},         // 0.0253, 0.0261, 0.0284
+         {"yaw_rad", 0.0480},         // 0.0236, 0.0226, 0.0240
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0075, 0.0087, 0.0082
+         {"radius_m", 0.0200},        // 0.0076, 0.0081, 0.0078
          {"z_offset_m", 0.0200},      // 0.0018, 0.0015, 0.0014
+     }},
+    {"flat-stationary30-lateral-shooter0-blackout-nonormals",
+     {
+         {"facing_panel_m", 0.0322},  // 0.0121, 0.0161, 0.0159
+         {"panel_m", 0.2558},         // 0.0945, 0.1279, 0.1197
+         {"center_m", 0.2358},        // 0.0910, 0.1179, 0.1115
+         {"center_along_m", 0.0332},  // 0.0166, 0.0115, 0.0104
+         {"center_across_m", 0.2350}, // 0.0909, 0.1175, 0.1112
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.7716},         // 0.2790, 0.3858, 0.3587
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0693, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0017, 0.0016, 0.0016
      }},
     {"flat-stationary30-lateral-shooter0-camlat0.03",
      {
-         {"facing_panel_m", 0.0200},  // 0.0089, 0.0073, 0.0077
-         {"panel_m", 0.0202},         // 0.0101, 0.0093, 0.0097
-         {"center_m", 0.0200},        // 0.0083, 0.0077, 0.0083
-         {"center_along_m", 0.0200},  // 0.0052, 0.0054, 0.0067
-         {"center_across_m", 0.0200}, // 0.0076, 0.0065, 0.0061
+         {"facing_panel_m", 0.0200},  // 0.0085, 0.0069, 0.0074
+         {"panel_m", 0.0200},         // 0.0090, 0.0080, 0.0091
+         {"center_m", 0.0200},        // 0.0076, 0.0068, 0.0077
+         {"center_along_m", 0.0200},  // 0.0054, 0.0051, 0.0065
+         {"center_across_m", 0.0200}, // 0.0065, 0.0058, 0.0064
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0578},         // 0.0289, 0.0244, 0.0232
+         {"yaw_rad", 0.0454},         // 0.0227, 0.0221, 0.0189
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0079, 0.0080, 0.0073
+         {"radius_m", 0.0200},        // 0.0076, 0.0064, 0.0078
          {"z_offset_m", 0.0200},      // 0.0011, 0.0018, 0.0012
+     }},
+    {"flat-stationary30-lateral-shooter0-camlat0.03-nonormals",
+     {
+         {"facing_panel_m", 0.0372},  // 0.0113, 0.0128, 0.0186
+         {"panel_m", 0.2588},         // 0.1081, 0.1240, 0.1294
+         {"center_m", 0.2390},        // 0.1040, 0.1155, 0.1195
+         {"center_along_m", 0.0630},  // 0.0096, 0.0107, 0.0315
+         {"center_across_m", 0.2382}, // 0.1036, 0.1150, 0.1191
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.7820},         // 0.3145, 0.3666, 0.3910
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0014, 0.0015, 0.0017
      }},
     {"flat-stationary30-lateral-shooter0-chassis9",
      {
-         {"facing_panel_m", 0.0200},  // 0.0075, 0.0078, 0.0079
-         {"panel_m", 0.0214},         // 0.0083, 0.0107, 0.0090
-         {"center_m", 0.0200},        // 0.0067, 0.0092, 0.0073
-         {"center_along_m", 0.0200},  // 0.0051, 0.0064, 0.0060
-         {"center_across_m", 0.0200}, // 0.0051, 0.0085, 0.0060
+         {"facing_panel_m", 0.0200},  // 0.0070, 0.0070, 0.0075
+         {"panel_m", 0.0206},         // 0.0093, 0.0103, 0.0095
+         {"center_m", 0.0200},        // 0.0083, 0.0094, 0.0085
+         {"center_along_m", 0.0200},  // 0.0058, 0.0070, 0.0066
+         {"center_across_m", 0.0200}, // 0.0072, 0.0076, 0.0072
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0520},         // 0.0260, 0.0258, 0.0247
+         {"yaw_rad", 0.0444},         // 0.0200, 0.0222, 0.0218
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0052, 0.0083, 0.0065
+         {"radius_m", 0.0200},        // 0.0067, 0.0080, 0.0080
          {"z_offset_m", 0.0200},      // 0.0015, 0.0016, 0.0011
+     }},
+    {"flat-stationary30-lateral-shooter0-chassis9-nonormals",
+     {
+         {"facing_panel_m", 0.0394},  // 0.0165, 0.0196, 0.0197
+         {"panel_m", 0.2798},         // 0.1283, 0.1287, 0.1399
+         {"center_m", 0.2536},        // 0.1182, 0.1167, 0.1268
+         {"center_along_m", 0.0390},  // 0.0121, 0.0136, 0.0195
+         {"center_across_m", 0.2514}, // 0.1177, 0.1161, 0.1257
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.8516},         // 0.3844, 0.3975, 0.4258
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0013, 0.0014
+     }},
+    {"flat-stationary30-lateral-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0364},  // 0.0182, 0.0160, 0.0125
+         {"panel_m", 0.2578},         // 0.1289, 0.1269, 0.1169
+         {"center_m", 0.2352},        // 0.1176, 0.1176, 0.1100
+         {"center_along_m", 0.0446},  // 0.0118, 0.0110, 0.0223
+         {"center_across_m", 0.2344}, // 0.1172, 0.1170, 0.1098
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.7810},         // 0.3905, 0.3831, 0.3474
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0012, 0.0012, 0.0015
      }},
     {"flat-stationary30-lateral-shooter1",
      {
-         {"facing_panel_m", 0.0200},  // 0.0094, 0.0083, 0.0086
-         {"panel_m", 0.0488},         // 0.0225, 0.0244, 0.0226
-         {"center_m", 0.0346},        // 0.0163, 0.0173, 0.0170
-         {"center_along_m", 0.0200},  // 0.0064, 0.0060, 0.0062
-         {"center_across_m", 0.0340}, // 0.0153, 0.0170, 0.0167
+         {"facing_panel_m", 0.0200},  // 0.0097, 0.0086, 0.0085
+         {"panel_m", 0.0678},         // 0.0329, 0.0339, 0.0330
+         {"center_m", 0.0530},        // 0.0247, 0.0261, 0.0265
+         {"center_along_m", 0.0200},  // 0.0065, 0.0066, 0.0075
+         {"center_across_m", 0.0518}, // 0.0244, 0.0258, 0.0259
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.1614},         // 0.0750, 0.0807, 0.0734
+         {"yaw_rad", 0.2254},         // 0.1066, 0.1127, 0.1052
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0086, 0.0093, 0.0092
+         {"radius_m", 0.0296},        // 0.0143, 0.0148, 0.0145
          {"z_offset_m", 0.0200},      // 0.0017, 0.0015, 0.0012
+     }},
+    {"flat-stationary30-lateral-shooter1-nonormals",
+     {
+         {"facing_panel_m", 0.0224},  // 0.0112, 0.0108, 0.0092
+         {"panel_m", 0.1894},         // 0.0903, 0.0922, 0.0947
+         {"center_m", 0.1828},        // 0.0871, 0.0899, 0.0914
+         {"center_along_m", 0.1056},  // 0.0459, 0.0488, 0.0528
+         {"center_across_m", 0.1620}, // 0.0803, 0.0808, 0.0810
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.5422},         // 0.2574, 0.2651, 0.2711
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1374},        // 0.0687, 0.0686, 0.0683
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0017, 0.0012
      }},
     {"flat-stationary30-radial-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0090, 0.0098, 0.0090
-         {"panel_m", 0.0256},         // 0.0092, 0.0128, 0.0100
-         {"center_m", 0.0226},        // 0.0078, 0.0113, 0.0084
-         {"center_along_m", 0.0200},  // 0.0064, 0.0085, 0.0067
-         {"center_across_m", 0.0200}, // 0.0056, 0.0083, 0.0064
+         {"facing_panel_m", 0.0200},  // 0.0089, 0.0094, 0.0085
+         {"panel_m", 0.0330},         // 0.0118, 0.0165, 0.0119
+         {"center_m", 0.0308},        // 0.0103, 0.0154, 0.0106
+         {"center_along_m", 0.0200},  // 0.0073, 0.0096, 0.0072
+         {"center_across_m", 0.0248}, // 0.0082, 0.0124, 0.0090
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0560},         // 0.0268, 0.0266, 0.0280
+         {"yaw_rad", 0.0628},         // 0.0243, 0.0314, 0.0293
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0080, 0.0095, 0.0076
-         {"z_offset_m", 0.0200},      // 0.0019, 0.0018, 0.0020
+         {"radius_m", 0.0226},        // 0.0103, 0.0113, 0.0091
+         {"z_offset_m", 0.0200},      // 0.0019, 0.0017, 0.0020
+     }},
+    {"flat-stationary30-radial-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0390},  // 0.0151, 0.0165, 0.0195
+         {"panel_m", 0.2570},         // 0.1229, 0.1247, 0.1285
+         {"center_m", 0.2320},        // 0.1139, 0.1138, 0.1160
+         {"center_along_m", 0.0284},  // 0.0111, 0.0142, 0.0140
+         {"center_across_m", 0.2298}, // 0.1130, 0.1128, 0.1149
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.7902},         // 0.3661, 0.3830, 0.3951
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0018, 0.0013
+     }},
+    {"flat-stationary45-diagonal-shooter0",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0093, 0.0067, 0.0081
+         {"panel_m", 0.0210},         // 0.0091, 0.0105, 0.0089
+         {"center_m", 0.0200},        // 0.0080, 0.0091, 0.0073
+         {"center_along_m", 0.0200},  // 0.0059, 0.0056, 0.0053
+         {"center_across_m", 0.0200}, // 0.0067, 0.0077, 0.0058
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0486},         // 0.0235, 0.0243, 0.0221
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0200},        // 0.0063, 0.0081, 0.0067
+         {"z_offset_m", 0.0200},      // 0.0017, 0.0013, 0.0013
+     }},
+    {"flat-stationary45-diagonal-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0498},  // 0.0101, 0.0175, 0.0249
+         {"panel_m", 0.2422},         // 0.0812, 0.1047, 0.1211
+         {"center_m", 0.2264},        // 0.0791, 0.1015, 0.1132
+         {"center_along_m", 0.0738},  // 0.0172, 0.0312, 0.0369
+         {"center_across_m", 0.2128}, // 0.0774, 0.0968, 0.1064
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.7070},         // 0.2327, 0.3039, 0.3535
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0562, 0.0695, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0013, 0.0014
+     }},
+    {"flat-stationary45-lateral-shooter0",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0073, 0.0079, 0.0090
+         {"panel_m", 0.0200},         // 0.0087, 0.0092, 0.0098
+         {"center_m", 0.0200},        // 0.0075, 0.0080, 0.0081
+         {"center_along_m", 0.0200},  // 0.0049, 0.0057, 0.0061
+         {"center_across_m", 0.0200}, // 0.0062, 0.0071, 0.0063
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0506},         // 0.0213, 0.0253, 0.0231
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0200},        // 0.0063, 0.0067, 0.0076
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0016, 0.0012
+     }},
+    {"flat-stationary45-lateral-shooter0-blackout",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0080, 0.0076, 0.0073
+         {"panel_m", 0.0204},         // 0.0102, 0.0093, 0.0102
+         {"center_m", 0.0200},        // 0.0087, 0.0081, 0.0087
+         {"center_along_m", 0.0200},  // 0.0055, 0.0051, 0.0058
+         {"center_across_m", 0.0200}, // 0.0078, 0.0072, 0.0077
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0540},         // 0.0270, 0.0235, 0.0243
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0200},        // 0.0072, 0.0063, 0.0063
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0013, 0.0019
+     }},
+    {"flat-stationary45-lateral-shooter0-blackout-nonormals",
+     {
+         {"facing_panel_m", 0.0234},  // 0.0110, 0.0117, 0.0098
+         {"panel_m", 0.1698},         // 0.0830, 0.0849, 0.0741
+         {"center_m", 0.1632},        // 0.0809, 0.0816, 0.0722
+         {"center_along_m", 0.0414},  // 0.0207, 0.0176, 0.0125
+         {"center_across_m", 0.1590}, // 0.0782, 0.0795, 0.0712
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.4812},         // 0.2406, 0.2404, 0.2121
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1222},        // 0.0594, 0.0611, 0.0535
+         {"z_offset_m", 0.0200},      // 0.0012, 0.0014, 0.0013
+     }},
+    {"flat-stationary45-lateral-shooter0-camlat0.03",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0073, 0.0076, 0.0076
+         {"panel_m", 0.0200},         // 0.0099, 0.0098, 0.0090
+         {"center_m", 0.0200},        // 0.0084, 0.0081, 0.0076
+         {"center_along_m", 0.0200},  // 0.0056, 0.0056, 0.0061
+         {"center_across_m", 0.0200}, // 0.0079, 0.0072, 0.0062
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0488},         // 0.0221, 0.0244, 0.0218
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0200},        // 0.0080, 0.0079, 0.0070
+         {"z_offset_m", 0.0200},      // 0.0014, 0.0014, 0.0014
+     }},
+    {"flat-stationary45-lateral-shooter0-camlat0.03-nonormals",
+     {
+         {"facing_panel_m", 0.0260},  // 0.0130, 0.0105, 0.0081
+         {"panel_m", 0.2012},         // 0.0979, 0.0815, 0.1006
+         {"center_m", 0.1978},        // 0.0951, 0.0794, 0.0989
+         {"center_along_m", 0.0568},  // 0.0267, 0.0205, 0.0284
+         {"center_across_m", 0.1898}, // 0.0917, 0.0770, 0.0949
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.5704},         // 0.2838, 0.2293, 0.2852
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1468},        // 0.0696, 0.0610, 0.0734
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0012, 0.0014
      }},
     {"flat-stationary45-lateral-shooter0-chassis9",
      {
-         {"facing_panel_m", 0.0292},  // 0.0127, 0.0146, 0.0142
-         {"panel_m", 0.0844},         // 0.0337, 0.0231, 0.0422
-         {"center_m", 0.0724},        // 0.0305, 0.0186, 0.0362
+         {"facing_panel_m", 0.0200},  // 0.0093, 0.0074, 0.0074
+         {"panel_m", 0.0200},         // 0.0091, 0.0092, 0.0089
+         {"center_m", 0.0200},        // 0.0083, 0.0078, 0.0079
          {"center_along_m", 0.0200},  // 0.0064, 0.0066, 0.0073
-         {"center_across_m", 0.0718}, // 0.0301, 0.0181, 0.0359
+         {"center_across_m", 0.0200}, // 0.0063, 0.0065, 0.0066
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.2636},         // 0.1007, 0.0739, 0.1318
+         {"yaw_rad", 0.0486},         // 0.0229, 0.0243, 0.0187
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0460},        // 0.0200, 0.0118, 0.0230
+         {"radius_m", 0.0200},        // 0.0053, 0.0062, 0.0065
          {"z_offset_m", 0.0200},      // 0.0015, 0.0014, 0.0015
+     }},
+    {"flat-stationary45-lateral-shooter0-chassis9-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0096, 0.0089, 0.0081
+         {"panel_m", 0.1846},         // 0.0806, 0.0923, 0.0607
+         {"center_m", 0.1806},        // 0.0770, 0.0903, 0.0586
+         {"center_along_m", 0.0504},  // 0.0165, 0.0252, 0.0105
+         {"center_across_m", 0.1740}, // 0.0749, 0.0870, 0.0579
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.5276},         // 0.2354, 0.2638, 0.1757
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1368},        // 0.0568, 0.0684, 0.0436
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0015, 0.0014
+     }},
+    {"flat-stationary45-lateral-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0214},  // 0.0107, 0.0098, 0.0090
+         {"panel_m", 0.1958},         // 0.0979, 0.0860, 0.0888
+         {"center_m", 0.1892},        // 0.0946, 0.0834, 0.0853
+         {"center_along_m", 0.0482},  // 0.0241, 0.0200, 0.0203
+         {"center_across_m", 0.1828}, // 0.0914, 0.0810, 0.0825
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.5616},         // 0.2808, 0.2430, 0.2523
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1374},        // 0.0687, 0.0632, 0.0675
+         {"z_offset_m", 0.0200},      // 0.0014, 0.0013, 0.0015
+     }},
+    {"flat-stationary45-lateral-shooter1",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0089, 0.0082, 0.0075
+         {"panel_m", 0.0214},         // 0.0098, 0.0100, 0.0107
+         {"center_m", 0.0200},        // 0.0088, 0.0082, 0.0091
+         {"center_along_m", 0.0200},  // 0.0069, 0.0054, 0.0061
+         {"center_across_m", 0.0200}, // 0.0067, 0.0074, 0.0078
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0544},         // 0.0217, 0.0272, 0.0247
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0200},        // 0.0077, 0.0069, 0.0080
+         {"z_offset_m", 0.0200},      // 0.0014, 0.0015, 0.0015
+     }},
+    {"flat-stationary45-lateral-shooter1-nonormals",
+     {
+         {"facing_panel_m", 0.0302},  // 0.0079, 0.0151, 0.0115
+         {"panel_m", 0.2268},         // 0.0740, 0.1134, 0.0794
+         {"center_m", 0.2144},        // 0.0704, 0.1072, 0.0760
+         {"center_along_m", 0.0742},  // 0.0189, 0.0371, 0.0271
+         {"center_across_m", 0.2026}, // 0.0662, 0.1013, 0.0729
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.6706},         // 0.2085, 0.3353, 0.2317
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0524, 0.0697, 0.0552
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0016, 0.0015
+     }},
+    {"flat-stationary45-radial-shooter0",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0096, 0.0099, 0.0098
+         {"panel_m", 0.0310},         // 0.0141, 0.0118, 0.0155
+         {"center_m", 0.0264},        // 0.0127, 0.0104, 0.0132
+         {"center_along_m", 0.0200},  // 0.0071, 0.0069, 0.0064
+         {"center_across_m", 0.0246}, // 0.0120, 0.0087, 0.0123
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0870},         // 0.0370, 0.0312, 0.0435
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0204},        // 0.0097, 0.0078, 0.0102
+         {"z_offset_m", 0.0200},      // 0.0018, 0.0017, 0.0015
+     }},
+    {"flat-stationary45-radial-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0274},  // 0.0137, 0.0132, 0.0133
+         {"panel_m", 0.2032},         // 0.1016, 0.0985, 0.0534
+         {"center_m", 0.1962},        // 0.0981, 0.0947, 0.0486
+         {"center_along_m", 0.0580},  // 0.0290, 0.0259, 0.0100
+         {"center_across_m", 0.1882}, // 0.0941, 0.0912, 0.0483
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.5922},         // 0.2923, 0.2961, 0.1557
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1388},        // 0.0694, 0.0687, 0.0321
+         {"z_offset_m", 0.0200},      // 0.0014, 0.0016, 0.0018
      }},
     {"staggered-speed0.5-diagonal-shooter0",
      {
@@ -814,6 +1770,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.6484},  // 0.3158, 0.3242, 0.2641
          {"radius_m", 0.0460},        // 0.0230, 0.0183, 0.0199
          {"z_offset_m", 0.0200},      // 0.0025, 0.0030, 0.0033
+     }},
+    {"staggered-speed0.5-diagonal-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0792},  // 0.0376, 0.0389, 0.0396
+         {"panel_m", 0.1036},         // 0.0509, 0.0518, 0.0509
+         {"center_m", 0.0896},        // 0.0420, 0.0448, 0.0422
+         {"center_along_m", 0.0638},  // 0.0314, 0.0319, 0.0314
+         {"center_across_m", 0.0682}, // 0.0327, 0.0341, 0.0300
+         {"velocity_m_s", 0.7138},    // 0.3066, 0.2992, 0.3569
+         {"yaw_rad", 0.2820},         // 0.1228, 0.1410, 0.1164
+         {"yaw_rate_rad_s", 0.8466},  // 0.3651, 0.4233, 0.3636
+         {"radius_m", 0.0200},        // 0.0054, 0.0062, 0.0052
+         {"z_offset_m", 0.0200},      // 0.0013, 0.0019, 0.0019
      }},
     {"staggered-speed0.5-lateral-shooter0",
      {
@@ -847,6 +1816,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0482},        // 0.0192, 0.0241, 0.0214, 0.0163
          {"z_offset_m", 0.1290},      // 0.0024, 0.0039, 0.0645, 0.0031
      }},
+    {"staggered-speed0.5-lateral-shooter0-blackout-nonormals",
+     {
+         {"facing_panel_m", 0.0840},  // 0.0420, 0.0415, 0.0415
+         {"panel_m", 0.1230},         // 0.0531, 0.0615, 0.0532
+         {"center_m", 0.0932},        // 0.0428, 0.0466, 0.0437
+         {"center_along_m", 0.0686},  // 0.0329, 0.0336, 0.0343
+         {"center_across_m", 0.0758}, // 0.0346, 0.0379, 0.0345
+         {"velocity_m_s", 0.5728},    // 0.2864, 0.2862, 0.2522
+         {"yaw_rad", 0.3462},         // 0.1575, 0.1731, 0.1639
+         {"yaw_rate_rad_s", 1.2286},  // 0.5166, 0.6143, 0.5397
+         {"radius_m", 0.0200},        // 0.0070, 0.0072, 0.0067
+         {"z_offset_m", 0.0200},      // 0.0019, 0.0015, 0.0014
+     }},
     {"staggered-speed0.5-lateral-shooter0-camlat0.03",
      {
          {"facing_panel_m", 0.1626},  // 0.0813, 0.0774, 0.0788
@@ -859,6 +1841,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.7140},  // 0.3570, 0.2795, 0.3473
          {"radius_m", 0.0366},        // 0.0177, 0.0181, 0.0183
          {"z_offset_m", 0.0200},      // 0.0032, 0.0024, 0.0026
+     }},
+    {"staggered-speed0.5-lateral-shooter0-camlat0.03-nonormals",
+     {
+         {"facing_panel_m", 0.0814},  // 0.0400, 0.0382, 0.0407
+         {"panel_m", 0.1076},         // 0.0536, 0.0538, 0.0529
+         {"center_m", 0.0880},        // 0.0440, 0.0431, 0.0434
+         {"center_along_m", 0.0674},  // 0.0308, 0.0320, 0.0337
+         {"center_across_m", 0.0706}, // 0.0353, 0.0335, 0.0338
+         {"velocity_m_s", 0.5728},    // 0.2739, 0.2864, 0.2796
+         {"yaw_rad", 0.3214},         // 0.1607, 0.1518, 0.1556
+         {"yaw_rate_rad_s", 0.9076},  // 0.4538, 0.4244, 0.4531
+         {"radius_m", 0.0200},        // 0.0068, 0.0056, 0.0057
+         {"z_offset_m", 0.0200},      // 0.0013, 0.0015, 0.0014
      }},
     {"staggered-speed0.5-lateral-shooter0-chassis9",
      {
@@ -873,6 +1868,32 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0434},        // 0.0217, 0.0183, 0.0192
          {"z_offset_m", 0.0200},      // 0.0028, 0.0023, 0.0023
      }},
+    {"staggered-speed0.5-lateral-shooter0-chassis9-nonormals",
+     {
+         {"facing_panel_m", 0.0804},  // 0.0371, 0.0402, 0.0367
+         {"panel_m", 0.1068},         // 0.0489, 0.0498, 0.0534
+         {"center_m", 0.0888},        // 0.0396, 0.0444, 0.0413
+         {"center_along_m", 0.0690},  // 0.0314, 0.0345, 0.0282
+         {"center_across_m", 0.0664}, // 0.0324, 0.0318, 0.0332
+         {"velocity_m_s", 0.6110},    // 0.2589, 0.3055, 0.2828
+         {"yaw_rad", 0.3068},         // 0.1426, 0.1406, 0.1534
+         {"yaw_rate_rad_s", 0.8962},  // 0.4223, 0.4086, 0.4481
+         {"radius_m", 0.0200},        // 0.0070, 0.0051, 0.0063
+         {"z_offset_m", 0.0200},      // 0.0019, 0.0014, 0.0015
+     }},
+    {"staggered-speed0.5-lateral-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0776},  // 0.0374, 0.0388, 0.0355
+         {"panel_m", 0.1076},         // 0.0538, 0.0494, 0.0497
+         {"center_m", 0.0840},        // 0.0413, 0.0420, 0.0401
+         {"center_along_m", 0.0698},  // 0.0320, 0.0349, 0.0295
+         {"center_across_m", 0.0668}, // 0.0334, 0.0333, 0.0329
+         {"velocity_m_s", 0.5872},    // 0.2385, 0.2936, 0.2759
+         {"yaw_rad", 0.3436},         // 0.1718, 0.1407, 0.1491
+         {"yaw_rate_rad_s", 0.9418},  // 0.4709, 0.4164, 0.3994
+         {"radius_m", 0.0200},        // 0.0056, 0.0055, 0.0064
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0016, 0.0022
+     }},
     {"staggered-speed0.5-lateral-shooter1",
      {
          {"facing_panel_m", 0.1666},  // 0.0819, 0.0833, 0.0823
@@ -885,6 +1906,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.7314},  // 0.3657, 0.2784, 0.3236
          {"radius_m", 0.0400},        // 0.0200, 0.0182, 0.0187
          {"z_offset_m", 0.0200},      // 0.0032, 0.0035, 0.0024
+     }},
+    {"staggered-speed0.5-lateral-shooter1-nonormals",
+     {
+         {"facing_panel_m", 0.0758},  // 0.0379, 0.0369, 0.0366
+         {"panel_m", 0.1052},         // 0.0501, 0.0526, 0.0521
+         {"center_m", 0.0856},        // 0.0404, 0.0427, 0.0428
+         {"center_along_m", 0.0642},  // 0.0318, 0.0312, 0.0321
+         {"center_across_m", 0.0682}, // 0.0322, 0.0341, 0.0327
+         {"velocity_m_s", 0.5684},    // 0.2842, 0.2747, 0.2626
+         {"yaw_rad", 0.3108},         // 0.1449, 0.1521, 0.1554
+         {"yaw_rate_rad_s", 0.8820},  // 0.4256, 0.4410, 0.4318
+         {"radius_m", 0.0200},        // 0.0070, 0.0059, 0.0061
+         {"z_offset_m", 0.0200},      // 0.0021, 0.0016, 0.0012
      }},
     {"staggered-speed0.5-radial-shooter0",
      {
@@ -899,6 +1933,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0484},        // 0.0229, 0.0225, 0.0242
          {"z_offset_m", 0.0200},      // 0.0024, 0.0033, 0.0054
      }},
+    {"staggered-speed0.5-radial-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0982},  // 0.0491, 0.0490, 0.0490
+         {"panel_m", 0.1186},         // 0.0580, 0.0593, 0.0593
+         {"center_m", 0.1070},        // 0.0511, 0.0513, 0.0535
+         {"center_along_m", 0.0940},  // 0.0458, 0.0454, 0.0470
+         {"center_across_m", 0.0632}, // 0.0316, 0.0313, 0.0313
+         {"velocity_m_s", 0.6932},    // 0.3327, 0.3466, 0.3238
+         {"yaw_rad", 0.3264},         // 0.1632, 0.1502, 0.1432
+         {"yaw_rate_rad_s", 0.8972},  // 0.4486, 0.3983, 0.4227
+         {"radius_m", 0.0200},        // 0.0055, 0.0062, 0.0064
+         {"z_offset_m", 0.0200},      // 0.0023, 0.0018, 0.0020
+     }},
     {"staggered-speed1-diagonal-shooter0",
      {
          {"facing_panel_m", 0.2400},  // 0.1136, 0.1106, 0.1200
@@ -911,6 +1958,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.7120},  // 0.3560, 0.3232, 0.2924
          {"radius_m", 0.0438},        // 0.0217, 0.0186, 0.0219
          {"z_offset_m", 0.0200},      // 0.0021, 0.0030, 0.0024
+     }},
+    {"staggered-speed1-diagonal-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.1430},  // 0.0664, 0.0649, 0.0715
+         {"panel_m", 0.1594},         // 0.0776, 0.0715, 0.0797
+         {"center_m", 0.1556},        // 0.0725, 0.0679, 0.0778
+         {"center_along_m", 0.1152},  // 0.0526, 0.0510, 0.0576
+         {"center_across_m", 0.1042}, // 0.0521, 0.0475, 0.0471
+         {"velocity_m_s", 1.5602},    // 0.7599, 0.7716, 0.7801
+         {"yaw_rad", 0.3224},         // 0.1612, 0.1447, 0.1507
+         {"yaw_rate_rad_s", 0.9598},  // 0.4799, 0.4472, 0.4308
+         {"radius_m", 0.0200},        // 0.0067, 0.0073, 0.0073
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0021, 0.0017
      }},
     {"staggered-speed1-lateral-shooter0",
      {
@@ -944,6 +2004,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0618},        // 0.0309, 0.0263, 0.0234, 0.0256
          {"z_offset_m", 0.0756},      // 0.0053, 0.0378, 0.0022, 0.0181
      }},
+    {"staggered-speed1-lateral-shooter0-blackout-nonormals",
+     {
+         {"facing_panel_m", 0.1646},  // 0.0823, 0.0790, 0.0741
+         {"panel_m", 0.1816},         // 0.0908, 0.0808, 0.0829
+         {"center_m", 0.1680},        // 0.0840, 0.0777, 0.0805
+         {"center_along_m", 0.1198},  // 0.0599, 0.0597, 0.0583
+         {"center_across_m", 0.1178}, // 0.0589, 0.0482, 0.0510
+         {"velocity_m_s", 1.8372},    // 0.9186, 0.7850, 0.7609
+         {"yaw_rad", 0.3736},         // 0.1868, 0.1660, 0.1738
+         {"yaw_rate_rad_s", 1.2378},  // 0.6189, 0.5584, 0.5837
+         {"radius_m", 0.0216},        // 0.0108, 0.0077, 0.0070
+         {"z_offset_m", 0.0200},      // 0.0017, 0.0015, 0.0018
+     }},
     {"staggered-speed1-lateral-shooter0-camlat0.03",
      {
          {"facing_panel_m", 0.2454},  // 0.1125, 0.1227, 0.1061
@@ -956,6 +2029,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.8698},  // 0.3223, 0.4349, 0.3813
          {"radius_m", 0.0682},        // 0.0235, 0.0341, 0.0246
          {"z_offset_m", 0.0298},      // 0.0026, 0.0149, 0.0020
+     }},
+    {"staggered-speed1-lateral-shooter0-camlat0.03-nonormals",
+     {
+         {"facing_panel_m", 0.1396},  // 0.0696, 0.0698, 0.0631
+         {"panel_m", 0.1558},         // 0.0740, 0.0779, 0.0727
+         {"center_m", 0.1474},        // 0.0691, 0.0737, 0.0698
+         {"center_along_m", 0.1152},  // 0.0576, 0.0552, 0.0540
+         {"center_across_m", 0.0954}, // 0.0477, 0.0475, 0.0450
+         {"velocity_m_s", 1.3756},    // 0.6693, 0.6878, 0.6808
+         {"yaw_rad", 0.3310},         // 0.1655, 0.1428, 0.1546
+         {"yaw_rate_rad_s", 0.9504},  // 0.4723, 0.4413, 0.4752
+         {"radius_m", 0.0200},        // 0.0069, 0.0067, 0.0066
+         {"z_offset_m", 0.0200},      // 0.0017, 0.0017, 0.0019
      }},
     {"staggered-speed1-lateral-shooter0-chassis9",
      {
@@ -970,6 +2056,32 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0382},        // 0.0136, 0.0146, 0.0191
          {"z_offset_m", 0.0200},      // 0.0026, 0.0030, 0.0029
      }},
+    {"staggered-speed1-lateral-shooter0-chassis9-nonormals",
+     {
+         {"facing_panel_m", 0.1366},  // 0.0683, 0.0655, 0.0679
+         {"panel_m", 0.1550},         // 0.0759, 0.0697, 0.0775
+         {"center_m", 0.1494},        // 0.0739, 0.0656, 0.0747
+         {"center_along_m", 0.1158},  // 0.0579, 0.0523, 0.0554
+         {"center_across_m", 0.1030}, // 0.0501, 0.0436, 0.0515
+         {"velocity_m_s", 1.4454},    // 0.6558, 0.6914, 0.7227
+         {"yaw_rad", 0.3162},         // 0.1581, 0.1556, 0.1494
+         {"yaw_rate_rad_s", 0.9406},  // 0.4703, 0.4388, 0.4520
+         {"radius_m", 0.0200},        // 0.0065, 0.0064, 0.0069
+         {"z_offset_m", 0.0200},      // 0.0019, 0.0017, 0.0014
+     }},
+    {"staggered-speed1-lateral-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.1376},  // 0.0640, 0.0686, 0.0688
+         {"panel_m", 0.1454},         // 0.0717, 0.0676, 0.0727
+         {"center_m", 0.1360},        // 0.0668, 0.0633, 0.0680
+         {"center_along_m", 0.1120},  // 0.0526, 0.0536, 0.0560
+         {"center_across_m", 0.0972}, // 0.0486, 0.0407, 0.0437
+         {"velocity_m_s", 1.4144},    // 0.7072, 0.6925, 0.6798
+         {"yaw_rad", 0.3114},         // 0.1557, 0.1492, 0.1487
+         {"yaw_rate_rad_s", 0.9840},  // 0.4920, 0.4760, 0.4485
+         {"radius_m", 0.0200},        // 0.0062, 0.0060, 0.0056
+         {"z_offset_m", 0.0200},      // 0.0017, 0.0017, 0.0022
+     }},
     {"staggered-speed1-lateral-shooter1",
      {
          {"facing_panel_m", 0.2154},  // 0.1064, 0.1074, 0.1077
@@ -982,6 +2094,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.7878},  // 0.3888, 0.3939, 0.3564
          {"radius_m", 0.0456},        // 0.0228, 0.0218, 0.0216
          {"z_offset_m", 0.0200},      // 0.0024, 0.0021, 0.0027
+     }},
+    {"staggered-speed1-lateral-shooter1-nonormals",
+     {
+         {"facing_panel_m", 0.1278},  // 0.0626, 0.0639, 0.0620
+         {"panel_m", 0.1588},         // 0.0748, 0.0794, 0.0678
+         {"center_m", 0.1376},        // 0.0688, 0.0681, 0.0613
+         {"center_along_m", 0.1010},  // 0.0505, 0.0477, 0.0460
+         {"center_across_m", 0.1014}, // 0.0507, 0.0497, 0.0462
+         {"velocity_m_s", 1.4234},    // 0.7117, 0.6880, 0.6527
+         {"yaw_rad", 0.3524},         // 0.1442, 0.1762, 0.1503
+         {"yaw_rate_rad_s", 1.0258},  // 0.4537, 0.5129, 0.4408
+         {"radius_m", 0.0200},        // 0.0060, 0.0063, 0.0062
+         {"z_offset_m", 0.0200},      // 0.0013, 0.0016, 0.0017
      }},
     {"staggered-speed1-radial-shooter0",
      {
@@ -996,6 +2121,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0416},        // 0.0189, 0.0185, 0.0208
          {"z_offset_m", 0.0200},      // 0.0027, 0.0022, 0.0025
      }},
+    {"staggered-speed1-radial-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.1742},  // 0.0813, 0.0797, 0.0871
+         {"panel_m", 0.1808},         // 0.0897, 0.0855, 0.0904
+         {"center_m", 0.1798},        // 0.0858, 0.0777, 0.0899
+         {"center_along_m", 0.1764},  // 0.0846, 0.0765, 0.0882
+         {"center_across_m", 0.0642}, // 0.0321, 0.0277, 0.0297
+         {"velocity_m_s", 1.5998},    // 0.7999, 0.7979, 0.7937
+         {"yaw_rad", 0.3040},         // 0.1520, 0.1355, 0.1474
+         {"yaw_rate_rad_s", 0.8938},  // 0.4469, 0.3904, 0.4233
+         {"radius_m", 0.0200},        // 0.0089, 0.0060, 0.0082
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0020, 0.0018
+     }},
     {"staggered-speed2-diagonal-shooter0",
      {
          {"facing_panel_m", 0.3448},  // 0.1724, 0.1509, 0.1548
@@ -1008,6 +2146,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.6632},  // 0.3289, 0.3260, 0.3316
          {"radius_m", 0.0364},        // 0.0147, 0.0152, 0.0182
          {"z_offset_m", 0.0200},      // 0.0022, 0.0027, 0.0021
+     }},
+    {"staggered-speed2-diagonal-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.2932},  // 0.1332, 0.1344, 0.1466
+         {"panel_m", 0.2990},         // 0.1326, 0.1340, 0.1495
+         {"center_m", 0.2988},        // 0.1319, 0.1335, 0.1494
+         {"center_along_m", 0.2886},  // 0.1290, 0.1277, 0.1443
+         {"center_across_m", 0.1304}, // 0.0615, 0.0646, 0.0652
+         {"velocity_m_s", 2.3200},    // 1.1363, 1.1543, 1.1600
+         {"yaw_rad", 0.3430},         // 0.1412, 0.1715, 0.1631
+         {"yaw_rate_rad_s", 1.0922},  // 0.4731, 0.5400, 0.5461
+         {"radius_m", 0.0200},        // 0.0074, 0.0076, 0.0084
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0015, 0.0017
      }},
     {"staggered-speed2-lateral-shooter0",
      {
@@ -1041,6 +2192,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0992},        // 0.0258, 0.0378, 0.0496, 0.0251
          {"z_offset_m", 0.1484},      // 0.0494, 0.0742, 0.0677, 0.0567
      }},
+    {"staggered-speed2-lateral-shooter0-blackout-nonormals",
+     {
+         {"facing_panel_m", 0.5366},  // 0.1004, 0.2683, 0.1047
+         {"panel_m", 0.4618},         // 0.1121, 0.2309, 0.1138
+         {"center_m", 0.3944},        // 0.1082, 0.1972, 0.1113
+         {"center_along_m", 0.1830},  // 0.0864, 0.0915, 0.0872
+         {"center_across_m", 0.2662}, // 0.0654, 0.1331, 0.0716
+         {"velocity_m_s", 3.1832},    // 1.0166, 1.5916, 1.0093
+         {"yaw_rad", 0.7346},         // 0.2224, 0.3673, 0.2075
+         {"yaw_rate_rad_s", 9.0944},  // 0.9417, 4.5472, 0.8593
+         {"radius_m", 0.0256},        // 0.0128, 0.0126, 0.0118
+         {"z_offset_m", 0.1896},      // 0.0016, 0.0948, 0.0018
+     }},
     {"staggered-speed2-lateral-shooter0-camlat0.03",
      {
          {"facing_panel_m", 0.2520},  // 0.1181, 0.1260, 0.1185
@@ -1053,6 +2217,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.7836},  // 0.3856, 0.3918, 0.3665
          {"radius_m", 0.0372},        // 0.0156, 0.0172, 0.0186
          {"z_offset_m", 0.0200},      // 0.0028, 0.0024, 0.0035
+     }},
+    {"staggered-speed2-lateral-shooter0-camlat0.03-nonormals",
+     {
+         {"facing_panel_m", 0.1952},  // 0.0950, 0.0953, 0.0976
+         {"panel_m", 0.2072},         // 0.0981, 0.1032, 0.1036
+         {"center_m", 0.2050},        // 0.0966, 0.1008, 0.1025
+         {"center_along_m", 0.1758},  // 0.0829, 0.0850, 0.0879
+         {"center_across_m", 0.1300}, // 0.0590, 0.0650, 0.0608
+         {"velocity_m_s", 1.9124},    // 0.9108, 0.9562, 0.9450
+         {"yaw_rad", 0.3386},         // 0.1681, 0.1693, 0.1633
+         {"yaw_rate_rad_s", 1.0458},  // 0.5000, 0.4916, 0.5229
+         {"radius_m", 0.0200},        // 0.0071, 0.0083, 0.0078
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0017, 0.0016
      }},
     {"staggered-speed2-lateral-shooter0-chassis9",
      {
@@ -1067,6 +2244,45 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0410},        // 0.0205, 0.0199, 0.0170
          {"z_offset_m", 0.0200},      // 0.0036, 0.0041, 0.0024
      }},
+    {"staggered-speed2-lateral-shooter0-chassis9-nonormals",
+     {
+         {"facing_panel_m", 0.1970},  // 0.0985, 0.0972, 0.0964
+         {"panel_m", 0.2096},         // 0.1048, 0.0986, 0.0983
+         {"center_m", 0.2060},        // 0.1030, 0.0964, 0.0971
+         {"center_along_m", 0.1762},  // 0.0881, 0.0837, 0.0845
+         {"center_across_m", 0.1240}, // 0.0620, 0.0570, 0.0605
+         {"velocity_m_s", 1.9188},    // 0.9594, 0.9144, 0.9512
+         {"yaw_rad", 0.3506},         // 0.1614, 0.1596, 0.1753
+         {"yaw_rate_rad_s", 1.0832},  // 0.5130, 0.5101, 0.5416
+         {"radius_m", 0.0200},        // 0.0073, 0.0074, 0.0077
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0016, 0.0019
+     }},
+    {"staggered-speed2-lateral-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.1964},  // 0.0982, 0.0975, 0.0936
+         {"panel_m", 0.2056},         // 0.1028, 0.1022, 0.0962
+         {"center_m", 0.2030},        // 0.1015, 0.0988, 0.0948
+         {"center_along_m", 0.1706},  // 0.0850, 0.0853, 0.0809
+         {"center_across_m", 0.1238}, // 0.0611, 0.0603, 0.0619
+         {"velocity_m_s", 1.9358},    // 0.9679, 0.9370, 0.9156
+         {"yaw_rad", 0.3354},         // 0.1677, 0.1658, 0.1460
+         {"yaw_rate_rad_s", 1.0744},  // 0.5144, 0.5372, 0.4641
+         {"radius_m", 0.0200},        // 0.0074, 0.0074, 0.0080
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0017, 0.0016
+     }},
+    {"staggered-speed2-lateral-shooter0-px2",
+     {
+         {"facing_panel_m", 0.1964},  // 0.0964, 0.0937, 0.0982
+         {"panel_m", 0.2070},         // 0.1035, 0.0952, 0.1029
+         {"center_m", 0.2050},        // 0.1025, 0.0939, 0.1018
+         {"center_along_m", 0.1730},  // 0.0853, 0.0828, 0.0865
+         {"center_across_m", 0.1222}, // 0.0611, 0.0582, 0.0611
+         {"velocity_m_s", 1.9286},    // 0.9643, 0.9165, 0.9581
+         {"yaw_rad", 0.2974},         // 0.1376, 0.1487, 0.1322
+         {"yaw_rate_rad_s", 1.1442},  // 0.5198, 0.5721, 0.5091
+         {"radius_m", 0.0200},        // 0.0080, 0.0075, 0.0081
+         {"z_offset_m", 0.0200},      // 0.0019, 0.0019, 0.0015
+     }},
     {"staggered-speed2-lateral-shooter1",
      {
          {"facing_panel_m", 0.3948},  // 0.1235, 0.1974, 0.1317
@@ -1079,6 +2295,32 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 2.1752},  // 0.3364, 1.0876, 0.3847
          {"radius_m", 0.0600},        // 0.0178, 0.0300, 0.0202
          {"z_offset_m", 0.0566},      // 0.0030, 0.0283, 0.0025
+     }},
+    {"staggered-speed2-lateral-shooter1-nonormals",
+     {
+         {"facing_panel_m", 0.2080},  // 0.1023, 0.1012, 0.1040
+         {"panel_m", 0.2190},         // 0.1088, 0.1081, 0.1095
+         {"center_m", 0.2152},        // 0.1072, 0.1049, 0.1076
+         {"center_along_m", 0.1928},  // 0.0927, 0.0915, 0.0964
+         {"center_across_m", 0.1258}, // 0.0603, 0.0629, 0.0610
+         {"velocity_m_s", 1.9694},    // 0.9644, 0.9847, 0.9814
+         {"yaw_rad", 0.3490},         // 0.1404, 0.1745, 0.1616
+         {"yaw_rate_rad_s", 1.1102},  // 0.4461, 0.5551, 0.5304
+         {"radius_m", 0.0200},        // 0.0077, 0.0085, 0.0083
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0022, 0.0015
+     }},
+    {"staggered-speed2-lateral-shooter1-px2",
+     {
+         {"facing_panel_m", 0.2056},  // 0.0983, 0.1028, 0.0982
+         {"panel_m", 0.2140},         // 0.1010, 0.1070, 0.0945
+         {"center_m", 0.2108},        // 0.0994, 0.1054, 0.0931
+         {"center_along_m", 0.1884},  // 0.0858, 0.0942, 0.0830
+         {"center_across_m", 0.1214}, // 0.0579, 0.0607, 0.0565
+         {"velocity_m_s", 1.9424},    // 0.9610, 0.9712, 0.9453
+         {"yaw_rad", 0.2796},         // 0.1398, 0.1391, 0.1390
+         {"yaw_rate_rad_s", 1.0600},  // 0.5300, 0.5131, 0.5031
+         {"radius_m", 0.0200},        // 0.0077, 0.0074, 0.0080
+         {"z_offset_m", 0.0200},      // 0.0018, 0.0028, 0.0017
      }},
     {"staggered-speed2-radial-shooter0",
      {
@@ -1093,6 +2335,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0342},        // 0.0160, 0.0171, 0.0126
          {"z_offset_m", 0.0200},      // 0.0047, 0.0022, 0.0024
      }},
+    {"staggered-speed2-radial-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.3926},  // 0.1753, 0.1765, 0.1963
+         {"panel_m", 0.3920},         // 0.1739, 0.1742, 0.1960
+         {"center_m", 0.3898},        // 0.1734, 0.1733, 0.1949
+         {"center_along_m", 0.3866},  // 0.1725, 0.1713, 0.1933
+         {"center_across_m", 0.0664}, // 0.0316, 0.0317, 0.0332
+         {"velocity_m_s", 2.8424},    // 1.4145, 1.4101, 1.4212
+         {"yaw_rad", 0.3208},         // 0.1604, 0.1559, 0.1426
+         {"yaw_rate_rad_s", 0.8972},  // 0.4486, 0.4332, 0.4097
+         {"radius_m", 0.0200},        // 0.0066, 0.0077, 0.0070
+         {"z_offset_m", 0.0200},      // 0.0019, 0.0022, 0.0019
+     }},
     {"staggered-speed4-diagonal-shooter0",
      {
          {"facing_panel_m", 0.6082},  // 0.2091, 0.2007, 0.3041
@@ -1105,6 +2360,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 3.9162},  // 0.4042, 0.3644, 1.9581
          {"radius_m", 0.1494},        // 0.0431, 0.0485, 0.0747
          {"z_offset_m", 0.0646},      // 0.0025, 0.0020, 0.0323
+     }},
+    {"staggered-speed4-diagonal-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.3440},  // 0.1635, 0.1720, 0.1690
+         {"panel_m", 0.3434},         // 0.1628, 0.1701, 0.1717
+         {"center_m", 0.3414},        // 0.1617, 0.1692, 0.1707
+         {"center_along_m", 0.3332},  // 0.1573, 0.1651, 0.1666
+         {"center_across_m", 0.1554}, // 0.0740, 0.0777, 0.0741
+         {"velocity_m_s", 2.6318},    // 1.2871, 1.3159, 1.3026
+         {"yaw_rad", 0.3488},         // 0.1744, 0.1609, 0.1627
+         {"yaw_rate_rad_s", 1.1486},  // 0.5642, 0.5623, 0.5743
+         {"radius_m", 0.0206},        // 0.0103, 0.0099, 0.0095
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0016, 0.0016
      }},
     {"staggered-speed4-lateral-shooter0",
      {
@@ -1138,6 +2406,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.1420},        // 0.0575, 0.0710, 0.0686, 0.0702
          {"z_offset_m", 0.1396},      // 0.0446, 0.0646, 0.0562, 0.0698
      }},
+    {"staggered-speed4-lateral-shooter0-blackout-nonormals",
+     {
+         {"facing_panel_m", 0.2134},  // 0.0984, 0.1062, 0.1067
+         {"panel_m", 0.2784},         // 0.1144, 0.1120, 0.1392
+         {"center_m", 0.2430},        // 0.1096, 0.1098, 0.1215
+         {"center_along_m", 0.1840},  // 0.0885, 0.0920, 0.0878
+         {"center_across_m", 0.1680}, // 0.0802, 0.0754, 0.0840
+         {"velocity_m_s", 2.0372},    // 0.9997, 0.9615, 1.0186
+         {"yaw_rad", 0.4756},         // 0.2047, 0.2049, 0.2378
+         {"yaw_rate_rad_s", 2.0144},  // 0.8668, 0.7336, 1.0072
+         {"radius_m", 0.0278},        // 0.0139, 0.0126, 0.0134
+         {"z_offset_m", 0.1058},      // 0.0017, 0.0015, 0.0529
+     }},
     {"staggered-speed4-lateral-shooter0-camlat0.03",
      {
          {"facing_panel_m", 0.4794},  // 0.1909, 0.2397, 0.2019
@@ -1150,6 +2431,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.9504},  // 0.4155, 0.4752, 0.4286
          {"radius_m", 0.1636},        // 0.0606, 0.0818, 0.0722
          {"z_offset_m", 0.0200},      // 0.0030, 0.0061, 0.0027
+     }},
+    {"staggered-speed4-lateral-shooter0-camlat0.03-nonormals",
+     {
+         {"facing_panel_m", 0.1874},  // 0.0929, 0.0873, 0.0937
+         {"panel_m", 0.2084},         // 0.1011, 0.0996, 0.1042
+         {"center_m", 0.2028},        // 0.0993, 0.0968, 0.1014
+         {"center_along_m", 0.1666},  // 0.0822, 0.0787, 0.0833
+         {"center_across_m", 0.1438}, // 0.0715, 0.0719, 0.0700
+         {"velocity_m_s", 1.8308},    // 0.9018, 0.8944, 0.9154
+         {"yaw_rad", 0.3756},         // 0.1633, 0.1878, 0.1672
+         {"yaw_rate_rad_s", 1.1814},  // 0.5468, 0.5907, 0.5476
+         {"radius_m", 0.0242},        // 0.0105, 0.0118, 0.0121
+         {"z_offset_m", 0.0200},      // 0.0013, 0.0018, 0.0019
      }},
     {"staggered-speed4-lateral-shooter0-chassis9",
      {
@@ -1164,6 +2458,32 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.1724},        // 0.0394, 0.0862, 0.0819
          {"z_offset_m", 0.0200},      // 0.0024, 0.0029, 0.0034
      }},
+    {"staggered-speed4-lateral-shooter0-chassis9-nonormals",
+     {
+         {"facing_panel_m", 0.1910},  // 0.0897, 0.0955, 0.0944
+         {"panel_m", 0.2114},         // 0.1006, 0.1057, 0.1018
+         {"center_m", 0.2072},        // 0.0987, 0.1036, 0.0995
+         {"center_along_m", 0.1726},  // 0.0806, 0.0863, 0.0833
+         {"center_across_m", 0.1430}, // 0.0681, 0.0715, 0.0701
+         {"velocity_m_s", 1.8366},    // 0.9009, 0.9183, 0.8949
+         {"yaw_rad", 0.3550},         // 0.1736, 0.1674, 0.1775
+         {"yaw_rate_rad_s", 1.1906},  // 0.5953, 0.5443, 0.5677
+         {"radius_m", 0.0244},        // 0.0122, 0.0115, 0.0122
+         {"z_offset_m", 0.0200},      // 0.0019, 0.0019, 0.0015
+     }},
+    {"staggered-speed4-lateral-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.1852},  // 0.0889, 0.0897, 0.0926
+         {"panel_m", 0.2068},         // 0.0980, 0.1006, 0.1034
+         {"center_m", 0.2014},        // 0.0951, 0.0985, 0.1007
+         {"center_along_m", 0.1738},  // 0.0789, 0.0804, 0.0869
+         {"center_across_m", 0.1426}, // 0.0652, 0.0709, 0.0713
+         {"velocity_m_s", 1.8198},    // 0.8964, 0.8985, 0.9099
+         {"yaw_rad", 0.3596},         // 0.1548, 0.1740, 0.1798
+         {"yaw_rate_rad_s", 1.1610},  // 0.5550, 0.5805, 0.5738
+         {"radius_m", 0.0252},        // 0.0113, 0.0121, 0.0126
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0017, 0.0017
+     }},
     {"staggered-speed4-lateral-shooter1",
      {
          {"facing_panel_m", 0.4184},  // 0.1699, 0.2092, 0.2002
@@ -1176,6 +2496,19 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"yaw_rate_rad_s", 0.9646},  // 0.3746, 0.4337, 0.4823
          {"radius_m", 0.1484},        // 0.0653, 0.0742, 0.0712
          {"z_offset_m", 0.0200},      // 0.0029, 0.0038, 0.0022
+     }},
+    {"staggered-speed4-lateral-shooter1-nonormals",
+     {
+         {"facing_panel_m", 0.2102},  // 0.1051, 0.1016, 0.1026
+         {"panel_m", 0.2250},         // 0.1108, 0.1125, 0.1111
+         {"center_m", 0.2206},        // 0.1086, 0.1089, 0.1103
+         {"center_along_m", 0.1948},  // 0.0974, 0.0941, 0.0959
+         {"center_across_m", 0.1420}, // 0.0666, 0.0710, 0.0680
+         {"velocity_m_s", 1.9356},    // 0.9392, 0.9304, 0.9678
+         {"yaw_rad", 0.3474},         // 0.1695, 0.1737, 0.1711
+         {"yaw_rate_rad_s", 1.1604},  // 0.5584, 0.5802, 0.5678
+         {"radius_m", 0.0226},        // 0.0105, 0.0105, 0.0113
+         {"z_offset_m", 0.0200},      // 0.0017, 0.0018, 0.0019
      }},
     {"staggered-speed4-radial-shooter0",
      {
@@ -1190,115 +2523,254 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0832},        // 0.0309, 0.0416, 0.0360
          {"z_offset_m", 0.0200},      // 0.0029, 0.0021, 0.0028
      }},
+    {"staggered-speed4-radial-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.4708},  // 0.2306, 0.2354, 0.2350
+         {"panel_m", 0.4712},         // 0.2291, 0.2339, 0.2356
+         {"center_m", 0.4678},        // 0.2285, 0.2332, 0.2339
+         {"center_along_m", 0.4670},  // 0.2267, 0.2325, 0.2335
+         {"center_across_m", 0.0750}, // 0.0360, 0.0353, 0.0375
+         {"velocity_m_s", 3.3090},    // 1.6392, 1.6545, 1.6484
+         {"yaw_rad", 0.3370},         // 0.1563, 0.1591, 0.1685
+         {"yaw_rate_rad_s", 1.0274},  // 0.4476, 0.4475, 0.5137
+         {"radius_m", 0.0200},        // 0.0071, 0.0074, 0.0092
+         {"z_offset_m", 0.0200},      // 0.0019, 0.0014, 0.0026
+     }},
     {"staggered-stationary-diagonal-shooter0",
      {
          {"facing_panel_m", 0.0200},  // 0.0050, 0.0065, 0.0074
-         {"panel_m", 0.2634},         // 0.1317, 0.0113, 0.0232
-         {"center_m", 0.2168},        // 0.1084, 0.0092, 0.0206
-         {"center_along_m", 0.0658},  // 0.0329, 0.0032, 0.0063
-         {"center_across_m", 0.1850}, // 0.0925, 0.0089, 0.0199
+         {"panel_m", 0.1422},         // 0.0529, 0.0711, 0.0596
+         {"center_m", 0.1276},        // 0.0453, 0.0638, 0.0537
+         {"center_along_m", 0.0386},  // 0.0193, 0.0168, 0.0149
+         {"center_across_m", 0.0200}, // 0.0054, 0.0055, 0.0053
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.7248},         // 0.3624, 0.0372, 0.0724
+         {"yaw_rad", 0.0296},         // 0.0147, 0.0148, 0.0146
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
          {"radius_m", 0.0414},        // 0.0207, 0.0066, 0.0148
          {"z_offset_m", 0.0934},      // 0.0467, 0.0010, 0.0014
      }},
+    {"staggered-stationary-diagonal-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0079, 0.0073, 0.0069
+         {"panel_m", 0.1376},         // 0.0688, 0.0679, 0.0603
+         {"center_m", 0.1226},        // 0.0607, 0.0613, 0.0551
+         {"center_along_m", 0.0440},  // 0.0220, 0.0159, 0.0126
+         {"center_across_m", 0.0200}, // 0.0054, 0.0055, 0.0058
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0296},         // 0.0145, 0.0146, 0.0148
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0434},        // 0.0217, 0.0203, 0.0203
+         {"z_offset_m", 0.1146},      // 0.0545, 0.0573, 0.0517
+     }},
     {"staggered-stationary-lateral-shooter0",
      {
-         {"facing_panel_m",
-          0.0504},             // 0.0128, 0.0252, 0.0228, 0.0202, 0.0195, 0.0190
-         {"panel_m", 0.2576},  // 0.1288, 0.0481, 0.0828, 0.0300, 0.1087, 0.1137
-         {"center_m", 0.2106}, // 0.1053, 0.0426, 0.0794, 0.0188, 0.0973, 0.1030
-         {"center_along_m",
-          0.0594}, // 0.0297, 0.0109, 0.0110, 0.0110, 0.0115, 0.0117
-         {"center_across_m",
-          0.2058}, // 0.0900, 0.0419, 0.0793, 0.0180, 0.0971, 0.1029
+         {"facing_panel_m", 0.0272},  // 0.0136, 0.0118, 0.0099
+         {"panel_m", 0.0362},         // 0.0143, 0.0181, 0.0143
+         {"center_m", 0.0310},        // 0.0132, 0.0155, 0.0128
+         {"center_along_m", 0.0224},  // 0.0112, 0.0095, 0.0083
+         {"center_across_m", 0.0276}, // 0.0080, 0.0138, 0.0119
          {"velocity_m_s",
-          0.0200},            // 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.7020}, // 0.3509, 0.1485, 0.2440, 0.1034, 0.3414, 0.3510
+          0.0200}, // 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0844},         // 0.0301, 0.0422, 0.0405
          {"yaw_rate_rad_s",
-          0.0200},             // 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.1440}, // 0.0209, 0.0284, 0.0647, 0.0072, 0.0719, 0.0720
-         {"z_offset_m",
-          0.0946}, // 0.0473, 0.0017, 0.0021, 0.0017, 0.0021, 0.0018
+          0.0200}, // 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0232},        // 0.0087, 0.0116, 0.0102
+         {"z_offset_m", 0.0200},      // 0.0018, 0.0017, 0.0015
      }},
     {"staggered-stationary-lateral-shooter0-blackout",
      {
-         {"facing_panel_m", 0.0394},  // 0.0197, 0.0112, 0.0175, 0.0153
-         {"panel_m", 0.2494},         // 0.0641, 0.1247, 0.1121, 0.1081
-         {"center_m", 0.2044},        // 0.0597, 0.1009, 0.1022, 0.0870
-         {"center_along_m", 0.0558},  // 0.0279, 0.0165, 0.0135, 0.0246
-         {"center_across_m", 0.2042}, // 0.0527, 0.0815, 0.1021, 0.0657
+         {"facing_panel_m", 0.0280},  // 0.0128, 0.0140, 0.0102
+         {"panel_m", 0.0392},         // 0.0133, 0.0170, 0.0196
+         {"center_m", 0.0330},        // 0.0118, 0.0150, 0.0165
+         {"center_along_m", 0.0200},  // 0.0093, 0.0081, 0.0082
+         {"center_across_m", 0.0322}, // 0.0090, 0.0143, 0.0161
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.6934},         // 0.1788, 0.3170, 0.3467, 0.2552
+         {"yaw_rad", 0.1104},         // 0.0326, 0.0475, 0.0552
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.1440},        // 0.0391, 0.0180, 0.0720, 0.0223
-         {"z_offset_m", 0.1156},      // 0.0064, 0.0578, 0.0019, 0.0532
+         {"radius_m", 0.0290},        // 0.0096, 0.0132, 0.0145
+         {"z_offset_m", 0.0200},      // 0.0019, 0.0018, 0.0021
+     }},
+    {"staggered-stationary-lateral-shooter0-blackout-nonormals",
+     {
+         {"facing_panel_m", 0.0378},  // 0.0140, 0.0189, 0.0132
+         {"panel_m", 0.2520},         // 0.0698, 0.1260, 0.0874
+         {"center_m", 0.2284},        // 0.0680, 0.1142, 0.0807
+         {"center_along_m", 0.0566},  // 0.0204, 0.0283, 0.0258
+         {"center_across_m", 0.2226}, // 0.0648, 0.1113, 0.0773
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.7646},         // 0.1998, 0.3823, 0.2476
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0491, 0.0697, 0.0536
+         {"z_offset_m", 0.0200},      // 0.0017, 0.0016, 0.0016
      }},
     {"staggered-stationary-lateral-shooter0-camlat0.03",
      {
-         {"facing_panel_m", 0.0488},  // 0.0244, 0.0114, 0.0170
-         {"panel_m", 0.2152},         // 0.1048, 0.1057, 0.1076
-         {"center_m", 0.2026},        // 0.0967, 0.0873, 0.1013
-         {"center_along_m", 0.0458},  // 0.0092, 0.0229, 0.0174
-         {"center_across_m", 0.2018}, // 0.0966, 0.0526, 0.1009
+         {"facing_panel_m", 0.0226},  // 0.0105, 0.0108, 0.0113
+         {"panel_m", 0.0422},         // 0.0211, 0.0190, 0.0157
+         {"center_m", 0.0380},        // 0.0190, 0.0168, 0.0138
+         {"center_along_m", 0.0208},  // 0.0104, 0.0099, 0.0091
+         {"center_across_m", 0.0342}, // 0.0171, 0.0152, 0.0112
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.6616},         // 0.3308, 0.2022, 0.3244
+         {"yaw_rad", 0.1002},         // 0.0501, 0.0465, 0.0389
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.1440},        // 0.0716, 0.0222, 0.0720
-         {"z_offset_m", 0.1308},      // 0.0022, 0.0654, 0.0014
+         {"radius_m", 0.0318},        // 0.0159, 0.0154, 0.0115
+         {"z_offset_m", 0.0200},      // 0.0019, 0.0015, 0.0018
+     }},
+    {"staggered-stationary-lateral-shooter0-camlat0.03-nonormals",
+     {
+         {"facing_panel_m", 0.0282},  // 0.0127, 0.0141, 0.0122
+         {"panel_m", 0.2284},         // 0.0677, 0.1082, 0.1142
+         {"center_m", 0.2142},        // 0.0656, 0.1021, 0.1071
+         {"center_along_m", 0.0454},  // 0.0153, 0.0227, 0.0225
+         {"center_across_m", 0.2094}, // 0.0652, 0.0999, 0.1047
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.6742},         // 0.1885, 0.3213, 0.3371
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0478, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0018, 0.0019
      }},
     {"staggered-stationary-lateral-shooter0-chassis9",
      {
-         {"facing_panel_m", 0.0330},  // 0.0131, 0.0128, 0.0165
-         {"panel_m", 0.2086},         // 0.0915, 0.1043, 0.0789
-         {"center_m", 0.1976},        // 0.0891, 0.0988, 0.0700
-         {"center_along_m", 0.0272},  // 0.0087, 0.0136, 0.0088
-         {"center_across_m", 0.1974}, // 0.0889, 0.0987, 0.0698
+         {"facing_panel_m", 0.0238},  // 0.0100, 0.0119, 0.0115
+         {"panel_m", 0.0312},         // 0.0150, 0.0156, 0.0146
+         {"center_m", 0.0284},        // 0.0129, 0.0142, 0.0119
+         {"center_along_m", 0.0232},  // 0.0095, 0.0116, 0.0088
+         {"center_across_m", 0.0224}, // 0.0107, 0.0112, 0.0102
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.6222},         // 0.2593, 0.3111, 0.2444
+         {"yaw_rad", 0.0894},         // 0.0346, 0.0368, 0.0447
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.1440},        // 0.0699, 0.0720, 0.0457
+         {"radius_m", 0.0240},        // 0.0120, 0.0093, 0.0095
          {"z_offset_m", 0.0200},      // 0.0018, 0.0015, 0.0015
+     }},
+    {"staggered-stationary-lateral-shooter0-chassis9-nonormals",
+     {
+         {"facing_panel_m", 0.0274},  // 0.0115, 0.0137, 0.0127
+         {"panel_m", 0.1860},         // 0.0861, 0.0554, 0.0930
+         {"center_m", 0.1774},        // 0.0830, 0.0514, 0.0887
+         {"center_along_m", 0.0296},  // 0.0122, 0.0097, 0.0148
+         {"center_across_m", 0.1760}, // 0.0820, 0.0511, 0.0880
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.5448},         // 0.2487, 0.1590, 0.2724
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1368},        // 0.0633, 0.0389, 0.0684
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0019, 0.0019
+     }},
+    {"staggered-stationary-lateral-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0336},  // 0.0150, 0.0168, 0.0119
+         {"panel_m", 0.1960},         // 0.0980, 0.0746, 0.0845
+         {"center_m", 0.1830},        // 0.0915, 0.0699, 0.0809
+         {"center_along_m", 0.0376},  // 0.0188, 0.0116, 0.0110
+         {"center_across_m", 0.1802}, // 0.0901, 0.0694, 0.0802
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.6000},         // 0.3000, 0.2195, 0.2419
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1282},        // 0.0641, 0.0484, 0.0593
+         {"z_offset_m", 0.0200},      // 0.0018, 0.0019, 0.0016
+     }},
+    {"staggered-stationary-lateral-shooter0-px2",
+     {
+         {"facing_panel_m", 0.0272},  // 0.0136, 0.0114, 0.0130
+         {"panel_m", 0.0472},         // 0.0230, 0.0221, 0.0236
+         {"center_m", 0.0412},        // 0.0191, 0.0191, 0.0206
+         {"center_along_m", 0.0204},  // 0.0102, 0.0084, 0.0097
+         {"center_across_m", 0.0394}, // 0.0175, 0.0184, 0.0197
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.1394},         // 0.0593, 0.0631, 0.0697
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0348},        // 0.0174, 0.0150, 0.0145
+         {"z_offset_m", 0.0200},      // 0.0017, 0.0017, 0.0015
      }},
     {"staggered-stationary-lateral-shooter1",
      {
-         {"facing_panel_m", 0.0486},  // 0.0243, 0.0152, 0.0236
-         {"panel_m", 0.1414},         // 0.0624, 0.0539, 0.0707
-         {"center_m", 0.1194},        // 0.0597, 0.0517, 0.0572
-         {"center_along_m", 0.0654},  // 0.0140, 0.0327, 0.0255
-         {"center_across_m", 0.1182}, // 0.0591, 0.0435, 0.0546
+         {"facing_panel_m", 0.0256},  // 0.0128, 0.0111, 0.0127
+         {"panel_m", 0.0354},         // 0.0161, 0.0171, 0.0177
+         {"center_m", 0.0300},        // 0.0139, 0.0150, 0.0149
+         {"center_along_m", 0.0228},  // 0.0114, 0.0093, 0.0100
+         {"center_across_m", 0.0268}, // 0.0116, 0.0134, 0.0129
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.4442},         // 0.1759, 0.1301, 0.2221
+         {"yaw_rad", 0.1046},         // 0.0433, 0.0523, 0.0409
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0942},        // 0.0471, 0.0390, 0.0367
+         {"radius_m", 0.0224},        // 0.0089, 0.0109, 0.0112
          {"z_offset_m", 0.0200},      // 0.0023, 0.0020, 0.0018
+     }},
+    {"staggered-stationary-lateral-shooter1-nonormals",
+     {
+         {"facing_panel_m", 0.0482},  // 0.0145, 0.0145, 0.0241
+         {"panel_m", 0.2606},         // 0.1112, 0.0988, 0.1303
+         {"center_m", 0.2402},        // 0.1035, 0.0949, 0.1201
+         {"center_along_m", 0.0832},  // 0.0343, 0.0173, 0.0416
+         {"center_across_m", 0.2274}, // 0.0949, 0.0931, 0.1137
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.7898},         // 0.3335, 0.2865, 0.3949
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0689, 0.0681, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0021, 0.0019, 0.0026
+     }},
+    {"staggered-stationary-lateral-shooter1-px2",
+     {
+         {"facing_panel_m", 0.0272},  // 0.0135, 0.0136, 0.0111
+         {"panel_m", 0.0472},         // 0.0233, 0.0236, 0.0227
+         {"center_m", 0.0404},        // 0.0202, 0.0197, 0.0196
+         {"center_along_m", 0.0208},  // 0.0104, 0.0089, 0.0092
+         {"center_across_m", 0.0382}, // 0.0191, 0.0186, 0.0187
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.1468},         // 0.0708, 0.0734, 0.0675
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0304},        // 0.0143, 0.0126, 0.0152
+         {"z_offset_m", 0.0200},      // 0.0018, 0.0017, 0.0018
      }},
     {"staggered-stationary-radial-shooter0",
      {
          {"facing_panel_m", 0.0200},  // 0.0035, 0.0050, 0.0042
-         {"panel_m", 0.3198},         // 0.1599, 0.0362, 0.0518
-         {"center_m", 0.2624},        // 0.1312, 0.0355, 0.0506
-         {"center_along_m", 0.0690},  // 0.0345, 0.0122, 0.0085
-         {"center_across_m", 0.2248}, // 0.1124, 0.0334, 0.0501
+         {"panel_m", 0.1334},         // 0.0667, 0.0616, 0.0491
+         {"center_m", 0.1220},        // 0.0610, 0.0544, 0.0425
+         {"center_along_m", 0.0354},  // 0.0116, 0.0177, 0.0139
+         {"center_across_m", 0.0200}, // 0.0053, 0.0049, 0.0058
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.8874},         // 0.4437, 0.0979, 0.1462
+         {"yaw_rad", 0.0268},         // 0.0133, 0.0130, 0.0134
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0766},        // 0.0190, 0.0270, 0.0383
-         {"z_offset_m", 0.1170},      // 0.0585, 0.0009, 0.0009
+         {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
+         {"z_offset_m", 0.1158},      // 0.0579, 0.0496, 0.0388
+     }},
+    {"staggered-stationary-radial-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0078, 0.0098, 0.0096
+         {"panel_m", 0.1370},         // 0.0666, 0.0685, 0.0574
+         {"center_m", 0.1288},        // 0.0605, 0.0644, 0.0503
+         {"center_along_m", 0.0314},  // 0.0129, 0.0099, 0.0157
+         {"center_across_m", 0.0200}, // 0.0055, 0.0055, 0.0055
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0268},         // 0.0132, 0.0134, 0.0132
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
+         {"z_offset_m", 0.1218},      // 0.0571, 0.0609, 0.0462
      }},
     {"staggered-stationary10-diagonal-shooter0",
      {
          {"facing_panel_m", 0.0200},  // 0.0067, 0.0082, 0.0078
-         {"panel_m", 0.1984},         // 0.0992, 0.0978, 0.0935
-         {"center_m", 0.1634},        // 0.0817, 0.0799, 0.0766
+         {"panel_m", 0.1986},         // 0.0993, 0.0979, 0.0935
+         {"center_m", 0.1636},        // 0.0818, 0.0800, 0.0766
          {"center_along_m", 0.0546},  // 0.0273, 0.0200, 0.0164
          {"center_across_m", 0.1092}, // 0.0546, 0.0541, 0.0540
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
          {"yaw_rad", 0.4106},         // 0.2053, 0.2053, 0.2053
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
          {"radius_m", 0.0474},        // 0.0237, 0.0203, 0.0203
-         {"z_offset_m", 0.1114},      // 0.0553, 0.0557, 0.0512
+         {"z_offset_m", 0.1116},      // 0.0554, 0.0558, 0.0512
+     }},
+    {"staggered-stationary10-diagonal-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0079, 0.0073, 0.0082
+         {"panel_m", 0.1986},         // 0.0890, 0.0988, 0.0993
+         {"center_m", 0.1636},        // 0.0725, 0.0811, 0.0818
+         {"center_along_m", 0.0482},  // 0.0169, 0.0236, 0.0241
+         {"center_across_m", 0.1076}, // 0.0537, 0.0538, 0.0538
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.4104},         // 0.2052, 0.2050, 0.2051
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0412},        // 0.0203, 0.0205, 0.0206
+         {"z_offset_m", 0.1126},      // 0.0458, 0.0563, 0.0561
      }},
     {"staggered-stationary10-lateral-shooter0",
      {
@@ -1316,54 +2788,119 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
     {"staggered-stationary10-lateral-shooter0-blackout",
      {
          {"facing_panel_m", 0.0200},  // 0.0084, 0.0081, 0.0081
-         {"panel_m", 0.2036},         // 0.1018, 0.0990, 0.1012
-         {"center_m", 0.1666},        // 0.0833, 0.0810, 0.0833
+         {"panel_m", 0.2036},         // 0.1018, 0.0990, 0.1013
+         {"center_m", 0.1668},        // 0.0833, 0.0810, 0.0834
          {"center_along_m", 0.0406},  // 0.0203, 0.0189, 0.0159
          {"center_across_m", 0.1096}, // 0.0542, 0.0548, 0.0539
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
          {"yaw_rad", 0.4118},         // 0.2053, 0.2059, 0.2055
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
          {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
-         {"z_offset_m", 0.1220},      // 0.0604, 0.0573, 0.0610
+         {"z_offset_m", 0.1222},      // 0.0604, 0.0573, 0.0611
+     }},
+    {"staggered-stationary10-lateral-shooter0-blackout-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0089, 0.0082, 0.0077
+         {"panel_m", 0.1988},         // 0.0966, 0.0973, 0.0994
+         {"center_m", 0.1632},        // 0.0790, 0.0795, 0.0816
+         {"center_along_m", 0.0494},  // 0.0202, 0.0188, 0.0247
+         {"center_across_m", 0.1082}, // 0.0541, 0.0536, 0.0539
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.4112},         // 0.2054, 0.2052, 0.2056
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0436},        // 0.0203, 0.0203, 0.0218
+         {"z_offset_m", 0.1116},      // 0.0540, 0.0558, 0.0556
      }},
     {"staggered-stationary10-lateral-shooter0-camlat0.03",
      {
          {"facing_panel_m", 0.0200},  // 0.0086, 0.0080, 0.0077
-         {"panel_m", 0.1930},         // 0.0944, 0.0884, 0.0965
-         {"center_m", 0.1576},        // 0.0769, 0.0719, 0.0788
+         {"panel_m", 0.1932},         // 0.0944, 0.0884, 0.0966
+         {"center_m", 0.1578},        // 0.0769, 0.0719, 0.0789
          {"center_along_m", 0.0428},  // 0.0190, 0.0177, 0.0214
          {"center_across_m", 0.1082}, // 0.0532, 0.0535, 0.0541
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
          {"yaw_rad", 0.4106},         // 0.2051, 0.2051, 0.2053
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
          {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
-         {"z_offset_m", 0.1080},      // 0.0518, 0.0448, 0.0540
+         {"z_offset_m", 0.1082},      // 0.0518, 0.0448, 0.0541
+     }},
+    {"staggered-stationary10-lateral-shooter0-camlat0.03-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0075, 0.0072, 0.0080
+         {"panel_m", 0.2076},         // 0.1038, 0.0940, 0.0906
+         {"center_m", 0.1712},        // 0.0856, 0.0768, 0.0737
+         {"center_along_m", 0.0400},  // 0.0200, 0.0175, 0.0189
+         {"center_across_m", 0.1096}, // 0.0548, 0.0531, 0.0537
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.4106},         // 0.2052, 0.2051, 0.2053
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
+         {"z_offset_m", 0.1258},      // 0.0629, 0.0520, 0.0472
      }},
     {"staggered-stationary10-lateral-shooter0-chassis9",
      {
          {"facing_panel_m", 0.0200},  // 0.0077, 0.0079, 0.0077
-         {"panel_m", 0.1862},         // 0.0836, 0.0862, 0.0931
-         {"center_m", 0.1524},        // 0.0676, 0.0699, 0.0762
-         {"center_along_m", 0.0438},  // 0.0144, 0.0158, 0.0219
+         {"panel_m", 0.1862},         // 0.0835, 0.0864, 0.0931
+         {"center_m", 0.1522},        // 0.0676, 0.0700, 0.0761
+         {"center_along_m", 0.0440},  // 0.0144, 0.0158, 0.0220
          {"center_across_m", 0.1084}, // 0.0536, 0.0540, 0.0542
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
          {"yaw_rad", 0.4112},         // 0.2054, 0.2056, 0.2052
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
          {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
-         {"z_offset_m", 0.0976},      // 0.0390, 0.0426, 0.0488
+         {"z_offset_m", 0.0974},      // 0.0389, 0.0427, 0.0487
+     }},
+    {"staggered-stationary10-lateral-shooter0-chassis9-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0079, 0.0084, 0.0066
+         {"panel_m", 0.2004},         // 0.1002, 0.0957, 0.0916
+         {"center_m", 0.1650},        // 0.0825, 0.0785, 0.0749
+         {"center_along_m", 0.0420},  // 0.0210, 0.0200, 0.0112
+         {"center_across_m", 0.1088}, // 0.0544, 0.0544, 0.0534
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.4112},         // 0.2054, 0.2056, 0.2051
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
+         {"z_offset_m", 0.1144},      // 0.0572, 0.0526, 0.0506
+     }},
+    {"staggered-stationary10-lateral-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0066, 0.0077, 0.0073
+         {"panel_m", 0.1980},         // 0.0946, 0.0969, 0.0990
+         {"center_m", 0.1630},        // 0.0776, 0.0797, 0.0815
+         {"center_along_m", 0.0524},  // 0.0184, 0.0262, 0.0213
+         {"center_across_m", 0.1086}, // 0.0541, 0.0539, 0.0543
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.4110},         // 0.2053, 0.2050, 0.2055
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0424},        // 0.0203, 0.0212, 0.0203
+         {"z_offset_m", 0.1136},      // 0.0525, 0.0527, 0.0568
      }},
     {"staggered-stationary10-lateral-shooter1",
      {
-         {"facing_panel_m", 0.0200},  // 0.0092, 0.0081, 0.0086
-         {"panel_m", 0.0630},         // 0.0296, 0.0311, 0.0315
-         {"center_m", 0.0482},        // 0.0222, 0.0241, 0.0236
-         {"center_along_m", 0.0202},  // 0.0101, 0.0061, 0.0072
-         {"center_across_m", 0.0476}, // 0.0217, 0.0238, 0.0235
+         {"facing_panel_m", 0.0200},  // 0.0092, 0.0078, 0.0087
+         {"panel_m", 0.0732},         // 0.0363, 0.0363, 0.0366
+         {"center_m", 0.0616},        // 0.0308, 0.0289, 0.0293
+         {"center_along_m", 0.0372},  // 0.0186, 0.0126, 0.0135
+         {"center_across_m", 0.0574}, // 0.0283, 0.0287, 0.0281
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.2056},         // 0.0968, 0.1008, 0.1028
+         {"yaw_rad", 0.2356},         // 0.1165, 0.1178, 0.1174
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0226},        // 0.0093, 0.0082, 0.0113
-         {"z_offset_m", 0.0200},      // 0.0013, 0.0017, 0.0015
+         {"radius_m", 0.0366},        // 0.0174, 0.0158, 0.0183
+         {"z_offset_m", 0.0200},      // 0.0013, 0.0018, 0.0015
+     }},
+    {"staggered-stationary10-lateral-shooter1-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0084, 0.0082, 0.0089
+         {"panel_m", 0.1558},         // 0.0706, 0.0668, 0.0779
+         {"center_m", 0.1532},        // 0.0662, 0.0640, 0.0766
+         {"center_along_m", 0.1190},  // 0.0474, 0.0479, 0.0595
+         {"center_across_m", 0.1102}, // 0.0517, 0.0491, 0.0551
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.4220},         // 0.2037, 0.1944, 0.2110
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1180},        // 0.0475, 0.0466, 0.0590
+         {"z_offset_m", 0.0200},      // 0.0017, 0.0016, 0.0019
      }},
     {"staggered-stationary10-radial-shooter0",
      {
@@ -1378,200 +2915,564 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
          {"z_offset_m", 0.1130},      // 0.0472, 0.0565, 0.0557
      }},
+    {"staggered-stationary10-radial-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0218},  // 0.0109, 0.0096, 0.0104
+         {"panel_m", 0.1938},         // 0.0969, 0.0851, 0.0881
+         {"center_m", 0.1584},        // 0.0792, 0.0692, 0.0718
+         {"center_along_m", 0.0400},  // 0.0151, 0.0200, 0.0119
+         {"center_across_m", 0.1078}, // 0.0529, 0.0530, 0.0539
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.4028},         // 0.2014, 0.2011, 0.2011
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
+         {"z_offset_m", 0.1128},      // 0.0564, 0.0396, 0.0462
+     }},
     {"staggered-stationary20-diagonal-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0093, 0.0085, 0.0076
-         {"panel_m", 0.0200},         // 0.0097, 0.0093, 0.0091
-         {"center_m", 0.0200},        // 0.0078, 0.0073, 0.0080
-         {"center_along_m", 0.0200},  // 0.0058, 0.0058, 0.0068
-         {"center_across_m", 0.0200}, // 0.0061, 0.0054, 0.0052
+         {"facing_panel_m", 0.0200},  // 0.0092, 0.0083, 0.0073
+         {"panel_m", 0.0200},         // 0.0087, 0.0092, 0.0085
+         {"center_m", 0.0200},        // 0.0073, 0.0074, 0.0076
+         {"center_along_m", 0.0200},  // 0.0062, 0.0064, 0.0067
+         {"center_across_m", 0.0200}, // 0.0051, 0.0055, 0.0046
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0496},         // 0.0248, 0.0219, 0.0235
+         {"yaw_rad", 0.0376},         // 0.0188, 0.0179, 0.0173
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0074, 0.0090, 0.0077
+         {"radius_m", 0.0200},        // 0.0074, 0.0100, 0.0073
          {"z_offset_m", 0.0200},      // 0.0014, 0.0015, 0.0013
+     }},
+    {"staggered-stationary20-diagonal-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0412},  // 0.0201, 0.0206, 0.0181
+         {"panel_m", 0.2832},         // 0.1355, 0.1416, 0.1314
+         {"center_m", 0.2554},        // 0.1231, 0.1277, 0.1217
+         {"center_along_m", 0.0396},  // 0.0197, 0.0198, 0.0180
+         {"center_across_m", 0.2552}, // 0.1228, 0.1276, 0.1212
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.8662},         // 0.4111, 0.4331, 0.3952
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0015, 0.0016
      }},
     {"staggered-stationary20-lateral-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0075, 0.0085, 0.0088
-         {"panel_m", 0.0212},         // 0.0095, 0.0106, 0.0097
-         {"center_m", 0.0200},        // 0.0077, 0.0087, 0.0078
-         {"center_along_m", 0.0200},  // 0.0056, 0.0053, 0.0065
-         {"center_across_m", 0.0200}, // 0.0068, 0.0080, 0.0063
+         {"facing_panel_m", 0.0200},  // 0.0071, 0.0084, 0.0084
+         {"panel_m", 0.0200},         // 0.0082, 0.0090, 0.0085
+         {"center_m", 0.0200},        // 0.0074, 0.0072, 0.0074
+         {"center_along_m", 0.0200},  // 0.0060, 0.0049, 0.0065
+         {"center_across_m", 0.0200}, // 0.0053, 0.0061, 0.0049
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0546},         // 0.0273, 0.0254, 0.0255
+         {"yaw_rad", 0.0396},         // 0.0198, 0.0183, 0.0197
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0069, 0.0098, 0.0090
+         {"radius_m", 0.0200},        // 0.0067, 0.0086, 0.0074
          {"z_offset_m", 0.0200},      // 0.0012, 0.0012, 0.0012
      }},
     {"staggered-stationary20-lateral-shooter0-blackout",
      {
-         {"facing_panel_m", 0.0200},  // 0.0076, 0.0087, 0.0083
-         {"panel_m", 0.0208},         // 0.0087, 0.0104, 0.0089
-         {"center_m", 0.0200},        // 0.0074, 0.0085, 0.0068
-         {"center_along_m", 0.0200},  // 0.0062, 0.0066, 0.0052
-         {"center_across_m", 0.0200}, // 0.0055, 0.0070, 0.0055
+         {"facing_panel_m", 0.0200},  // 0.0072, 0.0080, 0.0077
+         {"panel_m", 0.0200},         // 0.0086, 0.0097, 0.0088
+         {"center_m", 0.0200},        // 0.0079, 0.0085, 0.0076
+         {"center_along_m", 0.0200},  // 0.0068, 0.0073, 0.0058
+         {"center_across_m", 0.0200}, // 0.0053, 0.0056, 0.0058
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0556},         // 0.0245, 0.0278, 0.0255
+         {"yaw_rad", 0.0448},         // 0.0201, 0.0196, 0.0224
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0058, 0.0082, 0.0064
+         {"radius_m", 0.0200},        // 0.0066, 0.0084, 0.0071
          {"z_offset_m", 0.0200},      // 0.0016, 0.0014, 0.0012
+     }},
+    {"staggered-stationary20-lateral-shooter0-blackout-nonormals",
+     {
+         {"facing_panel_m", 0.0702},  // 0.0351, 0.0247, 0.0162
+         {"panel_m", 0.3390},         // 0.1695, 0.1453, 0.1295
+         {"center_m", 0.2940},        // 0.1470, 0.1304, 0.1195
+         {"center_along_m", 0.0396},  // 0.0186, 0.0189, 0.0198
+         {"center_across_m", 0.2940}, // 0.1470, 0.1303, 0.1190
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 1.0678},         // 0.5339, 0.4436, 0.3925
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0013, 0.0015, 0.0019
      }},
     {"staggered-stationary20-lateral-shooter0-camlat0.03",
      {
-         {"facing_panel_m", 0.0200},  // 0.0080, 0.0077, 0.0073
-         {"panel_m", 0.0200},         // 0.0086, 0.0089, 0.0097
-         {"center_m", 0.0200},        // 0.0067, 0.0079, 0.0081
-         {"center_along_m", 0.0200},  // 0.0050, 0.0063, 0.0066
-         {"center_across_m", 0.0200}, // 0.0058, 0.0060, 0.0056
+         {"facing_panel_m", 0.0200},  // 0.0077, 0.0076, 0.0070
+         {"panel_m", 0.0200},         // 0.0087, 0.0085, 0.0091
+         {"center_m", 0.0200},        // 0.0074, 0.0078, 0.0080
+         {"center_along_m", 0.0200},  // 0.0057, 0.0066, 0.0066
+         {"center_across_m", 0.0200}, // 0.0060, 0.0053, 0.0051
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0530},         // 0.0265, 0.0216, 0.0235
+         {"yaw_rad", 0.0430},         // 0.0215, 0.0167, 0.0182
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0063, 0.0073, 0.0063
+         {"radius_m", 0.0200},        // 0.0072, 0.0067, 0.0064
          {"z_offset_m", 0.0200},      // 0.0014, 0.0014, 0.0012
+     }},
+    {"staggered-stationary20-lateral-shooter0-camlat0.03-nonormals",
+     {
+         {"facing_panel_m", 0.0532},  // 0.0240, 0.0242, 0.0266
+         {"panel_m", 0.3116},         // 0.1468, 0.1509, 0.1558
+         {"center_m", 0.2734},        // 0.1320, 0.1349, 0.1367
+         {"center_along_m", 0.0354},  // 0.0173, 0.0172, 0.0177
+         {"center_across_m", 0.2732}, // 0.1317, 0.1348, 0.1366
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.9708},         // 0.4498, 0.4631, 0.4854
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0014, 0.0014, 0.0017
      }},
     {"staggered-stationary20-lateral-shooter0-chassis9",
      {
-         {"facing_panel_m", 0.0200},  // 0.0092, 0.0080, 0.0080
-         {"panel_m", 0.0200},         // 0.0099, 0.0081, 0.0089
-         {"center_m", 0.0200},        // 0.0084, 0.0068, 0.0071
-         {"center_along_m", 0.0200},  // 0.0065, 0.0058, 0.0057
-         {"center_across_m", 0.0200}, // 0.0066, 0.0048, 0.0061
+         {"facing_panel_m", 0.0200},  // 0.0089, 0.0077, 0.0078
+         {"panel_m", 0.0200},         // 0.0090, 0.0087, 0.0081
+         {"center_m", 0.0200},        // 0.0080, 0.0079, 0.0071
+         {"center_along_m", 0.0200},  // 0.0068, 0.0067, 0.0061
+         {"center_across_m", 0.0200}, // 0.0052, 0.0053, 0.0051
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0474},         // 0.0218, 0.0194, 0.0237
+         {"yaw_rad", 0.0368},         // 0.0171, 0.0183, 0.0184
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0094, 0.0068, 0.0073
+         {"radius_m", 0.0200},        // 0.0089, 0.0071, 0.0065
          {"z_offset_m", 0.0200},      // 0.0012, 0.0014, 0.0017
+     }},
+    {"staggered-stationary20-lateral-shooter0-chassis9-nonormals",
+     {
+         {"facing_panel_m", 0.0406},  // 0.0168, 0.0169, 0.0203
+         {"panel_m", 0.2678},         // 0.1261, 0.1317, 0.1339
+         {"center_m", 0.2442},        // 0.1176, 0.1201, 0.1221
+         {"center_along_m", 0.0380},  // 0.0180, 0.0190, 0.0188
+         {"center_across_m", 0.2434}, // 0.1169, 0.1196, 0.1217
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.8134},         // 0.3759, 0.4005, 0.4067
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0014, 0.0016
+     }},
+    {"staggered-stationary20-lateral-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0516},  // 0.0258, 0.0183, 0.0207
+         {"panel_m", 0.2918},         // 0.1459, 0.1376, 0.1406
+         {"center_m", 0.2626},        // 0.1313, 0.1268, 0.1281
+         {"center_along_m", 0.0390},  // 0.0178, 0.0195, 0.0195
+         {"center_across_m", 0.2624}, // 0.1312, 0.1266, 0.1279
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.9030},         // 0.4515, 0.4131, 0.4247
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0014, 0.0018
      }},
     {"staggered-stationary20-lateral-shooter1",
      {
-         {"facing_panel_m", 0.0200},  // 0.0094, 0.0083, 0.0099
-         {"panel_m", 0.0812},         // 0.0383, 0.0406, 0.0393
-         {"center_m", 0.0654},        // 0.0296, 0.0327, 0.0307
-         {"center_along_m", 0.0200},  // 0.0073, 0.0066, 0.0073
-         {"center_across_m", 0.0646}, // 0.0291, 0.0323, 0.0302
+         {"facing_panel_m", 0.0200},  // 0.0089, 0.0076, 0.0095
+         {"panel_m", 0.0930},         // 0.0462, 0.0465, 0.0464
+         {"center_m", 0.0762},        // 0.0366, 0.0381, 0.0365
+         {"center_along_m", 0.0246},  // 0.0123, 0.0107, 0.0100
+         {"center_across_m", 0.0758}, // 0.0362, 0.0379, 0.0362
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.2650},         // 0.1267, 0.1325, 0.1296
+         {"yaw_rad", 0.3054},         // 0.1487, 0.1496, 0.1527
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0100, 0.0098, 0.0096
-         {"z_offset_m", 0.0200},      // 0.0014, 0.0015, 0.0012
+         {"radius_m", 0.0372},        // 0.0186, 0.0176, 0.0177
+         {"z_offset_m", 0.0200},      // 0.0014, 0.0015, 0.0013
+     }},
+    {"staggered-stationary20-lateral-shooter1-nonormals",
+     {
+         {"facing_panel_m", 0.0210},  // 0.0092, 0.0105, 0.0076
+         {"panel_m", 0.1876},         // 0.0794, 0.0938, 0.0805
+         {"center_m", 0.1840},        // 0.0774, 0.0920, 0.0791
+         {"center_along_m", 0.1260},  // 0.0537, 0.0630, 0.0558
+         {"center_across_m", 0.1484}, // 0.0702, 0.0742, 0.0659
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.5308},         // 0.2244, 0.2654, 0.2297
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1376},        // 0.0608, 0.0688, 0.0590
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0016, 0.0017
      }},
     {"staggered-stationary20-radial-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0092, 0.0092, 0.0083
-         {"panel_m", 0.0268},         // 0.0134, 0.0112, 0.0104
-         {"center_m", 0.0244},        // 0.0122, 0.0104, 0.0086
-         {"center_along_m", 0.0228},  // 0.0114, 0.0099, 0.0073
-         {"center_across_m", 0.0200}, // 0.0066, 0.0052, 0.0061
+         {"facing_panel_m", 0.0200},  // 0.0090, 0.0091, 0.0079
+         {"panel_m", 0.0274},         // 0.0137, 0.0109, 0.0103
+         {"center_m", 0.0248},        // 0.0124, 0.0101, 0.0090
+         {"center_along_m", 0.0228},  // 0.0114, 0.0096, 0.0074
+         {"center_across_m", 0.0200}, // 0.0073, 0.0049, 0.0068
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0536},         // 0.0262, 0.0254, 0.0268
+         {"yaw_rad", 0.0510},         // 0.0232, 0.0233, 0.0255
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0234},        // 0.0117, 0.0079, 0.0072
+         {"radius_m", 0.0236},        // 0.0118, 0.0077, 0.0074
          {"z_offset_m", 0.0200},      // 0.0016, 0.0014, 0.0016
+     }},
+    {"staggered-stationary20-radial-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0596},  // 0.0298, 0.0263, 0.0192
+         {"panel_m", 0.3132},         // 0.1566, 0.1448, 0.1274
+         {"center_m", 0.2724},        // 0.1362, 0.1281, 0.1170
+         {"center_along_m", 0.0358},  // 0.0169, 0.0167, 0.0179
+         {"center_across_m", 0.2722}, // 0.1361, 0.1281, 0.1165
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.9910},         // 0.4955, 0.4530, 0.3873
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0018, 0.0021
      }},
     {"staggered-stationary30-diagonal-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0072, 0.0094, 0.0082
-         {"panel_m", 0.0220},         // 0.0093, 0.0098, 0.0110
-         {"center_m", 0.0200},        // 0.0085, 0.0078, 0.0090
-         {"center_along_m", 0.0200},  // 0.0065, 0.0057, 0.0064
-         {"center_across_m", 0.0200}, // 0.0061, 0.0068, 0.0077
+         {"facing_panel_m", 0.0200},  // 0.0070, 0.0088, 0.0076
+         {"panel_m", 0.0226},         // 0.0113, 0.0090, 0.0100
+         {"center_m", 0.0200},        // 0.0097, 0.0083, 0.0084
+         {"center_along_m", 0.0200},  // 0.0070, 0.0063, 0.0065
+         {"center_across_m", 0.0200}, // 0.0084, 0.0069, 0.0074
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0536},         // 0.0237, 0.0258, 0.0268
+         {"yaw_rad", 0.0534},         // 0.0236, 0.0232, 0.0267
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0061, 0.0071, 0.0088
+         {"radius_m", 0.0200},        // 0.0072, 0.0060, 0.0085
          {"z_offset_m", 0.0200},      // 0.0016, 0.0012, 0.0013
+     }},
+    {"staggered-stationary30-diagonal-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0360},  // 0.0180, 0.0138, 0.0161
+         {"panel_m", 0.2626},         // 0.1313, 0.1221, 0.1300
+         {"center_m", 0.2416},        // 0.1208, 0.1134, 0.1189
+         {"center_along_m", 0.0268},  // 0.0125, 0.0110, 0.0134
+         {"center_across_m", 0.2402}, // 0.1201, 0.1130, 0.1183
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.7968},         // 0.3984, 0.3675, 0.3891
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0014, 0.0017, 0.0016
      }},
     {"staggered-stationary30-lateral-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0075, 0.0082, 0.0076
-         {"panel_m", 0.0200},         // 0.0093, 0.0099, 0.0091
-         {"center_m", 0.0200},        // 0.0077, 0.0084, 0.0074
-         {"center_along_m", 0.0200},  // 0.0053, 0.0054, 0.0065
-         {"center_across_m", 0.0200}, // 0.0063, 0.0075, 0.0052
+         {"facing_panel_m", 0.0200},  // 0.0073, 0.0077, 0.0068
+         {"panel_m", 0.0210},         // 0.0083, 0.0097, 0.0105
+         {"center_m", 0.0200},        // 0.0071, 0.0082, 0.0097
+         {"center_along_m", 0.0200},  // 0.0055, 0.0060, 0.0075
+         {"center_across_m", 0.0200}, // 0.0054, 0.0071, 0.0077
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0544},         // 0.0272, 0.0263, 0.0245
+         {"yaw_rad", 0.0476},         // 0.0215, 0.0217, 0.0238
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0063, 0.0082, 0.0069
+         {"radius_m", 0.0200},        // 0.0060, 0.0074, 0.0082
          {"z_offset_m", 0.0200},      // 0.0015, 0.0014, 0.0014
      }},
     {"staggered-stationary30-lateral-shooter0-blackout",
      {
-         {"facing_panel_m", 0.0200},  // 0.0071, 0.0087, 0.0076
-         {"panel_m", 0.0200},         // 0.0088, 0.0100, 0.0099
-         {"center_m", 0.0200},        // 0.0074, 0.0082, 0.0079
-         {"center_along_m", 0.0200},  // 0.0058, 0.0056, 0.0058
-         {"center_across_m", 0.0200}, // 0.0058, 0.0071, 0.0065
+         {"facing_panel_m", 0.0200},  // 0.0069, 0.0084, 0.0069
+         {"panel_m", 0.0200},         // 0.0094, 0.0099, 0.0092
+         {"center_m", 0.0200},        // 0.0080, 0.0088, 0.0082
+         {"center_along_m", 0.0200},  // 0.0062, 0.0062, 0.0061
+         {"center_across_m", 0.0200}, // 0.0067, 0.0076, 0.0065
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0558},         // 0.0255, 0.0279, 0.0279
+         {"yaw_rad", 0.0476},         // 0.0238, 0.0230, 0.0238
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0068, 0.0066, 0.0062
+         {"radius_m", 0.0200},        // 0.0067, 0.0077, 0.0068
          {"z_offset_m", 0.0200},      // 0.0012, 0.0017, 0.0014
+     }},
+    {"staggered-stationary30-lateral-shooter0-blackout-nonormals",
+     {
+         {"facing_panel_m", 0.0296},  // 0.0126, 0.0148, 0.0095
+         {"panel_m", 0.2386},         // 0.1136, 0.1193, 0.0769
+         {"center_m", 0.2212},        // 0.1076, 0.1106, 0.0739
+         {"center_along_m", 0.0236},  // 0.0097, 0.0086, 0.0118
+         {"center_across_m", 0.2204}, // 0.1070, 0.1102, 0.0738
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.7202},         // 0.3356, 0.3601, 0.2207
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0572
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0015, 0.0016
      }},
     {"staggered-stationary30-lateral-shooter0-camlat0.03",
      {
-         {"facing_panel_m", 0.0200},  // 0.0087, 0.0072, 0.0081
-         {"panel_m", 0.0200},         // 0.0089, 0.0097, 0.0088
-         {"center_m", 0.0200},        // 0.0077, 0.0078, 0.0077
-         {"center_along_m", 0.0200},  // 0.0056, 0.0052, 0.0059
-         {"center_across_m", 0.0200}, // 0.0059, 0.0067, 0.0062
+         {"facing_panel_m", 0.0200},  // 0.0084, 0.0066, 0.0076
+         {"panel_m", 0.0200},         // 0.0095, 0.0086, 0.0096
+         {"center_m", 0.0200},        // 0.0083, 0.0074, 0.0086
+         {"center_along_m", 0.0200},  // 0.0061, 0.0054, 0.0064
+         {"center_across_m", 0.0200}, // 0.0065, 0.0066, 0.0071
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0536},         // 0.0245, 0.0268, 0.0233
+         {"yaw_rad", 0.0486},         // 0.0243, 0.0218, 0.0209
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0059, 0.0072, 0.0063
+         {"radius_m", 0.0200},        // 0.0062, 0.0064, 0.0074
          {"z_offset_m", 0.0200},      // 0.0015, 0.0014, 0.0015
+     }},
+    {"staggered-stationary30-lateral-shooter0-camlat0.03-nonormals",
+     {
+         {"facing_panel_m", 0.0380},  // 0.0139, 0.0190, 0.0135
+         {"panel_m", 0.2770},         // 0.1292, 0.1385, 0.1193
+         {"center_m", 0.2490},        // 0.1183, 0.1245, 0.1116
+         {"center_along_m", 0.0302},  // 0.0137, 0.0151, 0.0118
+         {"center_across_m", 0.2474}, // 0.1173, 0.1237, 0.1110
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.8452},         // 0.3897, 0.4226, 0.3583
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0013, 0.0015
      }},
     {"staggered-stationary30-lateral-shooter0-chassis9",
      {
-         {"facing_panel_m", 0.0200},  // 0.0079, 0.0081, 0.0088
-         {"panel_m", 0.0200},         // 0.0090, 0.0088, 0.0094
-         {"center_m", 0.0200},        // 0.0077, 0.0074, 0.0086
-         {"center_along_m", 0.0200},  // 0.0064, 0.0062, 0.0064
-         {"center_across_m", 0.0200}, // 0.0055, 0.0058, 0.0065
+         {"facing_panel_m", 0.0200},  // 0.0073, 0.0070, 0.0078
+         {"panel_m", 0.0212},         // 0.0091, 0.0088, 0.0106
+         {"center_m", 0.0200},        // 0.0083, 0.0078, 0.0097
+         {"center_along_m", 0.0200},  // 0.0071, 0.0062, 0.0067
+         {"center_across_m", 0.0200}, // 0.0070, 0.0062, 0.0078
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0520},         // 0.0253, 0.0260, 0.0235
+         {"yaw_rad", 0.0506},         // 0.0214, 0.0194, 0.0253
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0059, 0.0065, 0.0068
+         {"radius_m", 0.0200},        // 0.0071, 0.0079, 0.0085
          {"z_offset_m", 0.0200},      // 0.0015, 0.0015, 0.0014
+     }},
+    {"staggered-stationary30-lateral-shooter0-chassis9-nonormals",
+     {
+         {"facing_panel_m", 0.0412},  // 0.0124, 0.0206, 0.0168
+         {"panel_m", 0.2802},         // 0.1170, 0.1401, 0.1184
+         {"center_m", 0.2544},        // 0.1096, 0.1272, 0.1100
+         {"center_along_m", 0.0276},  // 0.0092, 0.0138, 0.0128
+         {"center_across_m", 0.2532}, // 0.1094, 0.1266, 0.1096
+         {"velocity_m_s", 0.0604},    // 0.0000, 0.0000, 0.0302
+         {"yaw_rad", 0.8442},         // 0.3487, 0.4221, 0.3543
+         {"yaw_rate_rad_s", 0.0500},  // 0.0000, 0.0000, 0.0250
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0015, 0.0012
+     }},
+    {"staggered-stationary30-lateral-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0254},  // 0.0111, 0.0127, 0.0106
+         {"panel_m", 0.2332},         // 0.1085, 0.1166, 0.1011
+         {"center_m", 0.2190},        // 0.1031, 0.1095, 0.0967
+         {"center_along_m", 0.0236},  // 0.0083, 0.0098, 0.0118
+         {"center_across_m", 0.2184}, // 0.1030, 0.1092, 0.0963
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.6874},         // 0.3199, 0.3437, 0.2987
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0019, 0.0016, 0.0016
      }},
     {"staggered-stationary30-lateral-shooter1",
      {
-         {"facing_panel_m", 0.0200},  // 0.0088, 0.0085, 0.0083
-         {"panel_m", 0.0464},         // 0.0231, 0.0209, 0.0232
-         {"center_m", 0.0340},        // 0.0169, 0.0157, 0.0170
-         {"center_along_m", 0.0200},  // 0.0074, 0.0051, 0.0046
-         {"center_across_m", 0.0334}, // 0.0161, 0.0154, 0.0167
+         {"facing_panel_m", 0.0200},  // 0.0088, 0.0084, 0.0085
+         {"panel_m", 0.0694},         // 0.0339, 0.0341, 0.0347
+         {"center_m", 0.0540},        // 0.0268, 0.0269, 0.0270
+         {"center_along_m", 0.0200},  // 0.0073, 0.0058, 0.0054
+         {"center_across_m", 0.0534}, // 0.0258, 0.0267, 0.0266
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.1502},         // 0.0751, 0.0655, 0.0751
+         {"yaw_rad", 0.2256},         // 0.1092, 0.1094, 0.1128
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0084, 0.0081, 0.0075
-         {"z_offset_m", 0.0200},      // 0.0015, 0.0014, 0.0015
+         {"radius_m", 0.0298},        // 0.0148, 0.0149, 0.0128
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0015, 0.0015
+     }},
+    {"staggered-stationary30-lateral-shooter1-nonormals",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0091, 0.0089, 0.0093
+         {"panel_m", 0.1966},         // 0.0983, 0.0946, 0.0889
+         {"center_m", 0.1912},        // 0.0956, 0.0921, 0.0859
+         {"center_along_m", 0.1164},  // 0.0579, 0.0582, 0.0499
+         {"center_across_m", 0.1702}, // 0.0851, 0.0838, 0.0732
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.5568},         // 0.2784, 0.2718, 0.2549
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1462},        // 0.0731, 0.0719, 0.0640
+         {"z_offset_m", 0.0200},      // 0.0013, 0.0013, 0.0014
      }},
     {"staggered-stationary30-radial-shooter0",
      {
-         {"facing_panel_m", 0.0202},  // 0.0101, 0.0091, 0.0093
-         {"panel_m", 0.0242},         // 0.0121, 0.0098, 0.0104
-         {"center_m", 0.0200},        // 0.0096, 0.0084, 0.0091
-         {"center_along_m", 0.0200},  // 0.0071, 0.0063, 0.0079
-         {"center_across_m", 0.0200}, // 0.0078, 0.0066, 0.0064
+         {"facing_panel_m", 0.0200},  // 0.0100, 0.0085, 0.0092
+         {"panel_m", 0.0280},         // 0.0140, 0.0120, 0.0120
+         {"center_m", 0.0262},        // 0.0131, 0.0108, 0.0110
+         {"center_along_m", 0.0200},  // 0.0077, 0.0076, 0.0084
+         {"center_across_m", 0.0224}, // 0.0112, 0.0084, 0.0094
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0654},         // 0.0327, 0.0250, 0.0296
+         {"yaw_rad", 0.0624},         // 0.0312, 0.0280, 0.0281
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0081, 0.0073, 0.0077
+         {"radius_m", 0.0204},        // 0.0102, 0.0088, 0.0089
          {"z_offset_m", 0.0200},      // 0.0018, 0.0019, 0.0016
+     }},
+    {"staggered-stationary30-radial-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0326},  // 0.0130, 0.0160, 0.0163
+         {"panel_m", 0.2630},         // 0.1107, 0.1315, 0.1190
+         {"center_m", 0.2402},        // 0.1049, 0.1201, 0.1110
+         {"center_along_m", 0.0312},  // 0.0097, 0.0156, 0.0105
+         {"center_across_m", 0.2384}, // 0.1047, 0.1192, 0.1107
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.7926},         // 0.3268, 0.3963, 0.3548
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0697, 0.0697
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0018, 0.0017
+     }},
+    {"staggered-stationary45-diagonal-shooter0",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0066, 0.0073, 0.0076
+         {"panel_m", 0.0200},         // 0.0099, 0.0080, 0.0093
+         {"center_m", 0.0200},        // 0.0085, 0.0070, 0.0075
+         {"center_along_m", 0.0200},  // 0.0049, 0.0058, 0.0046
+         {"center_across_m", 0.0200}, // 0.0080, 0.0057, 0.0066
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0538},         // 0.0268, 0.0191, 0.0269
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0200},        // 0.0073, 0.0065, 0.0061
+         {"z_offset_m", 0.0200},      // 0.0013, 0.0013, 0.0017
+     }},
+    {"staggered-stationary45-diagonal-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0268},  // 0.0134, 0.0088, 0.0086
+         {"panel_m", 0.2104},         // 0.1052, 0.0774, 0.0591
+         {"center_m", 0.2030},        // 0.1015, 0.0744, 0.0576
+         {"center_along_m", 0.0572},  // 0.0286, 0.0171, 0.0111
+         {"center_across_m", 0.1946}, // 0.0973, 0.0735, 0.0565
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.6124},         // 0.3062, 0.2265, 0.1652
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1392},        // 0.0696, 0.0560, 0.0435
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0013, 0.0014
+     }},
+    {"staggered-stationary45-lateral-shooter0",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0067, 0.0062, 0.0070
+         {"panel_m", 0.0200},         // 0.0092, 0.0079, 0.0081
+         {"center_m", 0.0200},        // 0.0080, 0.0065, 0.0070
+         {"center_along_m", 0.0200},  // 0.0056, 0.0044, 0.0050
+         {"center_across_m", 0.0200}, // 0.0069, 0.0056, 0.0058
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0472},         // 0.0236, 0.0226, 0.0208
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0200},        // 0.0066, 0.0055, 0.0058
+         {"z_offset_m", 0.0200},      // 0.0017, 0.0012, 0.0018
+     }},
+    {"staggered-stationary45-lateral-shooter0-blackout",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0073, 0.0100, 0.0089
+         {"panel_m", 0.0212},         // 0.0106, 0.0102, 0.0098
+         {"center_m", 0.0200},        // 0.0097, 0.0089, 0.0087
+         {"center_along_m", 0.0200},  // 0.0067, 0.0064, 0.0060
+         {"center_across_m", 0.0200}, // 0.0086, 0.0071, 0.0069
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0544},         // 0.0240, 0.0272, 0.0234
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0200},        // 0.0070, 0.0075, 0.0075
+         {"z_offset_m", 0.0200},      // 0.0012, 0.0013, 0.0016
+     }},
+    {"staggered-stationary45-lateral-shooter0-blackout-nonormals",
+     {
+         {"facing_panel_m", 0.0230},  // 0.0115, 0.0099, 0.0097
+         {"panel_m", 0.1774},         // 0.0694, 0.0773, 0.0887
+         {"center_m", 0.1718},        // 0.0668, 0.0752, 0.0859
+         {"center_along_m", 0.0446},  // 0.0147, 0.0153, 0.0223
+         {"center_across_m", 0.1664}, // 0.0652, 0.0727, 0.0832
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.5048},         // 0.1975, 0.2220, 0.2524
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1300},        // 0.0480, 0.0565, 0.0650
+         {"z_offset_m", 0.0200},      // 0.0014, 0.0018, 0.0014
+     }},
+    {"staggered-stationary45-lateral-shooter0-camlat0.03",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0069, 0.0073, 0.0080
+         {"panel_m", 0.0228},         // 0.0114, 0.0097, 0.0105
+         {"center_m", 0.0200},        // 0.0096, 0.0084, 0.0090
+         {"center_along_m", 0.0200},  // 0.0049, 0.0055, 0.0057
+         {"center_across_m", 0.0200}, // 0.0091, 0.0066, 0.0083
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0600},         // 0.0300, 0.0239, 0.0290
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0200},        // 0.0078, 0.0065, 0.0076
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0013, 0.0014
+     }},
+    {"staggered-stationary45-lateral-shooter0-camlat0.03-nonormals",
+     {
+         {"facing_panel_m", 0.0326},  // 0.0163, 0.0105, 0.0107
+         {"panel_m", 0.2106},         // 0.1053, 0.0703, 0.0730
+         {"center_m", 0.2034},        // 0.1017, 0.0678, 0.0702
+         {"center_along_m", 0.0650},  // 0.0325, 0.0117, 0.0178
+         {"center_across_m", 0.1926}, // 0.0963, 0.0671, 0.0688
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.5988},         // 0.2994, 0.2030, 0.2131
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1394},        // 0.0697, 0.0552, 0.0553
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0011, 0.0014
      }},
     {"staggered-stationary45-lateral-shooter0-chassis9",
      {
-         {"facing_panel_m", 0.0378},  // 0.0104, 0.0189, 0.0105
-         {"panel_m", 0.2492},         // 0.1246, 0.1089, 0.1113
-         {"center_m", 0.2022},        // 0.1011, 0.1009, 0.0911
-         {"center_along_m", 0.0580},  // 0.0190, 0.0168, 0.0290
-         {"center_across_m", 0.2014}, // 0.0846, 0.1007, 0.0621
+         {"facing_panel_m", 0.0200},  // 0.0086, 0.0077, 0.0069
+         {"panel_m", 0.0216},         // 0.0108, 0.0093, 0.0102
+         {"center_m", 0.0200},        // 0.0093, 0.0078, 0.0089
+         {"center_along_m", 0.0200},  // 0.0056, 0.0049, 0.0053
+         {"center_across_m", 0.0200}, // 0.0085, 0.0071, 0.0078
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.6630},         // 0.3315, 0.3304, 0.2375
+         {"yaw_rad", 0.0540},         // 0.0270, 0.0201, 0.0243
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.1440},        // 0.0180, 0.0720, 0.0267
-         {"z_offset_m", 0.1216},      // 0.0528, 0.0015, 0.0608
+         {"radius_m", 0.0200},        // 0.0079, 0.0081, 0.0082
+         {"z_offset_m", 0.0200},      // 0.0012, 0.0013, 0.0014
+     }},
+    {"staggered-stationary45-lateral-shooter0-chassis9-nonormals",
+     {
+         {"facing_panel_m", 0.0264},  // 0.0132, 0.0096, 0.0102
+         {"panel_m", 0.2398},         // 0.1199, 0.0747, 0.0694
+         {"center_m", 0.2290},        // 0.1145, 0.0730, 0.0676
+         {"center_along_m", 0.0664},  // 0.0332, 0.0172, 0.0143
+         {"center_across_m", 0.2196}, // 0.1098, 0.0719, 0.0668
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.6992},         // 0.3496, 0.2128, 0.2016
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1474},        // 0.0737, 0.0555, 0.0494
+         {"z_offset_m", 0.0200},      // 0.0014, 0.0015, 0.0014
+     }},
+    {"staggered-stationary45-lateral-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0236},  // 0.0103, 0.0109, 0.0118
+         {"panel_m", 0.2084},         // 0.0870, 0.1042, 0.1009
+         {"center_m", 0.2006},        // 0.0855, 0.1003, 0.0975
+         {"center_along_m", 0.0568},  // 0.0230, 0.0284, 0.0258
+         {"center_across_m", 0.1940}, // 0.0828, 0.0970, 0.0942
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.6096},         // 0.2491, 0.3048, 0.2938
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1474},        // 0.0644, 0.0737, 0.0696
+         {"z_offset_m", 0.0200},      // 0.0013, 0.0013, 0.0014
+     }},
+    {"staggered-stationary45-lateral-shooter1",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0063, 0.0080, 0.0080
+         {"panel_m", 0.0206},         // 0.0085, 0.0103, 0.0092
+         {"center_m", 0.0200},        // 0.0072, 0.0086, 0.0082
+         {"center_along_m", 0.0200},  // 0.0059, 0.0061, 0.0062
+         {"center_across_m", 0.0200}, // 0.0055, 0.0073, 0.0070
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0442},         // 0.0187, 0.0221, 0.0220
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0200},        // 0.0065, 0.0086, 0.0069
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0017, 0.0014
+     }},
+    {"staggered-stationary45-lateral-shooter1-nonormals",
+     {
+         {"facing_panel_m", 0.0216},  // 0.0102, 0.0108, 0.0106
+         {"panel_m", 0.1522},         // 0.0673, 0.0761, 0.0705
+         {"center_m", 0.1456},        // 0.0645, 0.0728, 0.0673
+         {"center_along_m", 0.0448},  // 0.0224, 0.0214, 0.0217
+         {"center_across_m", 0.1448}, // 0.0629, 0.0724, 0.0655
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.4434},         // 0.1919, 0.2217, 0.2008
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1066},        // 0.0486, 0.0533, 0.0492
+         {"z_offset_m", 0.0200},      // 0.0014, 0.0015, 0.0017
+     }},
+    {"staggered-stationary45-radial-shooter0",
+     {
+         {"facing_panel_m", 0.0200},  // 0.0100, 0.0091, 0.0087
+         {"panel_m", 0.0304},         // 0.0118, 0.0152, 0.0142
+         {"center_m", 0.0268},        // 0.0103, 0.0134, 0.0125
+         {"center_along_m", 0.0200},  // 0.0074, 0.0072, 0.0078
+         {"center_across_m", 0.0238}, // 0.0080, 0.0119, 0.0112
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.0762},         // 0.0294, 0.0381, 0.0321
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.0200},        // 0.0079, 0.0097, 0.0094
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0020, 0.0016
+     }},
+    {"staggered-stationary45-radial-shooter0-nonormals",
+     {
+         {"facing_panel_m", 0.0246},  // 0.0123, 0.0113, 0.0118
+         {"panel_m", 0.1684},         // 0.0842, 0.0786, 0.0788
+         {"center_m", 0.1614},        // 0.0807, 0.0755, 0.0748
+         {"center_along_m", 0.0374},  // 0.0176, 0.0149, 0.0187
+         {"center_across_m", 0.1570}, // 0.0785, 0.0742, 0.0708
+         {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
+         {"yaw_rad", 0.4896},         // 0.2448, 0.2317, 0.2241
+         {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
+         {"radius_m", 0.1264},        // 0.0632, 0.0547, 0.0550
+         {"z_offset_m", 0.0200},      // 0.0017, 0.0016, 0.0014
      }},
 };
 } // namespace sim::cv_bench

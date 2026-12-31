@@ -202,6 +202,8 @@ public:
     declare_parameter("class_id", 2);
     declare_parameter("emit_normal", false);
     declare_parameter("normal_keypoint_px_std", 1.0);
+    declare_parameter("normal_bar_spacing_m", sim::kNormalBarSpacingM);
+    declare_parameter("normal_bar_length_m", sim::kNormalBarLengthM);
     declare_parameter("normal_yaw_std_floor_rad", 0.03);
     declare_parameter("normal_flip_probability", 0.0);
 
@@ -391,7 +393,9 @@ private:
       const Eigen::Vector3d u = -rel_world_unit(candidate, cam_rot);
       const double yaw_std = sim::plate_normal_yaw_std(panel.normal, u, range_m,
         get_parameter("normal_keypoint_px_std").as_double(),
-        get_parameter("normal_yaw_std_floor_rad").as_double());
+        get_parameter("normal_yaw_std_floor_rad").as_double(),
+        sim::PlateBars{get_parameter("normal_bar_spacing_m").as_double(),
+          get_parameter("normal_bar_length_m").as_double()});
       Eigen::Vector3d n = panel.normal;
       if (uniform_(random_) < get_parameter("normal_flip_probability").as_double()) {
         n = 2.0 * n.dot(u) * u - n;

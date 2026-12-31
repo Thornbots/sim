@@ -32,6 +32,7 @@ from launch_ros.actions import Node
 from sim.dds_switch import FOXGLOVE_DEFAULT
 from sim.display import display_error
 from sim.suite_exit import finish_suite, leave_sigint_to_launch, suite_command
+import yaml
 
 
 def _is_true(context, name):
@@ -45,6 +46,19 @@ def cv_node(executable, package='thornbots_pkg', remappings=None, **params):
     return Node(package=package, executable=executable, name=executable.removesuffix('.py'),
                 output='screen', parameters=[{'use_sim_time': True, **params}],
                 remappings=remappings)
+
+
+def plate_bars(cfg):
+    given = [cfg['plate_bar_spacing_m'], cfg['plate_bar_length_m']]
+    if all(given):
+        return tuple(float(v) for v in given)
+    if any(given):
+        raise RuntimeError('give both plate_bar_spacing_m and plate_bar_length_m, or neither')
+    path = os.path.join(get_package_share_directory('roi_depth_query'), 'config',
+                        'armor_geometry.yaml')
+    with open(path) as f:
+        params = yaml.safe_load(f)['/**']['ros__parameters']
+    return params['plate.light_bar_spacing_m'], params['plate.light_bar_length_m']
 
 
 def roi_depth_params(cfg, network_size):
@@ -104,6 +118,8 @@ def _stack(context):
              'face_variant': cfg['face_variant'],
              'normal_model': cfg['normal_model'],
              'normal_keypoint_px_std': float(cfg['normal_keypoint_px_std']),
+             'normal_assumed_px_std': float(cfg['normal_assumed_px_std']),
+             **dict(zip(('normal_bar_spacing_m', 'normal_bar_length_m'), plate_bars(cfg))),
              'normal_yaw_std_floor_rad': float(cfg['normal_yaw_std_floor_rad']),
              'normal_flip_probability': float(cfg['normal_flip_probability'])}
 
@@ -129,8 +145,7 @@ def _stack(context):
         if cfg[name]:
             tracker[name] = float(cfg[name])
     tracker['log_innovations'] = _is_true(context, 'log_innovations')
-    if cfg['use_measured_normal']:
-        tracker['use_measured_normal'] = _is_true(context, 'use_measured_normal')
+    tracker['use_measured_normal'] = _is_true(context, 'use_measured_normal')
     actions = [
         # No use_sim_time: it is the clock.
         Node(package='sim', executable='bench_world', name='bench_world', output='screen',
@@ -164,6 +179,11 @@ def _stack(context):
     return actions
 
 
+def _list(value):
+    items = value.replace(',', ' ').split()
+    return [] if items == ['none'] else items
+
+
 def _tests(context):
     cfg = context.launch_configurations
     cmd = [*suite_command('estimation_suite'), '--external-stack',
@@ -176,9 +196,15 @@ def _tests(context):
     speeds = cfg['speeds'].replace(',', ' ').split()
     if speeds:
         cmd += ['--shot-speeds', ','.join(speeds)]
-    yaws = cfg['stationary_yaws'].replace(',', ' ').split()
+    yaws = _list(cfg['stationary_yaws'])
     if yaws:
         cmd += ['--stationary-yaws', ','.join(yaws)]
+    cmd += ['--normal-px', cfg['normal_keypoint_px_std']]
+    noise = _list(cfg['noise_cells_px'])
+    if noise:
+        cmd += ['--noise-px', ','.join(noise)]
+    if cfg['normal_model'] == 'none' or not _is_true(context, 'use_measured_normal'):
+        cmd.append('--no-measured-normals')
     for arg, opt in (('duration', '--shot-duration'), ('log_dir', '--log-dir')):
         if cfg[arg]:
             cmd += [opt, cfg[arg]]
@@ -284,22 +310,35 @@ def generate_launch_description():
                                           'analytic: a noisy normal, no flip check; node: '
                                           "roi_depth_node's solver and std"),
         DeclareLaunchArgument('normal_keypoint_px_std', default_value='1.0',
-                              description="keypoint pixel noise behind normals' yaw std "
-                                          "(roi_depth_node's model), with a normal_model"),
+                              description='keypoint pixel noise added to the corners, and '
+                                          "behind normal_model:=analytic's yaw std"),
+        DeclareLaunchArgument('normal_assumed_px_std', default_value='2.0',
+                              description="roi_depth_node's normal_yaw_px_std: the noise its "
+                                          'yaw std assumes, with normal_model:=node'),
+        DeclareLaunchArgument('plate_bar_spacing_m', default_value='',
+                              description="normals' keypoint rectangle width (m); empty: "
+                                          "roi_depth_query's armor_geometry.yaml"),
+        DeclareLaunchArgument('plate_bar_length_m', default_value='',
+                              description="normals' keypoint rectangle height (m); empty: "
+                                          "roi_depth_query's armor_geometry.yaml"),
+        DeclareLaunchArgument('noise_cells_px', default_value='2 3',
+                              description='extra still and 2 m/s cells at this keypoint noise '
+                                          '(px), when the tracker uses normals, or none'),
         DeclareLaunchArgument('normal_yaw_std_floor_rad', default_value='0.03',
                               description="floor on normals' yaw std (rad), with a normal_model"),
         DeclareLaunchArgument('normal_flip_probability', default_value='0.0',
                               description="chance a normal is IPPE's mirrored solution, "
                                           'with normal_model:=analytic'),
-        DeclareLaunchArgument('use_measured_normal', default_value='',
-                              description="target_tracker's use_measured_normal; empty: default"),
+        DeclareLaunchArgument('use_measured_normal', default_value='true',
+                              choices=['true', 'false'],
+                              description="target_tracker's use_measured_normal; false runs "
+                                          "the robot's default, in -nonormals cells"),
         DeclareLaunchArgument('panel_layout', default_value='both',
                               choices=['flat', 'staggered', 'both']),
         DeclareLaunchArgument('skip_stationary', default_value='false'),
         DeclareLaunchArgument('only_stationary', default_value='false'),
         DeclareLaunchArgument('stationary_yaws', default_value='10 20 30',
-                              description="extra still targets turned this far (deg); '' for "
-                                          'none'),
+                              description='extra still targets turned this far (deg), or none'),
         DeclareLaunchArgument('log_dir', default_value='',
                               description='where estimation.jsonl and '
                                           'estimation_states.jsonl go'),

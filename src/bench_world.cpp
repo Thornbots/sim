@@ -179,7 +179,10 @@ public:
         {"publish_latency_s", 0.06}, {"camera_latency_s", 0.0},
         {"blackout_period_s", 0.0}, {"blackout_s", 0.0},
         {"panel_radius_x", 0.253729}, {"panel_radius_y", 0.249716}, {"panel_stagger_m", 0.0},
-        {"normal_keypoint_px_std", 1.0}, {"normal_yaw_std_floor_rad", 0.03},
+        {"normal_keypoint_px_std", 1.0}, {"normal_assumed_px_std", 2.0},
+        {"normal_bar_spacing_m", sim::kNormalBarSpacingM},
+        {"normal_bar_length_m", sim::kNormalBarLengthM},
+        {"normal_yaw_std_floor_rad", 0.03},
         {"normal_flip_probability", 0.0},
         {"case_hold_s", 0.0}, {"shooter_speed", 0.0}, {"shooter_half_width", 1.0},
         // rad/s CCW, and N m s/rad.
@@ -201,9 +204,15 @@ public:
       throw std::runtime_error("normal_model node needs sim built beside "
               "Realsense_ROI_Depth_Rectifier");
 #endif
-      if (!(live_["normal_keypoint_px_std"] > 0.0)) {
-        throw std::invalid_argument("normal_model node needs normal_keypoint_px_std > 0");
+      if (!(live_["normal_keypoint_px_std"] > 0.0 && live_["normal_assumed_px_std"] > 0.0)) {
+        throw std::invalid_argument(
+          "normal_model node needs normal_keypoint_px_std and normal_assumed_px_std > 0");
       }
+    }
+    if (normal_model_ != NormalModel::kNone &&
+      !(live_["normal_bar_spacing_m"] > 0.0 && live_["normal_bar_length_m"] > 0.0))
+    {
+      throw std::invalid_argument("normal_bar_spacing_m and normal_bar_length_m must be > 0");
     }
     declare_parameter("target_yaw", 0.0);
     frame_rate_hz_ = declare_parameter("frame_rate_hz", 60.0);
@@ -766,6 +775,7 @@ private:
   }
 
   bool holding() {return t_ - case_t0_ < live_["case_hold_s"];}
+  sim::PlateBars bars() {return {live_["normal_bar_spacing_m"], live_["normal_bar_length_m"]};}
 
   // At speed 0, /cmd_vel is in charge.
   void drive_shooter()
@@ -1038,12 +1048,11 @@ private:
       d.class_id = class_id_;
       if (normal_model_ == NormalModel::kNode) {
 #ifdef SIM_HAVE_PLATE_POSE
-        const double px_std = live_["normal_keypoint_px_std"];
         std::array<double, 8> pixel_noise;
-        for (double & px : pixel_noise) {px = px_std * unit(rng);}
+        for (double & px : pixel_noise) {px = live_["normal_keypoint_px_std"] * unit(rng);}
         const auto measured = sim::measure_plate_normal(
-          rel, rot.transpose() * p.right, rot.transpose() * p.up, pixel_noise, px_std,
-          live_["normal_yaw_std_floor_rad"]);
+          rel, rot.transpose() * p.right, rot.transpose() * p.up, pixel_noise,
+          live_["normal_assumed_px_std"], live_["normal_yaw_std_floor_rad"], bars());
         if (measured) {
           d.normal.x = measured->normal.x();
           d.normal.y = measured->normal.y();
@@ -1054,7 +1063,7 @@ private:
 #endif
       } else if (normal_model_ == NormalModel::kAnalytic) {
         const double yaw_std = sim::plate_normal_yaw_std(p.normal, to_cam, range,
-          live_["normal_keypoint_px_std"], live_["normal_yaw_std_floor_rad"]);
+          live_["normal_keypoint_px_std"], live_["normal_yaw_std_floor_rad"], bars());
         Vector3d n = p.normal;
         if (uniform(rng) < live_["normal_flip_probability"]) {
           n = 2.0 * n.dot(to_cam) * to_cam - n;

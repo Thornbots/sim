@@ -20,6 +20,8 @@
 
 #include <Eigen/Core>
 
+#include "sim/normal_noise_model.hpp"
+
 namespace sim
 {
 
@@ -33,7 +35,8 @@ struct PlateNormal
 // bar ends. Empty when roi_depth_node would publish no normal.
 std::optional<PlateNormal> measure_plate_normal(
   const Eigen::Vector3d & center, const Eigen::Vector3d & right, const Eigen::Vector3d & up,
-  const std::array<double, 8> & pixel_noise, double px_std, double floor_rad);
+  const std::array<double, 8> & pixel_noise, double px_std, double floor_rad,
+  const PlateBars & bars);
 
 }
 
