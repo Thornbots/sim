@@ -46,8 +46,8 @@ def _bench_world(monkeypatch, **overrides):
                 if isinstance(a, dict) and a['executable'] == 'bench_world')
 
 
-def test_the_default_sends_no_normals(monkeypatch):
-    assert _bench_world(monkeypatch)['normal_model'] == 'none'
+def test_the_default_sends_the_nodes_normals(monkeypatch):
+    assert _bench_world(monkeypatch)['normal_model'] == 'node'
 
 
 @pytest.mark.parametrize('model', ['none', 'analytic', 'node'])

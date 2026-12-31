@@ -338,10 +338,6 @@ TEST_P(EstimationSuite, Estimation) {
   ASSERT_GT(summary["states"].get<int>(), 0)
       << "no TargetState scored in " << c.name;
   EXPECT_GE(summary["valid_fraction"].get<double>(), .5);
-  if (c.measured_only) {
-    std::cout << c.name << ": measurement only, no limits\n";
-    return;
-  }
   auto limits = cb::LIMITS.find(c.name);
   if (limits == cb::LIMITS.end()) {
     std::cout << c.name << ": no limits yet, reporting only\n";

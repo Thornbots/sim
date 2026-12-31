@@ -278,7 +278,7 @@ def generate_launch_description():
                                           'empty = its default'),
         DeclareLaunchArgument('log_innovations', default_value='false',
                               description='log target_tracker innovation diagnostics'),
-        DeclareLaunchArgument('normal_model', default_value='none',
+        DeclareLaunchArgument('normal_model', default_value='node',
                               choices=['none', 'analytic', 'node'],
                               description="bench_world's plate normals (has_normal). none; "
                                           'analytic: a noisy normal, no flip check; node: '
@@ -299,7 +299,7 @@ def generate_launch_description():
         DeclareLaunchArgument('only_stationary', default_value='false'),
         DeclareLaunchArgument('stationary_yaws', default_value='10 20 30',
                               description="extra still targets turned this far (deg); '' for "
-                                          'none; measurements only, no limits'),
+                                          'none'),
         DeclareLaunchArgument('log_dir', default_value='',
                               description='where estimation.jsonl and '
                                           'estimation_states.jsonl go'),

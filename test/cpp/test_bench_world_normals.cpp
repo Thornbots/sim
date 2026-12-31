@@ -101,12 +101,10 @@ TEST(BenchWorldNormals, AnalyticSendsNearlyEveryOneAt45Degrees)
 }
 
 #ifdef SIM_HAVE_PLATE_POSE
-TEST(BenchWorldNormals, NodeSendsSomeHeadOnAndAlmostNoneAt45Degrees)
+TEST(BenchWorldNormals, NodeSendsOneForEverySolvedPanel)
 {
-  const double head_on = fraction_with_normal("node", 0.0);
-  EXPECT_GT(head_on, 0.25);
-  EXPECT_LT(head_on, 0.60);
-  EXPECT_LT(fraction_with_normal("node", M_PI / 4), 0.05);
+  EXPECT_GT(fraction_with_normal("node", 0.0), 0.95);
+  EXPECT_GT(fraction_with_normal("node", M_PI / 4), 0.95);
 }
 #endif
 

@@ -494,16 +494,15 @@ TEST(CvBenchCells, ShotOverridesKeepTheirMeaningUnderFilters) {
   }
 }
 
-TEST(CvBenchCells, TurnedTargetsAreExtraAndNeverLimited) {
+TEST(CvBenchCells, TurnedTargetsAreExtraAndLimited) {
   OptionsGuard guard;
   const auto standard = by_name(cb::cells(true));
-  for (const auto &c : cb::cells(true)) EXPECT_FALSE(c.measured_only) << c.name;
   cb::options.stationary_yaws = {10, 20, 30};
   std::map<std::string, CellInputs> turned;
   for (const auto &c : cb::cells(true)) {
-    if (!c.measured_only) continue;
+    if (standard.count(c.name)) continue;
     turned.emplace(c.name, inputs(c));
-    EXPECT_EQ(cb::LIMITS.count(c.name), 0u) << c.name;
+    EXPECT_EQ(cb::LIMITS.count(c.name), 1u) << c.name;
   }
   std::map<std::string, CellInputs> want;
   for (const std::string layout : {"flat", "staggered"})
@@ -518,6 +517,19 @@ TEST(CvBenchCells, TurnedTargetsAreExtraAndNeverLimited) {
     cb::options.stationary_yaws = bad;
     EXPECT_THROW(cb::cells(true), std::runtime_error);
   }
+}
+
+TEST(CvBenchCells, TurnedYawLimitsFailATrackerThatIgnoresNormals) {
+  int checked = 0;
+  for (const auto &[cell, limits] : cb::LIMITS) {
+    if ((cell.find("stationary20-") == std::string::npos &&
+         cell.find("stationary30-") == std::string::npos) ||
+        cell.find("shooter1") != std::string::npos)
+      continue;
+    ++checked;
+    EXPECT_LT(limits.at("yaw_rad"), 0.1) << cell;
+  }
+  EXPECT_EQ(checked, 24);
 }
 
 TEST(CvBenchCells, SpeedsThatWouldShareANameAreRejected) {

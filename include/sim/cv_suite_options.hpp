@@ -171,7 +171,6 @@ constexpr double kStaggeredStationaryStart = -2.4;
 struct Cell {
   std::string layout, name;
   double speed = 0, yaw = 0, spin = 0, stagger = 0;
-  bool measured_only = false;
   double start_s = 0;  // m from the middle of the path
 };
 inline std::vector<Cell> cells(bool estimation) {
@@ -181,9 +180,8 @@ inline std::vector<Cell> cells(bool estimation) {
                      ? std::vector<std::string>{"flat", "staggered"}
                      : std::vector<std::string>{options.layout};
   for (const auto &layout : layouts) {
-    auto add = [&](double speed, double yaw, bool measured_only = false) {
+    auto add = [&](double speed, double yaw) {
       Cell c;
-      c.measured_only = measured_only;
       c.layout = layout;
       c.speed = named_exactly(speed);
       c.yaw = yaw;
@@ -221,7 +219,7 @@ inline std::vector<Cell> cells(bool estimation) {
       if (estimation) {
         add(0, 45);
         for (double yaw : options.stationary_yaws)
-          add(0, named_exactly(yaw), true);
+          add(0, named_exactly(yaw));
       }
     }
     if (!options.only_stationary)

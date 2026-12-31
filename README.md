@@ -81,8 +81,9 @@ Never loosen these to pass.
 - `aim`: per-cell `FLOORS` in `include/sim/shot_floors_data.hpp` (lowest of three runs minus 10
   points, from `ros2 run sim shot_floors`). Cells without a floor use placeholders and say so.
 - `tracking`: `LIMITS` in `include/sim/estimation_limits_data.hpp` (from `estimation_limits`). A cell
-  without limits passes on liveness only: the two default `stationary45` cells and the still targets
-  turned 10, 20 and 30° (`stationary_yaws:=''` drops those).
+  without limits passes on liveness only, as the two default `stationary45` cells do. The still targets
+  turned 10, 20 and 30° (`stationary_yaws:=''` drops them) are limited, so a tracker that ignores plate
+  normals fails at 20 and 30°.
 - `localization_drift`: bounds in `include/sim/drift_score.hpp` and
   `test/localization/localization_suite.cpp`. `odom_stuck` checks liveness only, not recovered
   localization. Thresholds are unvalidated at a `speed:=` other than 4.0.
@@ -136,8 +137,8 @@ With a gz window, launcher exits draw balls and credited hits blink the panel
   model on the CPU, run `scripts/image_bench_deps.sh`, then `tools/run_suite.sh tracking cv_source:=images
   model_onnx:=<absolute path>`; it doesn't measure robot latency. They use a 640x480 image; the robot
   streams 960x540. The analytic normal noise uses the 640x480 focal length.
-- The tracking bench sends no plate normals by default, so a pass says nothing about how the tracker
-  uses them (`normal_model:=node` adds them).
+- The tracking bench's plate normals come from `roi_depth_node`'s solver with 1 px keypoint noise, an
+  estimate (`normal_model:=none` drops them).
 - D435 noise, dropout, latency and `yaw_bearing_damping` are estimates, not measurements.
 - Hosted firmware timing is not board timing. Renode is not cycle-accurate.
 - The motor plant (traction, inertia, gearbox, indexer) is estimated, and its current drive is
