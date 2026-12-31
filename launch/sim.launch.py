@@ -167,8 +167,9 @@ def generate_launch_description():
     camera_arg = DeclareLaunchArgument(
         'camera', default_value='false',
         description='Set to true to add the depth camera to the robot and publish '
-                    "it as the D435's /depth and /color topics; off by default "
-                    'because rendering it costs sim speed'
+                    "it on the D435's /depth topics and /color/camera_info. "
+                    '/color/image_raw needs model:=sentry too: sentry_v2 has no '
+                    'color image. Off by default because rendering costs sim speed'
     )
     camera_on = IfCondition(LaunchConfiguration('camera'))
     real_time_factor_arg = DeclareLaunchArgument(
@@ -249,10 +250,9 @@ def generate_launch_description():
     )
     cv_publish_latency_s_arg = DeclareLaunchArgument(
         'cv_publish_latency_s', default_value='0.06',
-        description='Fixed publish latency (s) cv_target_emulator adds before '
-        'publishing a detection -- '
-        "0.06 is a placeholder pending a real measurement (see point_to_cv_target's "
-        'LatencyStat / plan verification item 9), not a measured number.'
+        description='Seconds from sample to publish for a cv_target_emulator '
+        'detection; cv_camera_latency_s is used instead when it is larger. '
+        '0.06 is a placeholder, not measured on a robot.'
     )
     cv_camera_latency_s_arg = DeclareLaunchArgument(
         'cv_camera_latency_s', default_value='0.0',
