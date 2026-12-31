@@ -84,7 +84,8 @@ Never loosen these to pass.
   without limits passes on liveness only, as the `-px3` noise cells do. The bench runs the tracker with
   plate normals; still targets turned 20 and 30° are limited tightly enough that a tracker ignoring them
   fails, except with the shooter moving. At 45° most are; at 10° normals carry no yaw. `use_measured_normal:=false` runs the
-  robot's shipped default in `-nonormals` cells with their own limits. Run both.
+  tracker without normals, the robot's fallback, in `-nonormals` cells with their own limits and the same
+  noise draws. Run both.
 - `localization_drift`: bounds in `include/sim/drift_score.hpp` and
   `test/localization/localization_suite.cpp`. `odom_stuck` checks liveness only, not recovered
   localization. Thresholds are unvalidated at a `speed:=` other than 4.0.

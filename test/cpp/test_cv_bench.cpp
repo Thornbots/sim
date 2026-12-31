@@ -570,6 +570,7 @@ TEST(CvBenchCells, CellsWithoutNormalsAreNamedApart) {
   ASSERT_EQ(without.size(), with.size());
   for (size_t i = 0; i < with.size(); ++i) {
     EXPECT_EQ(without[i].name, with[i].name + "-nonormals");
+    EXPECT_EQ(without[i].noise_key, with[i].name);
     EXPECT_EQ(inputs(without[i]), inputs(with[i])) << with[i].name;
   }
   EXPECT_EQ(by_name(cb::cells(false)), shots);

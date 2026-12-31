@@ -183,6 +183,7 @@ constexpr double kStaggeredStationaryStart = -2.4;
 constexpr double kNoiseCellSpeed = 2;  // m/s
 struct Cell {
   std::string layout, name;
+  std::string noise_key;  // seeds the cell's noise; the same with and without normals
   double speed = 0, yaw = 0, spin = 0, stagger = 0;
   double start_s = 0;  // m from the middle of the path
   double px = 0;
@@ -216,6 +217,7 @@ inline std::vector<Cell> cells(bool estimation) {
       c.px = px ? named_exactly(px) : options.normal_px;
       if (px)
         c.name += "-px" + number(px);
+      c.noise_key = c.name;
       if (estimation && !options.measured_normals)
         c.name += "-nonormals";
       if (!estimation && (options.shot_yaw || options.shot_spin ||

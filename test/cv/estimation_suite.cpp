@@ -258,7 +258,7 @@ TEST_P(EstimationSuite, Estimation) {
   double duration = cb::options.duration ? cb::options.duration : 30;
   std::cout << "\n=== " << c.name << ", spin=" << std::fixed
             << std::setprecision(2) << c.spin << " Hz ===\n";
-  int64_t seed = crc32(c.name);
+  int64_t seed = crc32(c.noise_key);
   auto params = cb::path_params(cb::options.path);
   params.insert(
       params.end(),
