@@ -116,8 +116,6 @@ public:
               return true;
             },
             120, "all four robot truth streams");
-      // Bring-up ends at a fixed sim time, so what AMCL's start or the host's speed
-      // does to when the chain appears cannot move where the cells start.
       scorer->run_to(kBringupS);
       wait(
           [&]() {
@@ -143,12 +141,10 @@ public:
   void TearDown() override {
     timing::Phase phase("teardown");
     if (scorer) {
-      // Unsubscribe before the Gazebo publisher goes away. Leave the harness tick held.
       scorer->stop_truth_subscriptions();
       EXPECT_EQ(scorer->locked_shots, 0u) << "projectile exits that triggered or ignored a heat lock";
     }
     if (launch) {
-      // Keep the last harness tick held until the stack stops.
       launch->stop(75.0);
       EXPECT_TRUE(launch->clean())
           << "stack shutdown needed SIGKILL; see the SIGKILLing line above";
@@ -213,11 +209,10 @@ public:
                         {rclcpp::Parameter("target_speed", speed),
                          rclcpp::Parameter("spin_hz", spin),
                          rclcpp::Parameter("path_angle_deg", p.path_angle_deg),
-                         // origin_yaw=-pi/2: translate the original paths with the parked shooter.
+                         // The paths turn with the parked shooter (origin_yaw -pi/2).
                          rclcpp::Parameter("center_x", p.center_x - parked_y),
                          rclcpp::Parameter("center_y", parked_x),
                          rclcpp::Parameter("half_width", p.half_width),
-                         // The tick the clock is held at: the driver applies this from the next.
                          rclcpp::Parameter("effective_s", scorer->tick_s())});
   }
   void record_score(const std::string &cell, double duration,
@@ -271,8 +266,7 @@ std::vector<Cell> cases() {
 class E2ESuite : public testing::TestWithParam<Cell> {};
 TEST_P(E2ESuite, MCB) {
   ASSERT_TRUE(environment->error.empty()) << environment->error;
-  // After SIGINT every remaining cell fails at once, so TearDown stops the stack
-  // within the launch's SIGINT window.
+  // After SIGINT fail every cell at once, so TearDown stops the stack in launch's SIGINT window.
   ASSERT_TRUE(rclcpp::ok()) << "interrupted: ROS shut down";
   auto c = GetParam();
   timing::Case timing_case(
@@ -287,7 +281,7 @@ TEST_P(E2ESuite, MCB) {
     double duration = cb::options.duration ? cb::options.duration : 20;
     std::cout << "\n=== " << c.name << ", spin " << std::fixed
               << std::setprecision(2) << c.spin << " Hz ===\n";
-    s->align(1.0);  // every cell starts on a whole simulated second
+    s->align(1.0);
     {
       timing::Phase phase("reset");
       environment->set_target(c.speed, c.spin, c.path);
@@ -297,8 +291,6 @@ TEST_P(E2ESuite, MCB) {
     }
     {
       timing::Phase phase("settle");
-      // Windows are counted in chain ticks, not in the clock this scorer happens to have seen:
-      // the last shot's record depends on where they end.
       s->run_to(s->tick_s() + 3);
     }
     s->reset();
@@ -310,11 +302,8 @@ TEST_P(E2ESuite, MCB) {
                                        {rclcpp::Parameter("hidden_from_s", *disappears)});
     s->score_until = s->tick_s() + duration + .5;
     s->run_to(s->score_until);
-    // Shots and TargetStates stamped inside the window are judged and received later, by
-    // however many ticks that takes; keep stepping until they have, then drop the rest.
+    // Shots and states stamped inside the window are judged later: keep stepping until they are.
     s->run_to(s->score_until + 1.0);
-    // Physics stays held at this tick until the next cell's first step: this wall time
-    // grows with host load, which the lockstep waits must tolerate (README#lockstep-waits-and-load).
     const auto held_from = std::chrono::steady_clock::now();
     s->scoring = false;
     s->check_nodes(environment->nodes);
@@ -383,7 +372,6 @@ TEST_P(E2ESuite, MCB) {
                             rclcpp::Parameter("active", true)});
   double duration = sim::match_scenario::match_duration(cb::options.stage);
   s->score_until = *s->match_start + duration;
-  // Drive drains as long as parked, so a shot retried for late truth can still score.
   s->run_to(*s->match_start + duration +
             (cb::options.stage == "mcb_drive" ? 1.0 : .5 + .05 + .1));
   s->scoring = false;
@@ -561,7 +549,7 @@ int main(int argc, char **argv) {
 
   cb::options.speeds = {0, cb::kParkedSlow, 2, cb::kParkedFast};
   cb::parse_options(argc, argv);
-  // Resolve the GUI state before SetUp builds the scorer or starts its stack.
+  // Must precede SetUp, which builds the scorer and starts the stack.
   if (!cb::options.headless) {
     const auto error = sim::display_error();
     if (!error.empty()) {

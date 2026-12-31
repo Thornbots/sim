@@ -30,7 +30,6 @@ public:
         tf2_ros::StaticListenerQoS(), options, options);
     tf_executor_.add_callback_group(tf_group_, raw_node->get_node_base_interface());
 
-    // Drain TF in batches on the GUI thread between RViz display updates.
     QObject::connect(&tf_timer_, &QTimer::timeout, &tf_timer_, [this] {
       if (rclcpp::ok()) tf_executor_.spin_all(std::chrono::milliseconds(2));
     });
@@ -48,6 +47,6 @@ private:
   rclcpp::executors::SingleThreadedExecutor tf_executor_;
   QTimer tf_timer_;
 };
-}  // namespace sim
+}
 
 PLUGINLIB_EXPORT_CLASS(sim::RvizTf, rviz_common::transformation::FrameTransformer)

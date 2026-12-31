@@ -52,7 +52,6 @@ void parent_death(pid_t parent, int death_signal = SIGINT) {
   static_cast<void>(parent);
 #endif
 }
-// True for `ros2 run ...`, also behind an `env NAME=value...` prefix.
 bool is_ros2_run(const std::vector<std::string> &command) {
   size_t i = 0;
   if (command[0] == "env") {
@@ -84,7 +83,7 @@ bool group_has_live_member(pid_t group) {
   }
   return false;
 }
-} // namespace
+}
 void die_with_parent(int sig) {
   signal(SIGINT, SIG_DFL);
   signal(SIGTERM, SIG_DFL);
@@ -107,8 +106,6 @@ LaunchTree::LaunchTree(std::string name, std::vector<std::string> command,
   if (command.empty()) {
     throw std::invalid_argument("empty launch command");
   }
-  // The `ros2 run` wrapper ignores a lone SIGINT and relies on the tty's
-  // group delivery, so only a group signal reaches its node.
   if (is_ros2_run(command)) {
     options_.signal_group = true;
   }
@@ -199,7 +196,6 @@ void LaunchTree::stop(double timeout, const std::function<void()> &progress) {
       std::cout << '[' << name_ << "] exited cleanly." << std::endl;
     }
   }
-  // Reparented members are reaped by init; give it a moment before judging.
   const auto reap = std::chrono::steady_clock::now() + std::chrono::seconds(3);
   while (group_has_live_member(group_) &&
          std::chrono::steady_clock::now() < reap) {
@@ -343,4 +339,4 @@ bool check_no_orphans(const std::string &label) {
   }
   return matches.empty();
 }
-} // namespace sim
+}

@@ -11,7 +11,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Host checks for the CPU encoder and shared decoder."""
 import ctypes
 import importlib.util
 import os
@@ -36,7 +35,6 @@ spec.loader.exec_module(inference)
 
 
 def reference(image, size):
-    """Bilinear half-pixel resize followed by centred integer padding."""
     height, width = image.shape[:2]
     scale = min(size / width, size / height)
     w, h = int(width * scale), int(height * scale)

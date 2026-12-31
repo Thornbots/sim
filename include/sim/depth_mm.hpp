@@ -21,8 +21,6 @@
 namespace sim
 {
 
-// One depth pixel from gz's metres to the D435's millimetres: 0 for no
-// data (non-finite, negative, or past what a uint16 holds).
 inline uint16_t metres_to_mm(float m)
 {
   const float mm = std::nearbyint(m * 1000.0f);
@@ -32,6 +30,6 @@ inline uint16_t metres_to_mm(float m)
   return static_cast<uint16_t>(mm);
 }
 
-}  // namespace sim
+}
 
-#endif  // SIM__DEPTH_MM_HPP_
+#endif

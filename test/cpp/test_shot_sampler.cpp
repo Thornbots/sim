@@ -72,7 +72,6 @@ protected:
   void set_clock(double t) {
     rosgraph_msgs::msg::Clock m;
     m.clock = at(t);
-    // The sampler's clock has its own thread, so this works without spinning it.
     const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     while (std::abs(s_->now_s() - t) > 1e-6 && std::chrono::steady_clock::now() < end) {
       clock_->publish(m);
@@ -136,7 +135,6 @@ TEST_F(Sampler, ResetCarriesNothingOver) {
   ASSERT_TRUE(truth_through(1.01));
   ASSERT_TRUE(spin_until([&] { return s_->fired == 1 && s_->aims.size() == 1; }));
 
-  // The last cell's messages are still queued when the next cell starts.
   publish_truth(1.03);
   publish_aim(1.03, 0);
   publish_fire(1.03);
@@ -146,7 +144,6 @@ TEST_F(Sampler, ResetCarriesNothingOver) {
   EXPECT_DOUBLE_EQ(s_->stagger, .1);
   EXPECT_FALSE(s_->in_window(1'050'000'000));
 
-  // They count as progress, or the clock would never move again, but not as data.
   ASSERT_TRUE(spin_until([&] { return progress_s_ > 1.03 - 1e-6; }));
   publish_truth(1.05);
   ASSERT_TRUE(truth_through(1.05));
@@ -157,8 +154,6 @@ TEST_F(Sampler, ResetCarriesNothingOver) {
   EXPECT_EQ(s_->finish(), 0);
 }
 
-// Truth is handled before 60 ms of queued aims; the shot must still follow the aim that
-// was newest at its exit.
 TEST_F(Sampler, LaunchWaitsForTheAimAtExit) {
   set_clock(1);
   s_->reset(0);
@@ -188,9 +183,9 @@ TEST_F(Sampler, CountsTruthLostInTheWindow) {
   s_->reset(0);
   s_->score_window(1100, 5000, false);
   publish_truth(1.01);
-  publish_truth(1.09);  // before the window
+  publish_truth(1.09);
   publish_truth(1.09 + kTruthPeriod);
   publish_truth(1.09 + 4 * kTruthPeriod);
   ASSERT_TRUE(truth_through(1.09 + 4 * kTruthPeriod));
-  EXPECT_EQ(s_->lost_truth, 4);  // two of the target's, two of the shooter's
+  EXPECT_EQ(s_->lost_truth, 4);
 }

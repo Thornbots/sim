@@ -20,7 +20,6 @@
 
 namespace
 {
-// Two corners out and back, then a direct plan; the text around them is waypoint_nav's.
 const char * kLog =
   "[waypoint_nav-9] [INFO] [1.0] [waypoint_nav]: Planned in 3 ms, outbound:"
   " (5.25, -0.55) (2.40, -0.55) (0.00, -2.40)\n"
@@ -52,7 +51,6 @@ TEST(PlannedGoals, AcceptsPlansDrivenInOrder)
   EXPECT_EQ(
     breaks({{1.1, A, Home}, {1.2, B, A}, {1.3, C, B}, {2.1, B, C}, {2.2, Home, B},
       {3.1, C, Home}}), 0);
-  // A retreat to the corner already sent, on a plan that starts there.
   EXPECT_EQ(breaks({{1.1, A + Eigen::Vector2d(.004, 0), Home}, {1.2, B, A}, {2.2, Home, B}}), 0);
 }
 

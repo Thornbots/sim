@@ -139,7 +139,6 @@ protected:
     std::lock_guard<std::mutex> lock(mutex_);
     const auto sampled = std::chrono::steady_clock::time_point{} +
       std::chrono::milliseconds(wall_ms_.load());
-    // The draw loop samples the ack clocks after the synchronous ADD returns.
     if (!first_add_ack_sampled_ && !commands_.empty() &&
       commands_.front().action() == gz::msgs::Marker::ADD_MODIFY)
     {

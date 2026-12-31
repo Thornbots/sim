@@ -12,8 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// OpponentMover's lockstep wait, driven step by step without a gz server.
-
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -43,7 +41,7 @@ using Clock = std::chrono::steady_clock;
 class OpponentMoverTest : public ::testing::Test
 {
 protected:
-  // Before the fixture's members: the mover's node reads it when constructed.
+  // The mover's node reads it when constructed, before SetUp.
   static void SetUpTestSuite()
   {
     setenv("GZ_PARTITION", ("mover_" + std::to_string(getpid())).c_str(), 1);
@@ -78,10 +76,7 @@ protected:
     done_ = true;
     resend_.join();
   }
-  // The newest sample the producer has made. As target_driver does while the clock stands
-  // still, it is sent again, so discovery cannot lose it.
   void sample(int ms) {newest_ = ms;}
-  // A path sample whose x is its own time, at rest.
   void publish(int ms)
   {
     gz::msgs::Odometry msg;
@@ -90,7 +85,6 @@ protected:
     msg.mutable_pose()->mutable_orientation()->set_w(1.0);
     path_.Publish(msg);
   }
-  // The step that ends 1 ms after `before`; returns the x it commanded, or -1.
   double step_after(int before)
   {
     ecm_.RemoveComponent<gz::sim::components::WorldPoseCmd>(model_);
@@ -125,7 +119,6 @@ TEST_F(OpponentMoverTest, AMissingSampleStopsTheRunInsteadOfReusingTheLastOne)
   EXPECT_TRUE(stop_seen_);
   for (int i = 0; i < 100 && timeouts_ == 0; ++i) {std::this_thread::sleep_for(10ms);}
   EXPECT_EQ(timeouts_, 1);
-  // The server may run another step before it stops; that one must not wait or move.
   EXPECT_EQ(step_after(21), -1.0);
 }
 

@@ -12,9 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// The bridge owns its ROS context and removes its Gazebo callbacks before
-// shutting it down. Signal handling must not tear down DDS while a Gazebo
-// receive callback can still publish through it.
 #include "ros_gz_bridge/ros_gz_bridge.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include <chrono>
@@ -45,7 +42,6 @@ void add(ros_gz_bridge::RosGzBridge &node, const std::string &spec) {
   const std::string name = spec.substr(0, at), rest = spec.substr(at + 1);
   const auto split = rest.find_first_of("[]@");
   if (split == std::string::npos) {
-    // Only the service sim bridges; the request and reply are gz.msgs.Pose/Boolean.
     if (rest != "ros_gz_interfaces/srv/SetEntityPose") {
       throw std::invalid_argument("bridge '" + spec + "': unsupported service type");
     }
@@ -65,19 +61,15 @@ void add(ros_gz_bridge::RosGzBridge &node, const std::string &spec) {
     throw std::invalid_argument("bridge '" + spec + "' needs both types");
   }
   if (config.ros_type_name == "rosgraph_msgs/msg/Clock") {
-    // The last clock at a hold may be the only one that makes a timer runnable.
+    // Latched: the last clock at a hold may be the only one that makes a timer runnable.
     config.qos_profile = rclcpp::QoS(1).reliable().transient_local();
     config.publisher_queue_size = 1;
   }
   node.add_bridge(config);
 }
 
-// The node is referenced from its own handles, services and heartbeat timer
-// (measured with ros_gz_bridge 1.0.24: use_count 2-3 after spin, 1 after
-// release()), so it would never be destroyed and would hold the context, and
-// with it rmw's graph-listener thread and the Fast DDS participant, until
-// static destruction. release() drops them so the node, and then the context,
-// are freed on the main thread.
+// The node is referenced by its own handles, services and heartbeat timer. Without release()
+// it outlives run() and holds the context until static destruction.
 class Bridge : public ros_gz_bridge::RosGzBridge {
  public:
   using RosGzBridge::RosGzBridge;
@@ -91,8 +83,7 @@ class Bridge : public ros_gz_bridge::RosGzBridge {
   }
 };
 
-// Everything that uses the context lives in this scope, so it is gone before
-// the caller releases the context.
+// Everything that uses the context must be gone before the caller releases it.
 int run(const std::shared_ptr<rclcpp::Context> &context, const std::vector<std::string> &args,
         const sigset_t &stop_signals) {
   std::shared_ptr<Bridge> node;
@@ -120,7 +111,7 @@ int run(const std::shared_ptr<rclcpp::Context> &context, const std::vector<std::
   if (node) node->release();
   return status;
 }
-}  // namespace
+}
 
 int main(int argc, char **argv) {
   setvbuf(stdout, nullptr, _IONBF, BUFSIZ);

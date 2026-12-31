@@ -12,8 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// startup_barrier must not call a stack ready while discovery is still losing packets.
-
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -37,9 +35,8 @@
 namespace
 {
 using namespace std::chrono_literals;
-constexpr int kDomain = 84;  // not next to another test's
+constexpr int kDomain = 84;  // not next to another test's: the last port borders the next domain
 
-// A discovery socket nobody reads, on the last participant id of the domain.
 class FullSocket
 {
 public:

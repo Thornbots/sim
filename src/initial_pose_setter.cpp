@@ -1,11 +1,8 @@
 // Copyright 2026 Thornbots
 // Licensed under the Apache License, Version 2.0.
 
-// Gives AMCL its start pose once it can take one. With epoch-zero startup the
-// map backend starts on referee data, within the first simulated milliseconds,
-// before any navigation TF exists, and nav2's set_initial_pose then never lands.
-// Publish /initialpose each `period_s` of wall time until AMCL answers on
-// /amcl_pose. AMCL is off the hit path, so this wall-driven step moves no shot.
+// nav2's set_initial_pose is lost if sent before the navigation TF exists, so repeat
+// /initialpose until AMCL answers.
 
 #include <chrono>
 #include <cmath>
@@ -36,7 +33,6 @@ public:
       throw std::invalid_argument("initial_pose_setter needs a finite pose and period_s > 0");
     }
     pub_ = create_publisher<Pose>("/initialpose", rclcpp::QoS(1).reliable());
-    // AMCL publishes a pose only after it has accepted one.
     sub_ = create_subscription<Pose>(
       "/amcl_pose", rclcpp::QoS(1).reliable().transient_local(), [this](Pose::ConstSharedPtr) {
         if (!done_) {
@@ -72,7 +68,7 @@ private:
   rclcpp::Subscription<Pose>::SharedPtr sub_;
   rclcpp::TimerBase::SharedPtr timer_;
 };
-}  // namespace
+}
 
 int main(int argc, char ** argv)
 {

@@ -38,7 +38,6 @@ TEST(McbDebugBag, FirmwareBytesSurviveBridgeAndMcap)
   const auto directory = std::filesystem::path("/tmp/mcb_debug_bag_" + std::to_string(getpid()));
   std::filesystem::create_directories(directory);
   sim::mcb_firmware::PtyLink link((directory / "uart").string());
-  // Opt-in fixture is compiled only into hosted firmware; no production sender.
   ASSERT_EQ(setenv("MCB_DEBUG_TEST_FLOOD", "1", 1), 0);
   sim::mcb_firmware::Firmware firmware(link.master(), binary.string(), "stop", false);
   unsetenv("MCB_DEBUG_TEST_FLOOD");
@@ -82,7 +81,6 @@ TEST(McbDebugBag, FirmwareBytesSurviveBridgeAndMcap)
     "--max-cache-size", "0", "-o", (directory / "bag").string(), "--topics",
     "/dji_serial_bridge/debug", "/dji_serial_bridge/pose", "/dji_serial_bridge/ref_sys"}, (directory / "recorder.log").string());
   sim::mcb_firmware::Referee referee;
-  // Poll for DDS discovery, then measure six seconds at the firmware's own clock.
   const auto advance = [&](int steps) {
       for (int i = 0; i < steps; ++i) {
         const auto next = std::chrono::steady_clock::now() + std::chrono::milliseconds(5);
@@ -100,7 +98,7 @@ TEST(McbDebugBag, FirmwareBytesSurviveBridgeAndMcap)
   for (int attempt = 0; attempt < 20 && (blobs.empty() || !poses || !refs); ++attempt) {
     advance(100);
   }
-  advance(100); // Record a warmup margin before the six-second measurement.
+  advance(100);
   ASSERT_TRUE(bridge.alive()) << bridge.read_log();
   ASSERT_TRUE(recorder.alive()) << recorder.read_log();
   ASSERT_FALSE(blobs.empty()) << bridge.read_log();

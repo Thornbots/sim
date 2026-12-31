@@ -1,11 +1,6 @@
 // Copyright 2026 Thornbots
 // Licensed under the Apache License, Version 2.0.
 
-// Writes the team look's armor face texture at build time: the armor sticker
-// icon (white on transparent) as a white mark on a black 135 x 125 mm face.
-// Without the icon file it draws the robot number instead, so the model
-// renders either way. see README.md#team-look
-
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
@@ -26,12 +21,11 @@ int main(int argc, char ** argv)
   }
   const char fallback = argv[2][0];
   constexpr int kWidth = 270, kHeight = 250;  // 2 px per mm
-  constexpr double kFace = 0.04;               // black screen, a little lifted
+  constexpr double kFace = 0.04;
   std::vector<double> white(kWidth * kHeight, 0.0);
   if (std::filesystem::exists(argv[1])) {
     const auto icon = sim::icon_image::load(argv[1]);
     const int w = icon.width, h = icon.height;
-    // Fit the icon into 85% of the face height, centred; nearest sampling.
     const double scale = 0.85 * kHeight / std::max(w, h);
     const int x0 = static_cast<int>((kWidth - w * scale) / 2);
     const int y0 = static_cast<int>((kHeight - h * scale) / 2);

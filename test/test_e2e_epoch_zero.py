@@ -11,7 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Observe the real E2E launch per stage; pass the hosted firmware ELF as argv[1]."""
+"""Takes the hosted firmware ELF as argv[1]."""
 import os
 import signal
 import subprocess
@@ -51,12 +51,7 @@ def partition_pids(partition):
 
 
 def stop(proc, partition):
-    """
-    Stop the launch and every process it left, even outside its group.
-
-    A gz server outliving one launch latched stale MCB readiness for the next
-    (same ROS domain), releasing lockstep before the new plugin booted.
-    """
+    """Stop gz too: a leftover server latches stale MCB readiness for the next launch."""
     try:
         os.killpg(proc.pid, signal.SIGINT)
     except ProcessLookupError:

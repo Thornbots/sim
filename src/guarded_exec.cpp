@@ -12,9 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// guarded_exec COMMAND [ARGS...]: exec COMMAND so that it gets SIGINT when this
-// process's parent dies, with default signal dispositions. tools/run_suite.sh
-// starts the launch through it so a killed shell still ends in a graceful stop.
 #include "sim/process.hpp"
 #include <cstring>
 #include <iostream>

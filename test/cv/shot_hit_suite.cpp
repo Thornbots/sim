@@ -105,8 +105,7 @@ void run_shot_cell(const cb::Cell &c, double shooter_speed,
                    std::optional<double> min_floor = std::nullopt,
                    double *out_score = nullptr) {
   ASSERT_TRUE(environment->error.empty()) << environment->error;
-  // After SIGINT every remaining cell fails at once, so TearDown stops the stack
-  // within the launch's SIGINT window.
+  // After SIGINT fail every cell at once, so TearDown stops the stack in launch's SIGINT window.
   ASSERT_TRUE(rclcpp::ok()) << "interrupted: ROS shut down";
   timing::Case timing_case("test_shot_hit[" + c.name + "]");
   double duration = cb::options.duration ? cb::options.duration : 30;
@@ -125,8 +124,7 @@ void run_shot_cell(const cb::Cell &c, double shooter_speed,
   if (!shooter_vel_lead)
     label += " (lead off)";
   std::cout << "\n=== " << label << " ===\n";
-  // Nothing spins the sampler from the last cell's window to the settle below, so the
-  // clock holds: no step in between may wait for sim time.
+  // The clock holds until the settle below: no step in between may wait for sim time.
   const auto s = environment->sampler;
   {
     timing::Phase phase("reset");
@@ -157,9 +155,8 @@ void run_shot_cell(const cb::Cell &c, double shooter_speed,
     s->reset(c.stagger);
   }
   timing::set_sim_clock([s]() { return s->now_s(); });
-  // The clock holds the sampler node. Every exit from this body (a failed ASSERT after
-  // an interrupt included) must drop it, or the node is destroyed in static
-  // destruction against Fast DDS's singleton and the process hangs or aborts.
+  // The clock must drop the sampler node on every exit, or it is destroyed after Fast DDS's
+  // singleton and the process hangs or aborts.
   struct SimClockGuard {
     ~SimClockGuard() { timing::set_sim_clock({}); }
   } sim_clock_guard;
@@ -232,7 +229,6 @@ void run_shot_cell(const cb::Cell &c, double shooter_speed,
                      {"selected_panel_flips", s->panel_flips}});
     cb::append_json(cb::options.log_dir + "/scores.jsonl", summary);
   }
-  // Python's {x:5.1%}: the percent sign sits inside the width.
   const auto percent = [](double fraction) {
     std::ostringstream text;
     text << std::fixed << std::setprecision(1) << 100 * fraction << "%";

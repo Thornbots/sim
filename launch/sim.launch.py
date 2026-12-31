@@ -12,17 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""
-Launches gz sim with the default field world (world/model.config) and spawns the sentry robot.
-
-The robot is urdf/<model>.urdf.xacro.
-
-Usage: `ros2 launch sim sim.launch.py [gui:=false] [rviz:=false] [foxglove:=false]
-[world:=/abs/path.sdf] [model:=sentry] [real_time_factor:=0] [odom_noise_enabled:=true]`.
-model defaults to sentry_v2. To fire a one-time odom "jerk" (odom_jerk_stddev:= sets its
-size in meters), once sim is up:
-`ros2 service call /pose_emulator/trigger_jerk std_srvs/srv/Trigger`.
-"""
 import os
 import re
 import tempfile
@@ -73,7 +62,6 @@ def _gz_gui(context):
 
 
 def _world_with_rtf(context):
-    """Copy the world with the requested speed cap and optional MCB lockstep gate."""
     rtf = context.launch_configurations['real_time_factor']
     lockstep = context.launch_configurations['lockstep'].lower() in ('true', '1', 'yes')
     if not rtf and not lockstep:
@@ -105,7 +93,7 @@ def _world_with_rtf(context):
         try:
             os.unlink(path)
         except FileNotFoundError:
-            pass  # Shutdown can be emitted by both the parent and child launch.
+            pass  # both the parent and child launch can emit Shutdown
         return []
 
     return [SetLaunchConfiguration('world', path),
@@ -113,8 +101,6 @@ def _world_with_rtf(context):
 
 
 class _WorldStart(Substitution):
-    """Blue's start on the selected world, for the x (0) or y (1) default."""
-
     def __init__(self, axis):
         super().__init__()
         self._axis = axis
@@ -158,7 +144,6 @@ def generate_launch_description():
     yaw_arg = DeclareLaunchArgument(
         'yaw', default_value=str(SPAWN_YAW),
         description='Spawn heading, rad CCW; both teams boot facing +y')
-    # Windows default off where no display opens; watch in Foxglove there.
     windows = 'true' if display_error() is None else 'false'
     gz_gui_config_arg = DeclareLaunchArgument(
         'gz_gui_config', default_value='', description='Optional gz GUI configuration path')
@@ -192,10 +177,6 @@ def generate_launch_description():
                     "the machine can, empty keeps the world file's value"
     )
 
-    # --- Optional synthetic wheel-odometry drift injection (pose emulator).
-    # Off by default: /dji_serial_bridge/pose reports exact displacement from boot. Turn
-    # it on to exercise/demonstrate slam_toolbox's map->nav_odom correction, which
-    # otherwise has nothing real to correct against in sim.
     odom_noise_enabled_arg = DeclareLaunchArgument(
         'odom_noise_enabled', default_value='false',
         description="Enable synthetic position drift/jitter on sim/pose_emulator's "
@@ -209,22 +190,10 @@ def generate_launch_description():
         'odom_jitter_stddev', default_value='0.001',
         description='Stddev (m) of independent, non-accumulating per-sample jitter'
     )
-    # Sudden one-time position "jerk" (wheel slip / bumpy terrain / hitting
-    # something), distinct from the smooth drift random-walk above. This is
-    # event-triggered (call pose_emulator's ~/trigger_jerk service, see
-    # module docstring) rather than fired automatically -- nothing here
-    # decides when a jerk happens, that's left for a test harness (or a
-    # real event source later) to decide.
     odom_jerk_stddev_arg = DeclareLaunchArgument(
         'odom_jerk_stddev', default_value='0.2',
         description='Stddev (m) of the one-time impulse applied when a jerk is triggered'
     )
-    # Optional direction bias for the jerk above (see pose emulator's
-    # declare_parameter comment) -- pulls the jerk toward
-    # (odom_jerk_bias_x, odom_jerk_bias_y) instead of firing in a
-    # uniformly random direction, for test loops whose corners sit close
-    # to real walls. Off by default: existing random-direction jerk
-    # behavior is unchanged unless explicitly enabled.
     odom_jerk_bias_enabled_arg = DeclareLaunchArgument(
         'odom_jerk_bias_enabled', default_value='false',
         description="Bias the jerk's direction toward (odom_jerk_bias_x, "
@@ -238,11 +207,6 @@ def generate_launch_description():
         'odom_jerk_bias_y', default_value='0.0',
         description='Y target (m) the jerk direction is biased toward, when enabled'
     )
-    # Continuous wheel slip -- see pose emulator's declare_parameter
-    # comment for the full model (a FRACTION of every meter driven lost
-    # from reported odometry, not a fixed amount lost per unit time like
-    # drift above). 0.0 default: reported motion exactly tracks true
-    # motion, unchanged from before this arg existed.
     odom_slip_ratio_arg = DeclareLaunchArgument(
         'odom_slip_ratio', default_value='0.0',
         description='Fraction (0-1) of true distance traveled lost from '
@@ -250,13 +214,6 @@ def generate_launch_description():
         'half the distance actually driven'
     )
 
-    # --- Optional fast-moving-target CV simulation (target_driver +
-    # CV target emulator node. Off by default -- no new nodes/topics run
-    # unless spawn_target:=true is passed, and neither new node depends on
-    # thornbots_pkg's SLAM/AMCL/EKF stack (auto.launch.py); both only need
-    # /sim/raw_odom + /sim/raw_joint_states, produced inside sim itself.
-    # See README.md's ## Notes for the noise model / FK / dwell-count
-    # rationale.
     pose_emulator_arg = DeclareLaunchArgument(
         'pose_emulator', default_value='true',
         description='Publish /dji_serial_bridge/pose from gz truth; false when the MCB '
@@ -306,10 +263,6 @@ def generate_launch_description():
     )
     robot_name = LaunchConfiguration('robot_name')
 
-    # --- Resource path so gz sim can resolve model://sim/... URIs used
-    # in the world file (they point at the meshes shipped under share/sim/world).
-    # The parent of the package share dir is what needs to be on the path, since
-    # the URI itself already starts with the package name (sim/world/...).
     gz_resource_path = SetEnvironmentVariable(
         name='GZ_SIM_RESOURCE_PATH',
         value=os.pathsep.join([
@@ -318,10 +271,8 @@ def generate_launch_description():
             os.environ.get('GZ_SIM_RESOURCE_PATH', ''),
         ])
     )
-    # --- gz-transport resolves the hostname unless GZ_IP is set, which cost
-    # 20 s per process on a host with slow DNS. Everything here is local.
+    # Unset, gz-transport resolves the hostname: 20 s per process with slow DNS.
     gz_ip = SetEnvironmentVariable(name='GZ_IP', value=os.environ.get('GZ_IP', '127.0.0.1'))
-    # --- gz finds sim's own systems (opponent_mover) in its lib dir.
     gz_plugin_path = SetEnvironmentVariable(
         name='GZ_SIM_SYSTEM_PLUGIN_PATH',
         value=os.pathsep.join([
@@ -329,7 +280,6 @@ def generate_launch_description():
             os.environ.get('GZ_SIM_SYSTEM_PLUGIN_PATH', ''),
         ])
     )
-    # --- The GUI finds sim's FollowCamera plugin (recordings) in lib/sim/gui.
     gz_gui_plugin_path = SetEnvironmentVariable(
         name='GZ_GUI_PLUGIN_PATH',
         value=os.pathsep.join([
@@ -337,25 +287,17 @@ def generate_launch_description():
             os.environ.get('GZ_GUI_PLUGIN_PATH', ''),
         ])
     )
-    # --- Start the gz sim server with the requested world. The GUI comes up
-    # separately once the robot is in (gz_gui below): a GUI started with the
-    # server takes its first state before the spawn and never shows the robot.
-    # No shell between launch and gz: see sim/gz_process.py.
+    # The GUI must start after the robot spawns, or it never shows the robot.
     gz_sim = OpaqueFunction(function=lambda context: [gz_server_process(
         LaunchConfiguration('world').perform(context),
         run=not _is_true(context, 'uart_epoch_zero'))])
 
-    # --- Bridge sim clock to ROS so use_sim_time works everywhere.
     clock_bridge = clock_bridge_node(
         condition=UnlessCondition(LaunchConfiguration('uart_deterministic')))
     uart_clock_bridge = clock_bridge_node(
         '/sim/uart_clock', condition=IfCondition(LaunchConfiguration('uart_deterministic')))
 
-    # --- Spawn the robot into the running world.
-    # NOTE: deliberately -string (raw URDF text), NOT -topic
-    # robot_description -- ros_gz_sim create's -topic subscription
-    # reliably fails to receive robot_state_publisher's TRANSIENT_LOCAL
-    # message (confirmed bug, not a startup race). See README.md.
+    # Not -topic: ros_gz_sim create misses the TRANSIENT_LOCAL robot_description.
     spawn_robot = Node(
         package='ros_gz_sim',
         executable='create',
@@ -399,11 +341,7 @@ def generate_launch_description():
                 "'.lower() in ('true', '1', 'yes') else 'true'"]),
         ],
     )
-    # Keep a short delay before spawning so gz sim's entity-creation service
-    # has time to come up first. Triggered off clock_bridge's start (rather
-    # than robot_state_publisher, which sim no longer runs -- thornbots_pkg owns
-    # robot_state_publisher/TF now, see auto.launch.py) since clock_bridge
-    # always starts regardless of the gui:= setting.
+    # The delay lets gz's entity-creation service come up.
     delayed_spawn_robot = RegisterEventHandler(
         OnProcessStart(
             target_action=clock_bridge,
@@ -435,6 +373,7 @@ def generate_launch_description():
         on_exit=lambda event, context: finish_suite(event, context, 'robot creation')
         if event.returncode and context.launch_configurations['uart_epoch_zero'].lower() in
         ('true', '1', 'yes') else []))
+    # After the spawn: a GUI started earlier never shows the robot.
     gz_gui = RegisterEventHandler(
         OnProcessExit(
             target_action=spawn_robot,
@@ -443,9 +382,6 @@ def generate_launch_description():
         condition=IfCondition(LaunchConfiguration('gui')),
     )
 
-    # --- Bridge the gpu_lidar sensor's /scan topic (defined in the model xacro)
-    # into ROS 2. The sim adapter adds acquisition timing and normalizes
-    # invalid ranges before the shared hardware/sim lidar_self_filter.
     scan_bridge = Node(
         package='sim',
         executable='gz_bridge',
@@ -465,15 +401,6 @@ def generate_launch_description():
                               "' == 'true' else 0.0"]), value_type=float)}],
     )
 
-    # --- Bridge the JointStatePublisher gazebo plugin's output into ROS 2, as
-    # /sim/raw_joint_states -- ground-truth, sim-internal only. Real hardware
-    # has no such topic (the Type-C board doesn't expose raw joint states),
-    # so nothing outside sim should consume this directly; it only feeds
-    # pose_emulator below, which repackages it into the same pose interface
-    # real hardware speaks. That plugin (see the model xacro) only
-    # publishes on the gz-transport topic
-    # /world/<world>/model/<robot_name>/joint_state as gz.msgs.Model --
-    # it does NOT talk to ROS on its own, hence this bridge.
     gz_joint_state_topic = [world_path('model/'), robot_name, '/joint_state']
     joint_state_bridge = Node(
         package='sim',
@@ -485,12 +412,6 @@ def generate_launch_description():
         parameters=[{'use_sim_time': False}],
     )
 
-    # --- Bridge the OdometryPublisher gazebo plugin's output into ROS 2, as
-    # /sim/raw_odom -- ground-truth, sim-internal only, for the same reason
-    # as /sim/raw_joint_states above: real hardware has no raw /odom topic
-    # either, only its Type-C pose interface. That plugin (see
-    # the model xacro) only publishes on the gz-transport topic
-    # /model/<robot_name>/odometry as gz.msgs.Odometry, not to ROS.
     gz_odom_topic = ['/model/', robot_name, '/odometry']
     odom_bridge = Node(
         package='sim',
@@ -502,13 +423,6 @@ def generate_launch_description():
         parameters=[{'use_sim_time': False}],
     )
 
-    # --- Repackage /sim/raw_odom + /sim/raw_joint_states into the same
-    # dji_serial_bridge/msg/RobotPose interface real hardware's Type-C board
-    # publishes on /dji_serial_bridge/pose. thornbots_pkg's pose_translator is the only thing
-    # that consumes pose data downstream of this, for both sim and real
-    # hardware, so sim's job is purely to speak the same wire format here --
-    # that's the "brain" package, sim is not (see
-    # thornbots_pkg/launch/auto.launch.py).
     pose_emulator = Node(
         package='sim',
         executable='pose_emulator',
@@ -544,10 +458,6 @@ def generate_launch_description():
         }],
     )
 
-    # --- Bridges gz sim GUI's slider panel (fixed gz-transport topic
-    # naming, not GUI-configurable) into headlink/headpitch's actual
-    # command topics -- see the head slider relay node and README.md.
-    # Not a ROS node (no rclpy), so no use_sim_time param.
     head_slider_relay = Node(
         package='sim',
         executable='head_slider_relay',
@@ -555,11 +465,6 @@ def generate_launch_description():
         output='screen',
     )
 
-    # --- Drive the chassis in sim manually via /cmd_vel (sim/wasd_teleop.py).
-    # root is a genuinely free link again (see the model xacro), so a
-    # single VelocityControl plugin on it takes a Twist directly -- no more
-    # splitting into per-joint commands the way the old prismatic-joint-chain
-    # design needed.
     gz_cmd_vel_topic = ['/model/', robot_name, '/cmd_vel']
     cmd_vel_bridge = Node(
         package='sim',
@@ -571,13 +476,6 @@ def generate_launch_description():
         parameters=[{'use_sim_time': False}],
     )
 
-    # --- Teleport the chassis in sim via auto_explore's grid sweep.
-    # root has no parent joint any more (see the model xacro), so gz's
-    # physics now honors a direct world-pose write on it; auto_explore
-    # calls gz's own `/world/<world>/set_pose` service through `gz service`.
-    # set_pose_bridge offers the same service to ROS as
-    # ros_gz_interfaces/srv/SetEntityPose, so actor_driver can call it
-    # every tick without starting a process per call.
     set_pose_bridge = Node(
         package='sim',
         executable='gz_bridge',
@@ -587,12 +485,6 @@ def generate_launch_description():
         parameters=[{'use_sim_time': False}],
     )
 
-    # --- Bridge for the head pan (see the model xacro's
-    # JointPositionController on headlink, reintroduced now that root's
-    # inflated rotational inertia and auto_explore's before/after
-    # joint resets make it safe again). Lets the gz sim GUI's "Joint
-    # Position Controller" panel slider and /head_pan_cmd drive the
-    # head turn.
     gz_headlink_topic = ['/model/', robot_name, '/joint/headlink/cmd_pos']
     head_pan_bridge = Node(
         package='sim',
@@ -604,9 +496,6 @@ def generate_launch_description():
         parameters=[{'use_sim_time': False}],
     )
 
-    # --- Bridge for the head-mounted camera's pitch (see the model xacro's
-    # JointPositionController on headpitch), same pattern as head_pan_bridge
-    # above.
     gz_headpitch_topic = ['/model/', robot_name, '/joint/headpitch/cmd_pos']
     head_pitch_bridge = Node(
         package='sim',
@@ -618,12 +507,6 @@ def generate_launch_description():
         parameters=[{'use_sim_time': False}],
     )
 
-    # --- Bridge the camera (the model xacro's: depth only on sentry_v2, RGB-D
-    # on the old sentry, whose colour image alone uses camera_image_bridge)
-    # into ROS 2, remapped to the same topic names
-    # realsense-ros uses on real hardware (see
-    # realsense-yolov8-nitros-bridge/launch/isaac_ros_yolov8_realsense.launch.py)
-    # so CV nodes written against the physical camera run unmodified in sim.
     camera_image_bridge = Node(
         package='sim',
         executable='gz_bridge',
@@ -634,12 +517,8 @@ def generate_launch_description():
         remappings=[('/camera/image', '/color/image_raw')],
         parameters=[{'use_sim_time': False}],
     )
-    # Depth rides one component container, the gz bridge beside
-    # depth_camera_emulator (32FC1 metres to the D435's 16UC1 millimetres on
-    # /depth/image_rect_raw, plus the latched identity /extrinsics/depth_to_color),
-    # the way the robot's camera shares one with roi_depth_node: a 640x480
-    # frame is past Fast DDS's 512 KB shared-memory segment, and over UDP
-    # most frames drop. A test loads roi_depth_node into camera_container.
+    # One container: a depth frame exceeds Fast DDS's shared-memory segment
+    # and most frames drop over UDP.
     camera_container = ComposableNodeContainer(
         name='camera_container',
         namespace='',
@@ -675,8 +554,6 @@ def generate_launch_description():
             ),
         ],
     )
-    # One set of intrinsics, reused for colour and depth: sim's camera is a
-    # single lens, so the extrinsics between them are identity too.
     camera_color_info_bridge = Node(
         package='sim',
         executable='gz_bridge',
@@ -698,11 +575,6 @@ def generate_launch_description():
         parameters=[{'use_sim_time': False}],
     )
 
-    # --- Fast-moving-target CV simulation, gated behind spawn_target
-    # (default false, see arg declarations above). Pure-ROS nodes -- no gz
-    # entity/bridge involved, target_driver publishes ground truth directly
-    # and cv_target_emulator computes the noisy detection from it, so both
-    # can run standalone against bare sim.launch.py.
     target_driver = Node(
         package='sim',
         executable='target_driver',
@@ -716,7 +588,6 @@ def generate_launch_description():
             'spin_hz': ParameterValue(
                 LaunchConfiguration('target_spin_hz'), value_type=float
             ),
-            # The path stays in front of the robot whichever way it spawned.
             'origin_yaw': ParameterValue(LaunchConfiguration('yaw'), value_type=float),
         }],
         condition=IfCondition(LaunchConfiguration('spawn_target')),
@@ -747,14 +618,6 @@ def generate_launch_description():
         condition=IfCondition(LaunchConfiguration('spawn_target')),
     )
 
-    # --- The MCB's aim planner, standing in for the firmware this gz robot does
-    # not run (no mcb_physics): the firmware's AimPlanner on /cv/target_state,
-    # falling back to the idle /cv/target look point. cv_head_aim turns its
-    # aim into /head_pan_cmd + /head_pitch_cmd so the head tracks detections.
-    # Needs thornbots_pkg's auto.launch.py running alongside this (for
-    # target_tracker -> target_manager -> /cv/target_state), and the firmware
-    # checkout at build time.
-    # Same spawn_target gate as cv_target_emulator above. Aim only: nothing fires.
     aim_standin_exe = os.path.join(
         get_package_prefix('sim'), 'lib', 'sim', 'mcb_aim_standin')
     mcb_aim_standin = Node(
@@ -777,7 +640,6 @@ def generate_launch_description():
         condition=IfCondition(LaunchConfiguration('spawn_target')),
     )
 
-    # Sim's entry point releases display resources before RViz shuts ROS down.
     rviz = Node(
         package='sim',
         executable='rviz2',
@@ -789,7 +651,6 @@ def generate_launch_description():
         condition=IfCondition(LaunchConfiguration('rviz')),
     )
 
-    # Stands down if the port is taken, e.g. by a test launch's own bridge.
     foxglove = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
             get_package_share_directory('sim'), 'launch', 'foxglove.launch.py')),

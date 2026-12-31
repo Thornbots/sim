@@ -52,8 +52,8 @@ struct PanelImage {
   std::vector<PanelProjection> panels;
 };
 
-// Camera coordinates are optical (right, down, forward); depth is optical z.
+// Optical camera frame: right, down, forward.
 PanelImage render_panels(const PanelCamera & camera, const std::vector<RenderPanel> & panels,
   std::uint32_t seed);
 
-}  // namespace sim
+}

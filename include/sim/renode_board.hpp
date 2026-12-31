@@ -42,8 +42,6 @@ inline void check(renode_error_t *error) {
   throw std::runtime_error("Renode: " + message);
 }
 
-// Host side of renode/TypeC.cs. Motor feedback and DBUS repetition run inside
-// Renode in virtual time; this class only exchanges state between run_for calls.
 class Board {
 public:
   explicit Board(std::string port) : port_(std::move(port)) { connect(); }
@@ -73,9 +71,8 @@ public:
   }
   void referee(const std::vector<uint8_t> &data) { stream(0xf0000200, data.data(), data.size()); }
   void jetson(const uint8_t *data, size_t size) { stream(0xf0000100, data, size); }
-  // Starts or replaces the DBUS frame Renode repeats every 14 ms.
   void remote(bool drive, bool auto_fire = true) {
-    // DBUS switches: left UP, right UP for auto-drive or MID for centred manual.
+    // Switch codes: 1 = up, 3 = mid.
     const uint8_t data[] = {0, 4, 32, 0, 1, static_cast<uint8_t>(
         8 | (drive ? 1 : 3) << 4 | (auto_fire ? 1 : 3) << 6),
                             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4};
@@ -91,17 +88,17 @@ public:
       mcb_firmware::append_u16(bytes, static_cast<uint16_t>(static_cast<int16_t>(
           std::clamp(std::round(value), -32768.0, 32767.0))));
     };
-    // Gyroscope rad/s and specific force in g, in the yaw-link sensor frame.
+    // rad/s and g, yaw-link frame.
     for (size_t axis = 0; axis < 3; ++axis)
       word(imu[axis] * 32767 / (2000 * mcb_motor::kPi / 180));
     for (size_t axis = 3; axis < 6; ++axis) word(imu[axis] * 32768 / 3.0);
-    // The pod steering encoder is inverted by the board's hardware definition.
+    // The board's hardware definition inverts this encoder.
     const double turn = (readings[4] - readings[6]) / (2 * mcb_motor::kPi);
     mcb_firmware::append_u16(bytes, 16383 - static_cast<uint16_t>(
         (turn - std::floor(turn)) * 16384));
     write(0xf0000500, bytes.data(), bytes.size());
   }
-  // Plant order: yaw, pitch, index, odo, flywheel 1/2, drive 1..4 (SentryHardware IDs).
+  // Plant order: yaw, pitch, index, odo, flywheel 1-2, drive 1-4.
   void feedback(const mcb_motor::Feedback &feedback) {
     for (size_t bus = 0; bus < kBuses.size(); ++bus) {
       std::array<uint8_t, 0x41> block{};
@@ -138,16 +135,13 @@ public:
     }
     return result;
   }
-  // Board command frames counted by the latest motors() call.
   uint64_t frames() const { return frames_; }
 
 private:
-  // Motor index for CAN IDs 0x201..0x208 on CAN1 and CAN2; -1 is absent.
+  // Motor index for CAN IDs 0x201-0x208 on CAN1 and CAN2; -1 is absent.
   static constexpr std::array<std::array<int, 8>, 2> kBuses{{
       {6, 7, 8, 9, 3, -1, 0, -1}, {-1, 5, 4, -1, 1, 2, -1, -1}}};
   static constexpr uint64_t kMotors = 0xf0001000;
-  // Renode 1.17.0's control server grows its receive-thread stack per message
-  // (fixed upstream in renode 57f6325b); reconnecting starts a fresh thread.
   static constexpr unsigned kMessagesPerConnection = 10000;
 
   void call(renode_error_t *error) {
@@ -159,9 +153,7 @@ private:
   }
   void connect() {
     messages_ = 0;
-    // After a disconnect the server needs a moment to listen again.
     for (int attempt = 0;; ++attempt) {
-      // The pinned C client can terminate on a failed connect instead of returning an error.
       if (!listening(std::stoul(port_))) {
         if (attempt == 100) throw std::runtime_error("Renode control-server reconnect timeout");
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
@@ -193,5 +185,5 @@ private:
   unsigned messages_ = 0;
   uint64_t frames_ = 0;
 };
-}  // namespace sim::type_c
-#endif  // SIM__RENODE_BOARD_HPP_
+}
+#endif

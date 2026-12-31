@@ -11,7 +11,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""The image bench's depth-node parameters produce an answer, without a model."""
 import importlib.util
 from pathlib import Path
 import subprocess
@@ -36,7 +35,6 @@ def _bench_params():
 
 
 def test_depth_node_answers_a_bench_frame(tmp_path):
-    """bench_world holds the world until each frame has a panel array."""
     params = tmp_path / 'params.yaml'
     params.write_text(yaml.safe_dump({'/**': {'ros__parameters': _bench_params()}}))
     exe = Path(get_package_prefix('roi_depth_query')) / 'lib/roi_depth_query/roi_depth_node_exe'
@@ -66,8 +64,7 @@ def test_depth_node_answers_a_bench_frame(tmp_path):
                 rclpy.spin_once(node, timeout_sec=0.05)
             for msg in (info, depth, keypoints):
                 msg.header.stamp.sec = 1
-            # One frame, as the bench sends, repeated in case the best-effort depth is lost.
-            # The node buffers 8 and answers an overflow with an empty array: stay below.
+            # Stay below 8: the node answers a buffer overflow with an empty array.
             for _ in range(6):
                 for pub in infos:
                     pub.publish(info)

@@ -115,5 +115,5 @@ inline std::vector<std::array<double, 2>> build_grid() {
   }
   return points;
 }
-} // namespace sim::gazebo
-#endif // SIM__GAZEBO_HELPERS_HPP_
+}
+#endif

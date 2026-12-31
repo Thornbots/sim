@@ -17,12 +17,10 @@
 
 namespace sim::mcb_aim
 {
-// mcb_aim_standin's outputs. The aim is a geometry_msgs/PointStamped in odom,
-// stamped at its plan time. A fire event is a geometry_msgs/Vector3Stamped:
-// stamp = the indexer request, vector.x = request to chamber exit (s),
-// vector.y = plan time to chamber exit (s).
+// kFireTopic is a Vector3Stamped: stamp = request, x = request to chamber exit (s),
+// y = plan time to chamber exit (s).
 constexpr char kAimTopic[] = "/mcb_aim_standin/aim";
 constexpr char kFireTopic[] = "/mcb_aim_standin/fire";
-}  // namespace sim::mcb_aim
+}
 
-#endif  // SIM__MCB_AIM_TOPICS_HPP_
+#endif

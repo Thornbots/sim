@@ -171,23 +171,19 @@ inline std::string cell_id(const std::string &layout, double speed,
     c += "-chassis" + number(chassis);
   return c;
 }
-// 2 Hz at the default sweep's slowest speed `lo`, 1 Hz at its fastest, linear in
-// between and clamped outside: a speed under `lo` spins 2 Hz, one over `hi` 1 Hz.
-// Never pass the requested sweep's bounds: cell names, and so recorded limits,
-// carry only the speed.
+// Pass the default sweep's bounds, never the requested sweep's: cell names, and so recorded
+// limits, carry only the speed.
 inline double spin_hz(double speed, double lo, double hi) {
   return 2 - (std::clamp(speed, lo, hi) - lo) / (hi - lo);
 }
-// A cell name prints its speed and yaw with `number`; two that print alike would
-// share a name, and so a seed and limits, while running different inputs.
 inline double named_exactly(double x) {
   if (std::stod(number(x)) != x)
     throw std::runtime_error(python_float(x) + " prints as " + number(x) +
                              " in a cell name; give at most six significant digits");
   return x;
 }
-constexpr double kBenchSlow = .5, kBenchFast = 4;  // Options::speeds
-constexpr double kParkedSlow = 1, kParkedFast = 4;  // mcb_parked's moving speeds
+constexpr double kBenchSlow = .5, kBenchFast = 4;
+constexpr double kParkedSlow = 1, kParkedFast = 4;
 inline const std::array<std::string, 10> metrics{
     {"facing_panel_m", "panel_m", "center_m", "center_along_m",
      "center_across_m", "velocity_m_s", "yaw_rad", "yaw_rate_rad_s", "radius_m",
@@ -282,5 +278,5 @@ inline Json summarize_case(const std::vector<Json> &records, double start,
   }
   return out;
 }
-} // namespace sim::cv_bench
+}
 #endif

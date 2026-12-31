@@ -1,7 +1,4 @@
 #!/bin/bash
-# Run a suite in the container and finish with the verdict in its summary.json.
-# guarded_exec and job control give the launch its own process group and deliver
-# one SIGINT if this shell is interrupted or killed, even without a TTY.
 set -uo pipefail
 
 SUITE="${1:-}"; shift || true
@@ -31,7 +28,6 @@ else
 fi
 
 LOG="$DIR/launch.log"
-# Reserve the run directory before doing anything that can produce evidence.
 if [ -e "$DIR/summary.json" ] || ! (set -C; : > "$LOG"); then
     echo "run_suite.sh: use a fresh run directory ($DIR)" >&2
     exit 1
@@ -94,7 +90,7 @@ if [ -z "$FAILURE" ]; then
     fi
 fi
 
-# Give prior runs' stale gz advertisements time to expire.
+# Prior runs' stale gz advertisements need time to expire.
 if [ -z "$FAILURE" ] && command -v gz >/dev/null; then
     for _ in $(seq 1 120); do
         (( INTERRUPTED )) && break

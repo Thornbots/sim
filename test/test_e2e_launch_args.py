@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Every e2e.launch.py argument reaches the stack its suite launches, or is refused."""
 import importlib.util
 from pathlib import Path
 
@@ -34,7 +33,6 @@ def e2e():
 
 
 def suite_command(e2e, **arguments):
-    """Return the suite's command line for `ros2 launch sim e2e.launch.py name:=value ...`."""
     context = LaunchContext()
     context.launch_configurations.update(headless='true', **arguments)
     for action in e2e.generate_launch_description().entities:
@@ -67,7 +65,6 @@ def test_stack_arguments_reach_the_suites_stack(e2e, name, value):
 
 
 def installed_auto_launch(e2e, monkeypatch, tmp_path, *names):
-    """Install a thornbots_pkg whose auto.launch.py declares only these arguments."""
     (tmp_path / 'launch').mkdir()
     (tmp_path / 'launch/auto.launch.py').write_text(
         'from launch import LaunchDescription\n'

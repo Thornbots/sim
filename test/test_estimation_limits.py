@@ -11,7 +11,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Exercise estimation_limits --keep on the committed header and its own output."""
 import json
 import os
 from pathlib import Path
@@ -22,7 +21,6 @@ COMMITTED = Path(__file__).parents[1] / 'include/sim/estimation_limits_data.hpp'
 
 
 def cells(text):
-    """Map each cell to its metrics, ignoring layout and comments."""
     code = re.sub(r'\s+', '', re.sub(r'//.*', '', text))
     found = re.findall(r'\{"([^"]+)",\{((?:\{"\w+",[\d.]+\},?)*)\}\}', code)
     result = {name: dict(re.findall(r'"(\w+)",([\d.]+)', body)) for name, body in found}
@@ -31,13 +29,11 @@ def cells(text):
 
 
 def run_names(text):
-    """List the header's runs, joining a wrapped comment."""
     comment = re.search(r'Runs:((?:.*\n//)*.*)', text)[1].replace('\n//', ' ')
     return [name.strip() for name in comment.split(',')]
 
 
 def limits(tmp_path, keep, cell='new-cell'):
-    """Score one cell in a new run and keep the rest of `keep`."""
     run = tmp_path / 'run1'
     run.mkdir(exist_ok=True)
     (run / 'estimation.jsonl').write_text(
@@ -48,7 +44,6 @@ def limits(tmp_path, keep, cell='new-cell'):
 
 
 def test_keep_preserves_every_committed_cell(tmp_path):
-    """The reformatted committed header and the tool's own layout both survive."""
     committed = COMMITTED.read_text()
     before = cells(committed)
     assert len(before) == len(re.findall(r'"[^"]+",\s*\{\s*\{', committed))
@@ -61,14 +56,12 @@ def test_keep_preserves_every_committed_cell(tmp_path):
         assert after.pop('new-cell') == {'facing_panel_m': '0.1000'}
         assert after == before
         assert run_names(result.stdout) == run_names(committed) + ['run1']
-        # Per-run values live in the comments.
         assert '0.0822, 0.0729, 0.0747' in result.stdout
         keep = tmp_path / 'again.hpp'
         keep.write_text(result.stdout)
 
 
 def test_a_rescored_cell_replaces_the_kept_one(tmp_path):
-    """New runs win over the kept header for their own cells only."""
     name = 'flat-speed0.5-diagonal-shooter0'
     result = limits(tmp_path, COMMITTED, name)
     assert result.returncode == 0, result.stderr
@@ -78,7 +71,6 @@ def test_a_rescored_cell_replaces_the_kept_one(tmp_path):
 
 
 def test_keep_without_cells_fails(tmp_path):
-    """An empty, truncated or foreign file must not turn the limits off."""
     committed = COMMITTED.read_text()
     for text in ('', 'const std::map<int, int> LIMITS{};\n', committed[:len(committed) // 2]):
         keep = tmp_path / 'bad.hpp'

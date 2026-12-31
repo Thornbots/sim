@@ -12,18 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""
-Estimation bench: target_tracker's TargetState against the truth, no gz.
-
-`ros2 launch sim estimation.launch.py [speeds:='0.5 1'] [blackout:=true]`.
-bench_world (C++, one lockstep loop) is the clock, the phantom target, our
-chassis and head, /dji_serial_bridge/pose, the head controller and the detections off our
-head's camera. target_selector and target_tracker build the raw TargetState;
-target_manager feeds mcb_aim_standin, which aims through bench_world's controller.
-Nothing fires. The C++ estimation harness scores each state at its stamp.
-Stops when the tests finish; Ctrl-C stops everything. `run_tests:=false`
-brings up the stack alone.
-"""
 import os
 
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
@@ -60,12 +48,6 @@ def cv_node(executable, package='thornbots_pkg', remappings=None, **params):
 
 
 def roi_depth_params(cfg, network_size):
-    """
-    Return roi_depth_node's parameters for bench_world's rendered frames.
-
-    The node answers no frame until it has both extrinsics, and bench_world holds
-    the world for that answer. Its depth is already aligned to colour: identity.
-    """
     return {'input_mode': 'armor_keypoints', 'exact_stamp_sync': True,
             'depth_ns': '/depth', 'color_ns': '/color',
             'network_width': network_size, 'network_height': network_size,
@@ -76,7 +58,6 @@ def roi_depth_params(cfg, network_size):
 
 
 def _require_aim_standin():
-    # Built from the firmware checkout's AimPlanner; absent without it.
     exe = os.path.join(get_package_prefix('sim'), 'lib', 'sim', 'mcb_aim_standin')
     if not os.path.exists(exe):
         raise RuntimeError('mcb_aim_standin is missing: build sim with firmware/MCBV3 '
@@ -104,7 +85,6 @@ def _stack(context):
         raise RuntimeError('normal_flip_probability needs normal_model:=analytic')
     headless = _is_true(context, 'headless') or display_error() is not None
     camera_latency = float(cfg['camera_latency_s'])
-    # rate 0: as fast as the nodes under test keep up (bench_world's gates).
     world = {'rate': max(0.0, float(cfg['real_time_factor'])),
              'clock_step_s': float(cfg['clock_step_s']),
              'pace_slack_s': float(cfg['pace_slack_s']),
@@ -112,7 +92,6 @@ def _stack(context):
              'yaw_bearing_damping': float(cfg['yaw_bearing_damping']),
              'seed': int(cfg['seed']),
              'standin_clock_topic': STANDIN_CLOCK,
-             # odom_tf_broadcaster's and robot_state_publisher's moving frames.
              'tf_ack_frames': ['root', 'head_pitch'],
              'start_paused': _is_true(context, 'start_paused'),
              'cv_source': cfg['cv_source'],
@@ -128,8 +107,6 @@ def _stack(context):
              'normal_yaw_std_floor_rad': float(cfg['normal_yaw_std_floor_rad']),
              'normal_flip_probability': float(cfg['normal_flip_probability'])}
 
-    # TF chain only. The enable_*:=false args skip auto.launch.py's copies
-    # of the CV nodes below, and localization_mode:=none skips map_server/amcl.
     robot_tf = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
             get_package_share_directory('thornbots_pkg'), 'launch', 'auto.launch.py')),
@@ -140,15 +117,10 @@ def _stack(context):
             'enable_target_manager': 'false',
         }.items())
 
-    # Sim stamps /dji_serial_bridge/pose at the true sample time, so no pose latency to undo.
     tracker = {'camera_latency_s': float(cfg['tracker_camera_latency_s'] or camera_latency),
                'pose_latency_s': 0.0,
-               # bench_world waits on it so the tracker's now() repeats run to run.
                'clock_ack_topic': '/cv/tracker/clock_ack',
-               # Emulator detections go out 60 ms after capture: wait for TF past the
-               # query, since tf2 returns a sample exactly at it or slerps at ratio 0
-               # (not bit-exact) by whether the next has arrived. Images mode holds the
-               # world at the frame, so no newer sample can arrive and none is waited for.
+               # Images mode holds the world at the frame, so newer TF never arrives.
                'tf_lookahead_s': 0.001 if cfg['cv_source'] == 'emulator' else 0.0,
                'target_state_none_topic': '/cv/manager/input_ack',
                'confidence_decay_tau_s': float(cfg['confidence_decay_tau_s'])}
@@ -160,18 +132,15 @@ def _stack(context):
     if cfg['use_measured_normal']:
         tracker['use_measured_normal'] = _is_true(context, 'use_measured_normal')
     actions = [
-        # The world is its own clock, so no use_sim_time.
+        # No use_sim_time: it is the clock.
         Node(package='sim', executable='bench_world', name='bench_world', output='screen',
              parameters=[world]),
         robot_tf, cv_node('target_selector'), cv_node('target_tracker', **tracker),
         cv_node('target_manager', state_ack_topic='/cv/manager/input_ack',
                 consumer_ack_topic='/cv/target/managed_ack',
                 target_state_none_topic='/cv/manager/no_send',
-                # bench_world waits on each decision tick, so timer sends repeat run to run.
                 tick_ack_topic='/target_manager/tick_ack',
                 confidence_decay_tau_s=float(cfg['confidence_decay_tau_s'])),
-        # The MCB's planner stands in: aim only, nothing fires.
-        # Its own /clock, which bench_world sends first each step (STANDIN_CLOCK).
         cv_node('mcb_aim_standin', package='sim', remappings=[('/clock', STANDIN_CLOCK)],
                 fire_enabled=False,
                 tick_topic='/cv/target/tick', state_ack_topic='/cv/target/managed_ack'),
@@ -226,7 +195,6 @@ def _tests(context):
 
 
 def _foxglove():
-    # launch/foxglove.launch.py; it stands down if the port is taken.
     return IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
             get_package_share_directory('sim'), 'launch', 'foxglove.launch.py')),
@@ -261,8 +229,7 @@ def generate_launch_description():
                                           'as the stack keeps up'),
         DeclareLaunchArgument('clock_step_s', default_value='0.005',
                               description="bench_world's /clock period (s)"),
-        # 0.02 failed 1-4 slow spinning cells a run once the C++ tracker let
-        # the bench reach ~27x; 0.005 passes at ~20x (2026-09-28).
+        # Don't raise to 0.02: slow spinning cells fail.
         DeclareLaunchArgument('pace_slack_s', default_value='0.005',
                               description='how far (s) sim time may run past the '
                                           'scorer at real_time_factor:=0'),

@@ -51,13 +51,13 @@ void release_displays() {
     if (!frame) continue;
     auto *manager = frame->getManager();
     manager->stopUpdate();
-    // Camera displays can otherwise mutate the property model during removal.
+    // Camera displays can otherwise change the property model during removal.
     const QSignalBlocker block(manager->getRootDisplayGroup());
     manager->removeAllDisplays();
   }
 }
 
-}  // namespace
+}
 
 int main(int argc, char **argv) {
   std::signal(SIGINT, request_stop);

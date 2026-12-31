@@ -12,16 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// A world system that holds physics at the time lockstep_coordinator last
-// released it to (gz.msgs.Time on <release_topic>), so a slow machine waits
-// instead of computing something else. It holds in PostUpdate: gz publishes
-// /clock before a step's PreUpdate, so the clock nodes see while held is the
-// held state's time. Each hold is announced on <held_topic>. The coordinator
-// repeats its release while it waits on slow producers, so only <max_wait_s>
-// wall with no release at all (a dead coordinator) is a lockstep timeout:
-// logged, sent on <timeout_topic>, and physics runs free until the next
-// release. With <epoch_zero_scan_topic> the paused world also waits for that
-// lidar's scan of time zero. see README.md for design rationale
+// Holds in PostUpdate: gz publishes /clock before PreUpdate, so while held, nodes see the
+// held state's time.
 
 #include <gz/msgs/laserscan.pb.h>
 #include <gz/msgs/time.pb.h>
@@ -60,7 +52,7 @@ gz::msgs::Time to_msg(int64_t ns)
   msg.set_nsec(ns % 1000000000);
   return msg;
 }
-}  // namespace
+}
 
 class LockstepGate
   : public gz::sim::System,
@@ -73,10 +65,7 @@ public:
     gz::sim::EntityComponentManager &, gz::sim::EventManager & events) override
   {
     events_ = &events;
-    // The coordinator exits with the rest of the stack, so a gate holding for
-    // its release would sit out max_wait_s (30 s in epoch-zero mode) and gz
-    // would outlive launch's SIGINT and SIGTERM windows. Server::Stop() emits
-    // events::Stop from whichever thread asks (gz_server's main thread on SIGINT).
+    // A held gate must also end on Stop, or gz outlives launch's SIGINT and SIGTERM windows.
     stop_conn_ = events.Connect<gz::sim::events::Stop>([stopping = stopping_] {*stopping = true;});
     const auto release = sdf->Get<std::string>("release_topic", "/sim/lockstep/release").first;
     held_pub_ = node_.Advertise<gz::msgs::Time>(
@@ -84,15 +73,11 @@ public:
     timeout_pub_ = node_.Advertise<gz::msgs::Time>(
       sdf->Get<std::string>("timeout_topic", "/sim/lockstep/timeout").first);
     max_wait_ = std::chrono::duration<double>(sdf->Get<double>("max_wait_s", 2.0).first);
-    // Held at 0 until the first release, or free until then.
     strict_startup_ = sdf->Get<bool>("strict_startup", false).first;
     epoch_zero_pending_ = sdf->Get<bool>("epoch_zero_startup", false).first;
     if (epoch_zero_pending_ && !strict_startup_) {
       throw std::invalid_argument("epoch_zero_startup requires strict_startup");
     }
-    // gz sets a lidar's phase in the frame that creates it: with a subscriber it scans at zero,
-    // without one its first scans come a step late. A subscription made here, before any model
-    // exists, is always there; the ROS bridge's sometimes was not.
     scan_topic_ = sdf->Get<std::string>("epoch_zero_scan_topic", "").first;
     if (!scan_topic_.empty()) {
       if (!epoch_zero_pending_) {
@@ -157,9 +142,7 @@ public:
     }
     held_pub_.Publish(to_msg(t));
     const auto wait = std::chrono::duration_cast<std::chrono::steady_clock::duration>(max_wait_);
-    // Silence is measured from the later of this hold and the last release (a repeat counts).
     release_->heard = std::max(release_->heard, std::chrono::steady_clock::now());
-    // Wait in short slices so a stop request is noticed within 10 ms.
     while (release_->ns <= t && !*stopping_ &&
       std::chrono::steady_clock::now() < release_->heard + wait)
     {
@@ -167,7 +150,7 @@ public:
         std::chrono::steady_clock::now() + std::chrono::milliseconds(10)));
       if (strict_startup_ && release_->ns <= t && !*stopping_) {held_pub_.Publish(to_msg(t));}
     }
-    // Stop was delivered by the server. Re-emitting it races the render thread's join.
+    // Don't re-emit Stop: it races the render thread's join.
     if (*stopping_) {return;}
     const bool released = release_->ns > t;
     if (!released) {
@@ -189,15 +172,14 @@ public:
 private:
   bool scanned() const {return scan_topic_.empty() || *scanned_;}
 
-  // What the release callback sets, on gz-transport's own thread. Shared with the callback:
-  // unsubscribing does not wait for one already running, so it may outlive the gate.
+  // Shared with the callback: unsubscribing doesn't wait for one already running, so it may
+  // outlive the gate. scanned_ too.
   struct Release
   {
     void set(const gz::msgs::Time & msg)
     {
       {
         std::lock_guard<std::mutex> lock(mutex);
-        // One in-order publisher; a release behind gz holds at the next step.
         ns = msg.sec() * 1000000000LL + msg.nsec();
         heard = std::chrono::steady_clock::now();
       }
@@ -207,7 +189,7 @@ private:
     std::mutex mutex;
     std::condition_variable changed;
     int64_t ns = kFree;
-    std::chrono::steady_clock::time_point heard{};  // last release, or this hold's start
+    std::chrono::steady_clock::time_point heard{};
   };
 
   gz::transport::Node::Publisher held_pub_, timeout_pub_;
@@ -220,13 +202,12 @@ private:
   std::shared_ptr<std::atomic<bool>> stopping_ = std::make_shared<std::atomic<bool>>(false);
   gz::common::ConnectionPtr stop_conn_;
   std::string scan_topic_;
-  // Shared with the callback, like release_.
   std::shared_ptr<std::atomic<bool>> scanned_ = std::make_shared<std::atomic<bool>>(false);
   std::shared_ptr<Release> release_ = std::make_shared<Release>();
   gz::transport::Node node_;
 };
 
-}  // namespace sim
+}
 
 GZ_ADD_PLUGIN(
   ::sim::LockstepGate, gz::sim::System, gz::sim::ISystemConfigure, gz::sim::ISystemPostUpdate)

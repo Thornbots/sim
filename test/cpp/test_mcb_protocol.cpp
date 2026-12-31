@@ -149,7 +149,6 @@ TEST(McbProtocol, CvTargetIsThirteenBytesWithOnlyTheTwoPermissionBits)
   EXPECT_EQ(wire::kCvTargetFlagTypeCBasedPatrol, 0x02);
   EXPECT_EQ(wire::kCvTargetFlagTurnToHit, 0x04);
   EXPECT_EQ(wire::kCvTargetFlagsDefault, 0x06);
-  // The retired 15-byte fire/delay format is not accepted.
   EXPECT_THROW(wire::unpack<wire::CvTarget>(std::vector<uint8_t>(15)), std::invalid_argument);
 }
 

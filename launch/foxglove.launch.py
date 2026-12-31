@@ -12,16 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""
-Foxglove websocket bridge, for watching a test run from another machine.
-
-`ros2 launch sim foxglove.launch.py [port:=8765]`. The test launches include
-it (their `foxglove:=` arg). It stands down if the port is already taken, so a
-standalone bridge and a test's don't collide. Read-only: viewers can't
-publish, call services or set parameters on a running test. use_sim_time
-follows /clock, which every bench publishes. latch_holder keeps /tf_static,
-/map and /robot_description visible across the drift suite's stack restarts.
-"""
 import socket
 
 from launch import LaunchDescription
@@ -39,7 +29,8 @@ def _bridge(context):
     port = int(context.launch_configurations['port'])
     if _port_in_use(port):
         return [LogInfo(msg=f'foxglove: port {port} already serving, not starting another')]
-    # Keeps the bridge's latched subscriptions latched across stack restarts.
+    # Publishes nothing on purpose: its publishers keep the bridge's subscriptions latched
+    # across stack restarts.
     holder = Node(package='sim', executable='latch_holder', output='log')
     return [holder, Node(
         package='foxglove_bridge',
@@ -50,7 +41,7 @@ def _bridge(context):
             'port': port,
             'address': context.launch_configurations['address'],
             'use_sim_time': True,
-            'capabilities': ['assets'],
+            'capabilities': ['assets'],  # read-only: viewers can't disturb a running test
         }],
     )]
 

@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""The remote-DDS and Foxglove switches default off and honour the environment."""
 import os
 
 from launch import LaunchContext

@@ -55,25 +55,15 @@ public:
   void spin_for(double seconds) override;
   bool wait_until(const std::function<bool()> &predicate, double timeout,
                   const std::string &description) override;
-  // One 50 ms tick of the harness chain: releases the previous tick, waits for the
-  // next, and runs its scoring. Decisions made between this and the next call happen
-  // while physics is held at the tick, so they land on a known sim time.
   bool step(double wall_timeout_s = 0.1);
-  // Step until the tick time is a multiple of `period_s`.
   void align(double period_s);
-  // Steps chain ticks until the held tick reaches `tick_target`. Unlike spin_for, which counts
-  // the clock this node has seen, the end is a tick, the same in every run.
   void run_to(double tick_target);
-  // The chain tick the clock is held at between steps: the same value in every run, unlike
-  // now_s(), which is whatever /clock message this node has handled.
+  // Decide on this, not now_s(): that is whichever /clock message this node has handled.
   double tick_s() { return unacked_ns_ ? *unacked_ns_ * 1e-9 : now_s(); }
   void stop_truth_subscriptions();
   void check_lockstep();
-  // Set by the suite: whether the launched stack still runs. step() throws once it does not,
-  // so no wait outlives the stack (a wait on ticks would otherwise spin forever).
   std::function<bool()> stack_alive;
-  // Wall seconds without a new tick before the harness calls the stack deadlocked: longer
-  // than the coordinator's 60 s guard, so its diagnosis (naming the topic) comes first.
+  // Longer than the coordinator's 60 s guard, whose diagnosis names the topic.
   static constexpr double kStallWallS = 90;
   std::string stage, log_path;
   size_t locked_shots = 0;
@@ -110,17 +100,17 @@ private:
   std::map<std::string, std::string> lockstep_status_;
   std::optional<uint32_t> latest_tf_fallbacks_;
   std::optional<double> match_park_start_;
-  static constexpr int kPhaseMs = 1;  // after the other chains' ticks at each boundary
+  static constexpr int kPhaseMs = 1;
   rclcpp::TimerBase::SharedPtr start_timer_, tick_timer_;
   rclcpp::Publisher<std_msgs::msg::Header>::SharedPtr ack_pub_, ready_pub_;
-  std::optional<int64_t> tick_ns_, unacked_ns_;  // pending tick; tick being decided
+  std::optional<int64_t> tick_ns_, unacked_ns_;
   uint64_t ticks_ = 0;
-  double score_from_ = 0;  // shots and states stamped earlier are not this window's
+  double score_from_ = 0;
   void tick_body();
   void release_tick();
   rclcpp::Client<rcl_interfaces::srv::SetParameters>::SharedPtr referee_client_;
   int referee_timeouts_ = 0;
-  double referee_wait_s_ = 2.0;  // wall seconds to wait for one parameter reply
+  double referee_wait_s_ = 2.0;  // wall seconds
   rclcpp::Publisher<diagnostic_msgs::msg::DiagnosticArray>::SharedPtr
       referee_pub_;
   template <class Message, class Callback>
@@ -131,7 +121,6 @@ private:
   }
   std::optional<Matrix> world_T_odom(double t);
   Vec muzzle_velocity(const std::string &name, double t);
-  // map_frame adds the AMCL/navigation errors, which are not run-to-run deterministic.
   Json pose_errors(double t, bool map_frame = false);
   struct DiagnosticShot {
     double off, miss, incidence, range, flight;
@@ -168,5 +157,5 @@ Json match_shot_counts(const std::vector<Json> &shots);
 std::string state_summary(const std::vector<Json> &states);
 Json segment_diagnostics(const Scorer &s, const std::string &segment,
                          const std::vector<Json> &shots);
-} // namespace sim::e2e
+}
 #endif

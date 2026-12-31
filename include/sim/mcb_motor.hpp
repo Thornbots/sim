@@ -13,23 +13,17 @@ constexpr double kWheelRadius = 0.094902;
 constexpr double kTrack = 0.50038;
 constexpr double kYawRatio = 32319.0 / 748.0;
 constexpr double kPitchRatio = 3.0;
-// Absolute-encoder zero of the pitch motor: a copy of the SENTRY PITCH_OFFSET in
-// firmware GimbalSubsystemConstants.hpp, not a physical property. test_mcb_motor
-// fails if the two differ; change both together.
 constexpr double kPitchOffset = -0.26;
 using Feedback = std::array<std::array<uint8_t, 8>, 10>;
 using Commands = std::array<int16_t, 10>;
 
 struct SentryIndexer {
-  // Output-shaft SI constants from SENTRY IndexerControllerConstants.hpp;
-  // C610/IndexerUnit commands and measured current use 1000 counts per amp.
+  // Output shaft, SI. Copied from SENTRY IndexerControllerConstants.hpp.
   static constexpr double kRatio = 36, kChambers = 8, kCountsPerAmp = 1000;
   static constexpr double kKt = 0.3125, kInertia = 0.004, kViscous = 0, kFriction = 0;
   static constexpr double kBackEmf = 0.4324, kResistance = 0.906;
   static constexpr double kVoltageLimit = 24, kCurrentLimit = 10;
 
-  // Quasistatic current drive with voltage saturation and regenerative braking;
-  // winding inductance, switching and protection transients are not modeled.
   static double current(int16_t command, double output_speed) {
     const double requested = std::clamp(command / kCountsPerAmp, -kCurrentLimit, kCurrentLimit);
     const double emf = kBackEmf * output_speed;
@@ -40,10 +34,6 @@ struct SentryIndexer {
 
 struct ProjectileExit {
   static constexpr double kShaftTurnsPerBall = SentryIndexer::kRatio / SentryIndexer::kChambers;
-  // Infer the release plane from the robot's measured 20 ms delay (2026-10-28)
-  // and the declared initial full-current acceleration, not the old M3508 plant.
-  // This is estimated geometry: ~0.199 chambers from the pre-indexed rest.
-  // Every further forward crossing is one chamber apart, including overshoot.
   static constexpr double kMeasuredExitDelay = 0.020;
   static constexpr double kRestAt = 0.20, kRestTolerance = 0.1;
   static constexpr double kExitTravel = 0.5 * SentryIndexer::kKt * SentryIndexer::kCurrentLimit /
@@ -51,14 +41,12 @@ struct ProjectileExit {
       (2 * kPi / SentryIndexer::kChambers);
   int previous = 0;
   double turns = 0;
-  // The plant starts at the loaded cartridge's mechanical home (shaft zero).
-  // Fixed geometry does not require a stopped motor to establish its first plane.
   double next_exit = kRestAt + kExitTravel;
   uint32_t update(const std::array<uint8_t, 8> &feedback) {
     const int encoder = static_cast<int>(feedback[0]) << 8 | feedback[1];
     const int delta = (encoder - previous + 12288) % 8192 - 4096;
     previous = encoder;
-    // The index motor is inverted; reverse/unjam movement does not add shots.
+    // The index motor is inverted.
     turns -= delta / 8192.0;
     const double balls = turns / kShaftTurnsPerBall;
     uint32_t exits = 0;
@@ -86,10 +74,9 @@ struct Plant {
   Commands commands{};
   std::array<double, 10> angle{}, speed{}, current{};
   std::array<double, 4> wheel_speed{};
-  // Effective roller/bearing resistance; estimated, not a measured tire coefficient.
   double rolling_resistance = 0.03;
 
-  // readings use the firmware's pod axes; chassis twist is in ROS body axes.
+  // readings: the firmware's pod axes. forward, left, spin: ROS body axes.
   Feedback feedback(const std::array<double, 10> &readings,
                     double forward, double left, double spin, double dt) {
     angle[0] = readings[6] * kYawRatio;
@@ -116,19 +103,15 @@ struct Plant {
       }
       if (i >= 2 && i < 6) {
         if (i == 2) {
-          // Integrate at the output shaft, then return rotor coordinates for CAN.
           const double output_speed = speed[i] / SentryIndexer::kRatio;
           const double friction = SentryIndexer::kViscous * output_speed +
               (output_speed == 0 ? 0 : std::copysign(SentryIndexer::kFriction, output_speed));
           speed[i] += SentryIndexer::kRatio *
               (SentryIndexer::kKt * current[i] - friction) * dt / SentryIndexer::kInertia;
         } else {
-          // Other unmeshed rotors retain estimated M3508 inertia and viscous load.
           speed[i] += (0.02299 * current[i] - 0.0001 * speed[i]) * dt / 0.00005;
         }
         angle[i] += speed[i] * dt;
-        // A loaded cartridge stops reverse indexing at home; current remains
-        // present so the firmware can detect the stall through CAN feedback.
         if (i == 2 && angle[i] > 0) {
           angle[i] = 0;
           speed[i] = 0;
@@ -141,7 +124,6 @@ struct Plant {
     return result;
   }
 
-  // Motor-side electromagnetic torque, paired with the diagnostic rotor angle.
   double rotor_torque(size_t i) const {
     const double kt = i == 2 ? SentryIndexer::kKt / SentryIndexer::kRatio :
         (i == 1 ? 0.741 : 0.02299);
@@ -158,10 +140,8 @@ struct Plant {
     std::array<double, 4> force{};
     for (size_t i = 0; i < 4; ++i) {
       force[i] = 0.02299 * kDriveRatio / kWheelRadius * commands[i + 6] / 819.2;
-      // Dissipate rolling motion even with zero motor current; no position constraint.
       force[i] -= rolling_resistance * mass * 9.81 / 4 *
                   std::tanh(wheel_speed[i] / 0.001);
-      // Estimated tire traction, shared evenly; contacts still belong to gz.
       force[i] = std::clamp(force[i], -mass * 9.81 * 0.9 / 4, mass * 9.81 * 0.9 / 4);
     }
     return {(force[0] + force[1] - force[2] - force[3]) / std::sqrt(2.0),
@@ -169,5 +149,5 @@ struct Plant {
             -kTrack / 2 * (force[0] + force[1] + force[2] + force[3])};
   }
 };
-}  // namespace sim::mcb_motor
-#endif  // SIM__MCB_MOTOR_HPP_
+}
+#endif

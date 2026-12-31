@@ -41,6 +41,6 @@ private:
   mutable std::mutex mutex_;
   std::deque<std::pair<double, Pose>> history_;
 };
-} // namespace sim::e2e
+}
 
 #endif

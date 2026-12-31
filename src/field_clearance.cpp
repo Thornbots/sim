@@ -65,7 +65,7 @@ bool segments_cross(const Point & a, const Point & b, const Point & c, const Poi
          cross(d - c, a - c) * cross(d - c, b - c) < 0;
 }
 
-// Distance from a CCW convex footprint to one projected field triangle; 0 when they overlap.
+// hull: convex, counter-clockwise.
 double footprint_distance(const std::vector<Point> & hull, const std::array<Point, 3> & tri)
 {
   double best = INFINITY;
@@ -98,11 +98,9 @@ double footprint_distance(const std::vector<Point> & hull, const std::array<Poin
   return best;
 }
 
-// The gimbal's collision meshes stay inside this disc about the yaw axis at any yaw and
-// pitch; its top is the raised pitch link's (0.561 above root) plus the root's height.
+// m: the gimbal's reach about the yaw axis at any angle, and the raised pitch link's top.
 constexpr double kHeadRadius = 0.265, kTop = 0.60;
 
-// Collision points of the gz model in root: wheels and chassis at zero joints, gimbal disc.
 std::vector<Eigen::Vector3d> load_footprint(const std::string & share)
 {
   tinyxml2::XMLDocument doc;
@@ -175,7 +173,7 @@ std::vector<Eigen::Vector3d> load_footprint(const std::string & share)
   }
   return out;
 }
-}  // namespace
+}
 
 ClearanceMap::ClearanceMap(const std::string & share)
 : footprint_(load_footprint(share))
@@ -183,7 +181,7 @@ ClearanceMap::ClearanceMap(const std::string & share)
   for (const auto & t : sim::combat::load_field(share)) {
     const double low = std::min({t[0].z(), t[1].z(), t[2].z()});
     const double high = std::max({t[0].z(), t[1].z(), t[2].z()});
-    // Anything taller than a floor seam and lower than the robot's top can be hit.
+    // 0.06 m skips floor seams.
     if (high > 0.06 && low < kTop) {
       walls_.push_back({t[0].head<2>(), t[1].head<2>(), t[2].head<2>()});
     }
@@ -197,7 +195,6 @@ void ClearanceMap::add_planning_map(const std::string & file, const std::string 
   for (const auto & shape : YAML::LoadFile(file)["added"]) {
     const auto blocks = shape["blocks"].as<std::string>();
     if (shape["disc"]) {
-      // A wall like any other, though gz lets the robot through.
       const auto d = shape["disc"].as<std::vector<double>>();
       const Point centre(d[0], d[1]);
       const auto rim = [&](int i) -> Point {
@@ -240,7 +237,6 @@ Clearance ClearanceMap::clearance(const Eigen::Matrix4d & root) const
   const Point centre = root.block<2, 1>(0, 3);
   Clearance out;
   for (const auto & wall : walls_) {
-    // Skip walls whose bounding box is more than 1.5 m from the chassis centre.
     bool far = false;
     for (int axis = 0; axis < 2; ++axis) {
       far = far ||
@@ -256,4 +252,4 @@ Clearance ClearanceMap::clearance(const Eigen::Matrix4d & root) const
   }
   return out;
 }
-}  // namespace sim::field
+}

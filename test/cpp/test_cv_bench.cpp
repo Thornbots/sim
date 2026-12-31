@@ -291,9 +291,6 @@ std::map<std::string, std::array<double, 3>> armor_sizes() {
   return out;
 }
 TEST(UrdfConstants, ArmorRules) {
-  // 2027 S124 limits lower-edge spread to 100 mm. On 2026-10-26 the
-  // 103.88 mm CAD deviation was accepted pending a mechanical plate fix.
-  // Return this bound to 0.100 m when the mechanical team fixes the plates.
   constexpr double kAcceptedCadArmorSpreadM = 0.104;
   auto j = joints(sim_dir / "urdf/sentry_v2/sentry_v2.urdf");
   auto sizes = armor_sizes();
@@ -358,9 +355,6 @@ TEST(CvBenchCells, SpinDependsOnlyOnTheSpeedInTheName) {
   cb::options = saved;
 }
 
-// Everything a CV bench cell feeds the stack, besides suite-wide options that are
-// not filters. The noise seed (crc32 of the name) and path parameters
-// (options.path, in the name) follow from the name.
 using CellInputs = std::tuple<std::string, double, double, double, double, double>;
 CellInputs inputs(const cb::Cell &c) {
   return {c.layout, c.speed, c.yaw, c.spin, c.stagger, c.start_s};
@@ -371,7 +365,6 @@ std::map<std::string, CellInputs> by_name(const std::vector<cb::Cell> &cells) {
     EXPECT_TRUE(out.emplace(c.name, inputs(c)).second) << "duplicate cell " << c.name;
   return out;
 }
-// Restores cb::options whatever a test does to it.
 struct OptionsGuard {
   cb::Options saved = cb::options;
   ~OptionsGuard() { cb::options = saved; }
@@ -400,12 +393,11 @@ TEST(CvBenchCells, DefaultSweepIsUnchanged) {
     ASSERT_EQ(got.size(), want.size()) << estimation;
     for (size_t i = 0; i < got.size(); ++i) {
       EXPECT_EQ(got[i].name, want[i].first);
-      EXPECT_EQ(inputs(got[i]), want[i].second) << got[i].name;  // exact, not near
+      EXPECT_EQ(inputs(got[i]), want[i].second) << got[i].name;
     }
   }
 }
 
-// Each filter selects a subset of the full sweep's cells and changes none of them.
 TEST(CvBenchCells, FiltersOnlySelect) {
   OptionsGuard guard;
   const std::vector<double> standard = cb::options.speeds;
@@ -440,7 +432,7 @@ TEST(CvBenchCells, FiltersOnlySelect) {
     const auto full_cells = cb::cells(estimation);
     const auto full = by_name(full_cells);
     std::vector<Filter> all = filters;
-    for (const auto &c : full_cells) {  // -k with each cell's own name, alone and narrowed
+    for (const auto &c : full_cells) {
       all.push_back({standard, "both", c.name});
       all.push_back({c.speed > 0 ? std::vector<double>{c.speed} : standard, c.layout, c.name});
     }
@@ -472,8 +464,6 @@ TEST(CvBenchCells, FiltersOnlySelect) {
   }
 }
 
-// A speed off the standard sweep has the spin_hz rule's spin wherever it is run:
-// linear between the default sweep's ends, 2 Hz below 0.5 m/s and 1 Hz above 4 m/s.
 TEST(CvBenchCells, OffSweepSpeedsHaveTheDocumentedSpin) {
   OptionsGuard guard;
   const std::map<double, double> spin{{.25, 2}, {.5, 2}, {3, 2 - 2.5 / 3.5}, {4, 1}, {6, 1}};
@@ -492,7 +482,6 @@ TEST(CvBenchCells, OffSweepSpeedsHaveTheDocumentedSpin) {
   }
 }
 
-// Shot-only overrides name themselves and survive any filter.
 TEST(CvBenchCells, ShotOverridesKeepTheirMeaningUnderFilters) {
   OptionsGuard guard;
   cb::options.shot_spin = .5;
@@ -505,7 +494,6 @@ TEST(CvBenchCells, ShotOverridesKeepTheirMeaningUnderFilters) {
   }
 }
 
-// stationary_yaws only adds cells, each marked measured-only, with no limits to its name.
 TEST(CvBenchCells, TurnedTargetsAreExtraAndNeverLimited) {
   OptionsGuard guard;
   const auto standard = by_name(cb::cells(true));
@@ -525,7 +513,7 @@ TEST(CvBenchCells, TurnedTargetsAreExtraAndNeverLimited) {
   EXPECT_EQ(turned, want);
   want.insert(standard.begin(), standard.end());
   EXPECT_EQ(by_name(cb::cells(true)), want);
-  EXPECT_EQ(cb::cells(false).size(), 10u);  // not the aiming bench
+  EXPECT_EQ(cb::cells(false).size(), 10u);
   for (const auto &bad : std::vector<std::vector<double>>{{0}, {45}, {10, 10}, {10.0000001}}) {
     cb::options.stationary_yaws = bad;
     EXPECT_THROW(cb::cells(true), std::runtime_error);
@@ -563,10 +551,10 @@ TEST(E2ELifecycle, FiringMustStopSoonAfterTheTargetDisappears) {
     return sim::e2e::disappearance_failure(sim::e2e::lifecycle_metrics(shots, 10, 20));
   };
   EXPECT_EQ(failure({11, 19.9}), "");
-  EXPECT_EQ(failure({11, 20.52}), "");  // confidence decay
+  EXPECT_EQ(failure({11, 20.52}), "");
   EXPECT_NE(failure({11, 20.52, 20.9}), "");
-  EXPECT_NE(failure({11, 25, 29.9}), "");  // the held target is still there to be hit
-  EXPECT_NE(failure({}), "");              // never fired: nothing was tested
+  EXPECT_NE(failure({11, 25, 29.9}), "");
+  EXPECT_NE(failure({}), "");
   EXPECT_NE(failure({20.1}), "");
 }
 
@@ -633,7 +621,6 @@ TEST(E2EClock, BackwardsClockFails) {
                std::runtime_error);
 }
 namespace {
-// Keys as Scorer writes them; test_e2e_referee checks that it does.
 cb::Json scored_shot(double tracker_m, double gimbal_yaw_deg) {
   return {{"miss_breakdown", {{"tracker", {tracker_m, .0, .3}}}},
           {"gimbal_yaw_error_deg", gimbal_yaw_deg}, {"gimbal_pitch_error_deg", .1}};

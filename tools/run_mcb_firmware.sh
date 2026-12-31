@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Run this checkout even when T3's worktree is outside the container's bind mount.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$ROOT/isaac_ros_common/scripts/container.sh"
@@ -13,7 +12,6 @@ if [[ ! -f "$ROOT/firmware/MCBV3/MCB-project/src/hosted/main.cpp" ||
     echo 'Initialize firmware/MCBV3 and its taproot-scripts submodule first.' >&2
     exit 1
 fi
-# Only the hosted build is made here, so a board run needs its own ELF.
 if [[ " $* " == *" backend:=renode "* && " $* " != *" firmware_binary:="?* ]]; then
     echo 'This script builds the hosted firmware; pass firmware_binary:=<board ELF> with backend:=renode.' >&2
     exit 2
@@ -29,8 +27,7 @@ fi
 TAG="$(printf '%s' "$ROOT" | shasum | cut -c1-12)"
 CACHE="/tmp/mcb-worktree-$TAG"
 "$DEXEC" -- mkdir -p "$CACHE/firmware/MCBV3/MCB-project" "$CACHE/sim/launch" "$CACHE/sim/tools"
-# Remove mirrored sources so deleted firmware files cannot linger in a later build.
-# Keep the isolated build directory and SCons signatures for incremental rebuilds.
+# Deleted firmware sources must not linger; the build directory stays for incremental builds.
 "$DEXEC" -- rm -rf "$CACHE/firmware/MCBV3/MCB-project/src" \
     "$CACHE/firmware/MCBV3/MCB-project/taproot" "$CACHE/firmware/MCBV3/taproot-scripts" \
     "$CACHE/sim/sim"

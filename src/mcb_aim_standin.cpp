@@ -12,12 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// The no-MCB benches' aim planner: the firmware's AimPlanner (compiled from
-// firmware/MCBV3) fed /cv/target_state and /dji_serial_bridge/pose, ticking
-// on a 1 ms control period. Publishes the aim (PointStamped, odom) and each
-// indexer request (Vector3Stamped; see sim/mcb_aim.hpp), and the bench
-// tick/ack seams point_to_cv_target used to own. README "MCB aim stand-in".
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -46,7 +40,7 @@ rclcpp::Time to_time(const builtin_interfaces::msg::Time & s, rcl_clock_type_t t
 {
   return rclcpp::Time(s, type);
 }
-}  // namespace
+}
 
 class McbAimStandin : public rclcpp::Node
 {
@@ -56,8 +50,7 @@ public:
   {
     sim::mcb_aim::Config config;
     aim::AimTuning & t = config.tuning;
-    // Overrides of the firmware's values for bench fixtures; a negative
-    // number or "firmware" keeps sentry_tuning()'s.
+    // A negative number or "firmware" keeps sentry_tuning()'s value.
     const auto mode = declare_parameter("spin_mode", std::string("firmware"));
     if (mode == "chase") {
       t.chase = true;
@@ -101,8 +94,6 @@ public:
     const auto state_topic = declare_parameter("target_state_topic", std::string("/cv/target_state"));
     const auto pose_topic = declare_parameter("pose_topic", std::string("/dji_serial_bridge/pose"));
     const auto idle_topic = declare_parameter("idle_topic", std::string("/cv/target"));
-    // Bench only: a Header per period (frame_id set when an aim went out), and
-    // each state's header once consumed, for lockstep.
     const auto tick_topic = declare_parameter("tick_topic", std::string(""));
     const auto ack_topic = declare_parameter("state_ack_topic", std::string(""));
 
@@ -152,7 +143,6 @@ private:
     core_->set_firing_window(static_cast<uint32_t>(window[0]), static_cast<uint32_t>(window[1]));
   }
 
-  // The wire's TargetState: ages in whole ms, confidence in 1/255, 16-bit track id.
   void on_state(const TargetState & s)
   {
     const rclcpp::Time now_t = now();
@@ -188,7 +178,6 @@ private:
   {
     const uint32_t now_ms = to_ms(current);
     if (!last_tick_ms_ || now_ms - *last_tick_ms_ > kMaxCatchupMs) {
-      // Long gaps/clock resets discard missed decisions rather than replaying old shots.
       last_tick_ms_ = now_ms - 1;
     }
     while (*last_tick_ms_ != now_ms) {

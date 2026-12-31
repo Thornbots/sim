@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""mcb.launch.py gives the detector and target_tracker the same camera latency."""
 import importlib.util
 from pathlib import Path
 
@@ -26,7 +25,6 @@ import pytest
 
 
 def latencies(**arguments):
-    """Return (detector, tracker) latency for `ros2 launch sim mcb.launch.py name:=value ...`."""
     path = Path(get_package_share_directory('sim')) / 'launch' / 'mcb.launch.py'
     spec = importlib.util.spec_from_file_location('mcb_launch', path)
     module = importlib.util.module_from_spec(spec)
@@ -41,7 +39,6 @@ def latencies(**arguments):
     timer = next(a for a in stack if isinstance(a, TimerAction))
     robot = next(a for a in timer.actions if isinstance(a, IncludeLaunchDescription))
     tracker = dict(robot.launch_arguments)['camera_latency_s']
-    # sim.launch.py is included unscoped, so it reads this configuration itself.
     return (float(context.launch_configurations['cv_camera_latency_s']),
             float(perform_substitutions(context, normalize_to_list_of_substitutions(tracker))))
 

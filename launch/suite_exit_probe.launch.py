@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Launch API fixture for native tests of suite exit-status propagation."""
 from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,

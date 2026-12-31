@@ -12,11 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Draws the referee HUD (role sticker and referee HP) above every match robot
-// as gz markers and lights each Light Indicator's HP segments, from
-// /sim/match/referee and the robots' gz poses. Display only: it feeds nothing
-// back into the match. see README.md#referee-hud
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -64,7 +59,6 @@ Eigen::Isometry3d isometry(const gz::msgs::Pose & pose)
   return result;
 }
 
-// The icon's lit pixels on a grid at most `cells` wide or high.
 sim::referee_hud::Mask load_icon(const std::string & path, int cells)
 {
   const auto icon = sim::icon_image::load(path);
@@ -101,7 +95,7 @@ void set_colour(gz::msgs::Color * colour, const sim::referee_hud::Rgba & rgba)
   colour->set_a(rgba[3]);
 }
 
-}  // namespace
+}
 
 class RefereeHud : public rclcpp::Node
 {
@@ -116,7 +110,6 @@ public:
     settings_.ref_distance = declare_parameter("ref_distance_m", settings_.ref_distance);
     settings_.fallback_distance = declare_parameter(
       "fallback_distance_m", settings_.fallback_distance);
-    // Until the GUI reports its camera: the follow camera's fixed heading and tilt.
     view_yaw_ = declare_parameter("view_yaw", 2.35);
     view_pitch_ = declare_parameter("view_pitch", 0.72);
     const double rate = declare_parameter("rate_hz", 30.0);
@@ -173,7 +166,7 @@ public:
           }
         }
       });
-    // Wall time: the HUD must keep up with the GUI even while sim time crawls in lockstep.
+    // Wall timer: sim time can crawl in lockstep.
     timer_ = create_wall_timer(std::chrono::duration<double>(1.0 / rate), [this] {
         light_indicators();
         if (show_badges_) {draw();}
@@ -232,7 +225,6 @@ private:
     gz::msgs::Marker_V markers;
     {
       std::lock_guard<std::mutex> lock(mutex_);
-      // Redraw only when an input moved, so an idle scene costs nothing.
       std::vector<double> inputs;
       for (const auto & name : robots_) {
         const auto found = position_.find(name);
@@ -284,7 +276,6 @@ private:
           scale->set_y(1.0);
           scale->set_z(1.0);
           auto * material = marker->mutable_material();
-          // Unlit: the colour on screen is the emissive one, untouched by scene lights.
           set_colour(material->mutable_ambient(), {0.F, 0.F, 0.F, shape->rgba[3]});
           set_colour(material->mutable_diffuse(), {0.F, 0.F, 0.F, shape->rgba[3]});
           set_colour(material->mutable_emissive(), shape->rgba);
@@ -305,11 +296,10 @@ private:
     }
   }
 
-  // One writer applies each indicator update in order. The SDF starts fully lit.
   void light_indicators()
   {
     if (!rclcpp::ok() || std::chrono::steady_clock::now() < next_visual_config_) {return;}
-    std::map<std::string, std::pair<int, std::string>> lit;  // segments, team
+    std::map<std::string, std::pair<int, std::string>> lit;
     {
       std::lock_guard<std::mutex> lock(mutex_);
       for (const auto & name : robots_) {
@@ -359,7 +349,6 @@ private:
     }
   }
 
-  // Scene visual IDs. The two auxiliary lights follow the main HP segments.
   bool find_segments(const std::string & name)
   {
     const auto now = std::chrono::steady_clock::now();
@@ -395,7 +384,7 @@ private:
     return segments_.count(name) > 0;
   }
 
-  static constexpr int kSegments = 10;  // urdf/sentry_v2.urdf.xacro hp_segments
+  static constexpr int kSegments = 10;  // must match hp_segments in urdf/sentry_v2.urdf.xacro
   inline static const std::string kSegmentName = "light_indicator_hp_";
   std::map<std::string, std::map<int, uint64_t>> segments_;
   std::map<std::string, std::pair<int, std::string>> shown_;

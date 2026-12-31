@@ -168,7 +168,7 @@ bool service_ready(gz::transport::Node & node, const std::string & service)
   std::vector<gz::transport::ServicePublisher> publishers;
   return node.ServiceInfo(service, publishers) && !publishers.empty();
 }
-}  // namespace
+}
 
 bool DisplayClock::update(double time)
 {
@@ -289,8 +289,7 @@ private:
   bool send_markers(const gz::msgs::Marker_V & commands)
   {
     if (!commands.marker_size()) {return true;}
-    // A bounded two-way request keeps batches in order. Discovery is checked
-    // before sending and short sim-time lifetimes cover lost deletes.
+    // Two-way, so batches stay in order.
     gz::msgs::Boolean reply;
     bool result = false;
     return gz_.Request("/marker_array", commands, 20u, reply, result) && result && reply.data();
@@ -366,8 +365,6 @@ private:
         continue;
       }
       if (time < flight.launch || flight.checked_through < flight.launch) {continue;}
-      // A flight that finished before its first draw gets a brief muzzle sample.
-      // An already visible ball never advances past the computed contact.
       double sample = std::min(time, flight.checked_through);
       if (time >= flight.end) {
         sample = ball.delivery.last ? ball.delivery.last->first : flight.launch;
@@ -377,8 +374,7 @@ private:
       auto marker = ball_marker(ball.id, position, camera);
       marker.set_ns(namespace_);
       const double diameter = marker.scale().x();
-      // Gazebo acks the queue. Keep its sim-time lifetime alive while the
-      // wall-clock hold gives the GUI time to render, even at high sim rates.
+      // Refresh while the wall-clock hold runs: the marker's lifetime is in sim time.
       const bool refresh = awaiting_render && time >= ball.delivery.refresh_at;
       if (clear || refresh || ball.delivery.needs_update(sample, diameter)) {
         *commands.add_marker() = std::move(marker);
@@ -522,7 +518,6 @@ private:
 
   void update_armor(double time)
   {
-    // Restore every expired or failed blink before trying discovery or dimming.
     bool searching = false;
     for (auto & [name, armor] : armors_) {
       if (!armor.found) {
@@ -598,4 +593,4 @@ void Display::defeat(const std::string & robot)
   if (worker_->armor) {worker_->hit(robot, std::nullopt);}
 }
 
-}  // namespace sim::combat_visuals
+}

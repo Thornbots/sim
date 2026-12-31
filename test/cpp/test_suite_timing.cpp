@@ -103,7 +103,6 @@ TEST_F(SuiteTiming, NestedPhaseHasItsColumnAndCountsOnce) {
     for (std::string field; in >> field;) out.push_back(field);
     return out;
   };
-  // Bring-up without its ingress, ingress, total, RTF.
   EXPECT_EQ(fields(lines[2]),
             (std::vector<std::string>{"(setup)", "12.0", "4.0", "16.0", "2.00"}));
   EXPECT_EQ(fields(lines.back()),

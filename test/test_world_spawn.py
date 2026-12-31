@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""sim.launch.py spawns the robot inside the world it was given."""
 import importlib.util
 from pathlib import Path
 import struct
@@ -40,7 +39,6 @@ def spawn(**arguments):
 
 
 def field_bounds(world):
-    """Return the (min, max) x and y of the field's binary STL in world coordinates."""
     model = ET.parse(SHARE / 'world' / world).find('world/model')
     offset = [float(v) for v in model.findtext('pose').split()[:2]]
     uri = model.findtext('link/collision/geometry/mesh/uri')

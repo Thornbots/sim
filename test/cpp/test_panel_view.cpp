@@ -23,7 +23,6 @@ namespace
 const sim::Intrinsics kK{320.0, 320.0, 320.0, 240.0, 640, 480};
 constexpr double kHalf = 72.5 * M_PI / 180.0;
 
-// A panel `range` m ahead, turned `yaw` rad from facing the camera.
 Eigen::Isometry3d panel_ahead(double range, double yaw, double y = 0.0)
 {
   Eigen::Isometry3d t = Eigen::Isometry3d::Identity();

@@ -196,7 +196,6 @@ class PoseEmulator : public rclcpp::Node {
     return moved;
   }
 
-  // The applied (dx, dy), or nullopt if gz did not confirm the move.
   std::optional<std::pair<double, double>> trigger_jerk() {
     const double stddev = get_parameter("odom_jerk_stddev").as_double();
     double dx, dy;
@@ -315,9 +314,8 @@ class PoseEmulator : public rclcpp::Node {
   sim::JerkOffset jerk_offset_;
   double jerk_x_{0.0}, jerk_y_{0.0};
   double true_x_{0.0}, true_y_{0.0}, true_yaw_{0.0};
-  // Noise reset preserves the boot origin, as RELOCALIZE preserves raw MCB odometry.
   sim::BootTranslation boot_origin_;
-  std::optional<sim::BootTranslation> first_origin_;  // before an emulated reboot
+  std::optional<sim::BootTranslation> first_origin_;
   std::optional<double> slipped_x_, slipped_y_, prev_true_x_, prev_true_y_;
   bool odom_stuck_{false}, reboot_requested_{false};
   std::optional<int64_t> reboot_until_ns_;

@@ -25,9 +25,8 @@ namespace sim::e2e {
 void Scorer::check_lockstep() {
   if (!cv_bench::options.lockstep)
     return;
-  // Wait for the coordinator's wall-timed status with the clock held at this tick: stepping
-  // meanwhile would end the window at a different tick in every run.
-  // The coordinator's sim_s is the last hold it completed: the one before the tick held now.
+  // Wait without stepping, or the window ends at a different tick in every run.
+  // sim_s is the last completed hold: the one before the tick held now.
   const double end = tick_s() - .1;
   const auto limit = std::chrono::steady_clock::now() +
                      std::chrono::duration<double>(kStallWallS);
@@ -48,8 +47,6 @@ void Scorer::check_lockstep() {
             << " sim s, " << s.at("timeouts") << " lockstep timeouts; gz wait "
             << s.at("gz_step_wait_s") << " s, MCB wait "
             << s.at("chain.mcb_batch.wait_s") << " s" << std::endl;
-  // Per chain: its holds and the wall time physics waited on its acks; the longest
-  // wait names the hop that sets the speed. RTF is sim over wall time.
   std::string longest;
   double longest_s = -1;
   std::cout << "lockstep chains:";
@@ -161,7 +158,6 @@ Scorer::Scorer(const std::string &stage_, const std::string &logpath,
         for (const auto &value : m.values)
           lockstep_status_[value.key] = value.value;
       });
-  // Counted by point_to_cv_target when it runs with allow_latest_tf:=false.
   subscribe<std_msgs::msg::UInt32>(
       "/point_to_cv_target/latest_tf_fallbacks",
       rclcpp::QoS(1).reliable().transient_local(),
@@ -266,10 +262,6 @@ Scorer::Scorer(const std::string &stage_, const std::string &logpath,
   subscribe<std_msgs::msg::Header>(
       "/mcb_emulator/locked_shot", rclcpp::QoS(100),
       [this](const auto &) { ++locked_shots; });
-  // The 50 ms harness chain. In lockstep the coordinator holds physics at each tick
-  // until step() releases it, so everything the harness decides happens on a tick.
-  // Ticks fall kPhaseMs after each 50 ms boundary: the one-shot is the first, and the
-  // periodic timer it starts is anchored there.
   start_timer_ = create_timer(std::chrono::milliseconds(kPhaseMs), [this]() {
     start_timer_->cancel();
     tick_ns_ = get_clock()->now().nanoseconds();
@@ -422,7 +414,6 @@ void Scorer::run_to(double tick_target) {
   }
   throw std::runtime_error("E2E ROS context stopped during scoring");
 }
-// The old 50 ms pose sampler and 100 ms scorer, on the chain's tick.
 void Scorer::tick_body() {
   ++ticks_;
   if (scoring && tick_s() < score_until)
@@ -546,8 +537,6 @@ Json Scorer::pose_errors(double t, bool map_frame) {
       }
       break;
     }
-  // AMCL and its map->nav_odom correction are not lockstep-gated (their particles and
-  // timing vary), so only poses.jsonl records them; shot and state records stay comparable.
   if (map_frame) {
     try {
       auto tr = tf.lookupTransform(
@@ -588,7 +577,6 @@ Json Scorer::pose_errors(double t, bool map_frame) {
   return out;
 }
 namespace {
-// The sentry's measured launch direction: the bore turned down about its pitch axis.
 Vec sentry_launch_direction(const Matrix &muzzle) {
   return std::cos(combat::kShotPitchDownBias) * muzzle.block<3, 1>(0, 0) -
          std::sin(combat::kShotPitchDownBias) * muzzle.block<3, 1>(0, 2);
@@ -736,9 +724,6 @@ void Scorer::judge_state(const dji_serial_bridge::msg::TargetState &m) {
               {"yaw_rate_err", std::abs(m.yaw_rate) - std::abs(rate)}});
   states.push_back(out);
 }
-// Splits a sentry shot's miss at the panel it passed nearest (the held state's robot)
-// into tracker, prediction and aim parts, in that panel's right/up/normal axes at the
-// crossing; they sum to the miss. See README.md#shot-miss-breakdown.
 Json Scorer::miss_breakdown(double launch, const Vec &origin, const Vec &velocity,
                             double until) {
   const dji_serial_bridge::msg::TargetState *held = nullptr;
@@ -767,7 +752,7 @@ Json Scorer::miss_breakdown(double launch, const Vec &origin, const Vec &velocit
   const Vec gravity{0, 0, combat::kGravity};
   struct Crossing { int k; double t; Eigen::Vector2d point; };
   std::optional<Crossing> best;
-  // Past the impact by the resolver's 10 ms step: it hits panels posed at mid-step.
+  // The resolver hits panels posed at mid-step, so look one of its steps past the impact.
   constexpr double kStep = 0.002;
   until += combat::kStepS;
   for (double t0 = 0; launch + t0 < until; t0 += kStep) {
@@ -791,7 +776,6 @@ Json Scorer::miss_breakdown(double launch, const Vec &origin, const Vec &velocit
             up = panel.block<3, 1>(0, 2), truth = panel.block<3, 1>(0, 3);
   const Vec crossing = truth + right * best->point.x() + up * best->point.y();
   const double tau = best->t - s;
-  // Truth at the state's stamp, carried by the MCB's model (constant velocity, rigid spin).
   const Vec c_s = at_s->root.block<3, 1>(0, 3);
   const Vec v_s = (after->root.block<3, 1>(0, 3) - before->root.block<3, 1>(0, 3)) / .04;
   const double dyaw = std::atan2(after->root(1, 0), after->root(0, 0)) -
@@ -800,7 +784,6 @@ Json Scorer::miss_breakdown(double launch, const Vec &origin, const Vec &velocit
   const Matrix panel_s = at_s->root * offsets_.armors[best->k];
   const Vec truth_model = c_s + v_s * tau +
       Eigen::AngleAxisd(w_s * tau, Vec::UnitZ()) * (panel_s.block<3, 1>(0, 3) - c_s);
-  // The held state carried by the same model, on its panel nearest the crossed one.
   const Vec vel = rot * Vec{held->velocity.x, held->velocity.y, held->velocity.z};
   const Vec acc = rot * Vec{held->acceleration.x, held->acceleration.y, held->acceleration.z};
   const Vec centre_t = centre + vel * tau + acc * (tau * tau / 2);
@@ -813,16 +796,14 @@ Json Scorer::miss_breakdown(double launch, const Vec &origin, const Vec &velocit
                                  held->radius[j % 2] * std::sin(yaw), held->z_offset[j % 2]};
     if ((p - truth).norm() < (model - truth).norm()) { model = p; j_best = j; }
   }
-  // Each part is carried along the shot's path relative to the panel into the panel's
-  // plane, so a point off the plane counts where the shot line meets it; the parts still
-  // sum to the miss. The third value is the unprojected normal offset.
+  // Projected along the shot, so the parts still sum to the miss.
   const Vec along = velocity + gravity * (best->t - launch) - v_s;
   const auto axes = [&](const Vec &d) {
     const Vec in_plane = d - along * (d.dot(normal) / along.dot(normal));
     return Json{cb::rounded(in_plane.dot(right), 4), cb::rounded(in_plane.dot(up), 4),
                 cb::rounded(d.dot(normal), 4)};
   };
-  // Horizontal only: the state's centre sits at armor height, the truth root on the floor.
+  // Horizontal only: the state's centre is at armor height, the truth root on the floor.
   const Vec translation = Vec(centre_t - (c_s + v_s * tau)).cwiseProduct(Vec{1, 1, 0});
   const Vec n_s = panel_s.block<3, 1>(0, 0);
   return {{"target", target}, {"panel", best->k},
@@ -913,8 +894,6 @@ void Scorer::fire_tick() {
       ref_keep.push_back(t);
     else {
       auto out = pose_errors(t, true);
-      // EKF + raw-pose pairing can arrive after the first scoring callback.
-      // Retry the capture stamp; terminal gaps remain visible after one second.
       if (now - t < 1.0 &&
           (out.value("navigation_error_m", Json(nullptr)).is_null() ||
            out.value("localization_error_m", Json(nullptr)).is_null())) {
@@ -948,7 +927,6 @@ void Scorer::fire_tick() {
         if (blink_armor_ && combat_display_ && out->at("hit").get<bool>()) {
           combat_display_->hit("opponent_0", out->at("panel").get<int>());
         }
-        // Parked cells write after draining so each row carries final lifecycle counts.
         if (driving()) cb::append_json(log_path, *out);
       }
     }
@@ -1007,7 +985,6 @@ void Scorer::visualize_scene() {
     const auto pose = history->at(stamp);
     if (!pose) continue;
     Marker marker;
-    // The saved arena map and Gazebo world use the same field coordinates.
     marker.header.frame_id = "map";
     marker.header.stamp = rclcpp::Time(static_cast<int64_t>(stamp * 1e9), RCL_ROS_TIME);
     marker.frame_locked = true;
@@ -1081,8 +1058,7 @@ void Scorer::update_display_flights() {
       double end = shot.launch + combat::kFlightS;
       double checked_through;
       if (resolver_) {
-        // The resolver rounds the step count up by 1 ns. Leave room for
-        // timestamp rounding when the newest truth lands on a step boundary.
+        // Room for timestamp rounding when the newest truth lands on a step boundary.
         constexpr double kTruthMarginS = 1e-6;
         const auto impact = resolver_->resolve(shot.shooter, origin, barrel, shot.launch, functions,
                                                 std::min(now, available - kTruthMarginS),
@@ -1100,8 +1076,7 @@ void Scorer::update_display_flights() {
         if (result && result->off == 0) {
           end = shot.launch + std::clamp(result->flight, 0.0, combat::kFlightS);
         }
-        // Four panel estimates probe slightly different times. Hold one panel
-        // span behind truth only until their shared diagnostic has a winner.
+        // The four panel estimates probe slightly different times.
         checked_through = pending ? available - .03 : end;
       }
       combat_display_->flight(shot.shooter, {trajectory, shot.launch, end, checked_through});
@@ -1192,8 +1167,7 @@ void Scorer::sync_referee(const std::vector<std::pair<std::string, int>> &armor_
            rclcpp::Parameter("hurt_armor_id", hurt_armor_id),
            rclcpp::Parameter("shooter_power", alive)})
     req->parameters.push_back(p.to_parameter_msg());
-  // Wait for the answer here, on the tick: physics is held, and the MCB applies the
-  // change on the first step after the release, however late its thread ran.
+  // Wait here, while physics is held: the MCB applies the change on the first step after.
   auto pending = referee_client_->async_send_request(req);
   if (!wait_future(pending.future, referee_wait_s_)) {
     referee_client_->remove_pending_request(pending.request_id);

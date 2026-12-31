@@ -127,7 +127,6 @@ def arrange(env, views, original, placed):
 
 
 def follow_camera(env):
-    """Turn on the gz view's FollowCamera plugin; True once it acknowledges."""
     result = subprocess.run(
         ['gz', 'service', '-s', '/gui/follow_camera', '--reqtype', 'gz.msgs.Boolean',
          '--reptype', 'gz.msgs.Boolean', '--timeout', '1000', '--req', 'data: true'],
@@ -300,7 +299,6 @@ def require_pass(directory):
 
 
 def clock_axes(rows):
-    """Return increasing simulation and wall axes, collapsing a paused clock."""
     sim, wall = [], []
     previous_wall = -math.inf
     for row in rows:
@@ -331,7 +329,6 @@ def interpolate(value, x, y):
 
 
 def frame_plan(sim, wall, spans, epoch, capture_fps, fps, max_gap):
-    """Map a single output frame grid over recorded spans to source frames."""
     boundaries = [0] + [i for i in range(1, len(sim)) if sim[i] - sim[i - 1] > max_gap]
     coverage = [(sim[a], sim[b - 1]) for a, b in zip(boundaries, boundaries[1:] + [len(sim)])]
     ranges = [(max(a, start), min(b, end))

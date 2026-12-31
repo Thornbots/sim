@@ -40,7 +40,6 @@ std::string firmware_source(const std::string & name) {
   EXPECT_TRUE(in) << name;
   return {std::istreambuf_iterator<char>(in), {}};
 }
-// Shots in 5 s at a parked target whose reported centre alternates by `step` every 50 ms.
 int shots_with_alternating_centre(float step) {
   Standin s;
   int shots = 0;
@@ -55,8 +54,7 @@ int shots_with_alternating_centre(float step) {
   return shots;
 }
 }  // namespace
-// makeTuning() is private to a command that needs the board's drivers, so read its source: a
-// field it starts to set, or a value it changes, must be copied into sentry_tuning().
+// makeTuning() needs the board's drivers, so this reads its source instead.
 TEST(McbAim, TuningIsTheSentryFirmwares) {
   const auto source = firmware_source("AutoAimAndFireCommand.cpp");
   const auto begin = source.find("AutoAimAndFireCommand::makeTuning(");
@@ -73,7 +71,6 @@ TEST(McbAim, TuningIsTheSentryFirmwares) {
     {"jump_hold_m", "AIM_JUMP_HOLD_M"}, {"jump_hold_s", "AIM_JUMP_HOLD_S"}};
   EXPECT_EQ(assigned, known) << "makeTuning() changed: update sim::mcb_aim::sentry_tuning()";
   const auto header = firmware_source("AutoAimAndFireCommand.hpp");
-  // The first definition of each is the SENTRY branch's.
   const auto constant = [&](const std::string & name) {
       std::smatch match;
       EXPECT_TRUE(std::regex_search(
@@ -93,7 +90,6 @@ TEST(McbAim, AJumpingModelHoldsFireAsTheSentryDoes) {
 }
 TEST(McbAim, SentryTuningAndContinuousFiveMsPlans) {
   EXPECT_DOUBLE_EQ(aim::AimTuning{}.v_muzzle_mps, sim::combat::kMuzzleSpeed);
-  // The scorer must launch as far below the bore as the firmware aims above it.
   EXPECT_FLOAT_EQ(aim::BallisticModel{}.bias, sim::combat::kShotPitchDownBias);
   EXPECT_FLOAT_EQ(aim::AimTuning{}.firmware_latency_s, .020f);
   EXPECT_FLOAT_EQ(aim::AimTuning{}.replan_period_s, .005f);
@@ -226,12 +222,11 @@ TEST(McbAim, FireDisabledPreservesAimingAndShooterCompensation) {
   EXPECT_LT(led.aim->y, still.aim->y - .01);
 }
 
-// FireDisabled... above pins only the sign; this pins the size, on both axes.
 TEST(McbAim, ShooterVelocityShiftsAimByOneFlightTime) {
   sim::mcb_aim::Config config;
   Standin a(config), b(config);
   auto in = target();
-  in.center = {4, -2, .3f};  // 3 m ahead of an off-origin shooter
+  in.center = {4, -2, .3f};
   a.on_state(0, in);
   b.on_state(0, in);
   Pose rest;
@@ -245,7 +240,6 @@ TEST(McbAim, ShooterVelocityShiftsAimByOneFlightTime) {
   const double seconds_x = (still.aim->x - led.aim->x) / moving.vel_x;
   const double seconds_y = (still.aim->y - led.aim->y) / moving.vel_y;
   EXPECT_NEAR(seconds_x, seconds_y, 1e-3);
-  // The near panel is 2.75 m away: drag and motion stay within these bounds.
   const double no_drag_s = 2.75 / config.tuning.v_muzzle_mps;
   EXPECT_GT(seconds_y, .9 * no_drag_s);
   EXPECT_LT(seconds_y, 1.4 * no_drag_s);

@@ -62,7 +62,6 @@ struct Track {
     const rclcpp::Time stamp(latest->header.stamp, now.get_clock_type());
     if ((last_stamp && stamp <= *last_stamp) || (now - stamp).seconds() > 0.8) return;
     Point point = latest->pose.pose.position;
-    // The map pose publisher uses nonfinite positions while a fix is unavailable.
     if (!std::isfinite(point.x) || !std::isfinite(point.y)) return;
     if (last_stamp && (stamp - *last_stamp).seconds() > 0.8) trail.clear();
     last_stamp = stamp;
@@ -100,7 +99,6 @@ struct Track {
     markers.markers.reserve(4);
     markers.markers.push_back(std::move(line));
     if (robot) {
-      // The robot: a dark-rimmed, body-sized disc with a heading arrow, under the trails.
       pose.type = Marker::CYLINDER;
       pose.pose.position.z = height - 0.1;
       pose.scale.x = pose.scale.y = 0.55;
@@ -134,7 +132,7 @@ public:
     const auto spawn = amcl ? sim::field::kBlueStart : sim::field::kLoopCentre;
     tracks_[1].offset = spawn;
     if (mapping) {
-      // Blank-map SLAM starts at the spawn, while navigation seeds at the team start.
+      // Blank-map SLAM starts at the spawn; navigation seeds at the team start.
       tracks_[2].offset = {spawn[0] - sim::field::kBlueStart[0],
                            spawn[1] - sim::field::kBlueStart[1]};
       tracks_[3].offset = spawn;
@@ -187,7 +185,6 @@ public:
 
 private:
   std::array<Track, 4> tracks_{{
-      // Okabe-Ito colours (plus white), widest first so overlaps show as stripes.
       {"/sim/raw_odom", "truth", {1.0f, 1.0f, 1.0f}, 0.20, 0.30, true},
       {"/odom", "raw_odom", {0.90f, 0.62f, 0.0f}, 0.13, 0.35},
       {"/localization/odom", "ekf", {0.34f, 0.71f, 0.91f}, 0.085, 0.40},
@@ -199,7 +196,7 @@ private:
   rclcpp::Subscription<Map>::SharedPtr map_sub_;
   rclcpp::TimerBase::SharedPtr timer_;
 };
-}  // namespace
+}
 
 int main(int argc, char **argv) {
   rclcpp::init(argc, argv);

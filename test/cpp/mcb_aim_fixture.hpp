@@ -21,8 +21,7 @@
 
 namespace sim::mcb_aim_fixture {
 namespace hw = sim::mcb_firmware;
-// Independent legacy Reticle reference supplies physical sensor feedback for
-// wire tests.
+// Reference aim maths, kept independent of the planner under test.
 inline std::array<double, 10> aligned_readings(double x = 3, double y = 1,
                                                double z = .2) {
   const double k = std::nearbyint(std::atan2(-y, -x) / (hw::kPi / 2));
@@ -44,8 +43,6 @@ inline std::array<double, 10> aligned_readings(double x = 3, double y = 1,
   return out;
 }
 inline void prepare_alignment(hw::Firmware& firmware, const hw::Referee& ref) {
-  // Establish the negative encoder turn; production adapter and pitch-boot
-  // tests stay unchanged.
   firmware.step(1, {}, ref);
   sim::mcb_motor::Plant plant;
   for (double angle : {4.5, 3.0, 1.5, 0.0, -.78}) {

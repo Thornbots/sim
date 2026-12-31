@@ -12,9 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Base tilt end to end: the hosted sentry firmware in Gazebo holds the barrel's
-// world pitch while the chassis pitches under it, and reports that pitch in POSE
-// (README.md#chicken-mode-check).
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -45,15 +42,13 @@
 namespace
 {
 constexpr double kDeg = 3.14159265358979323846 / 180;
-constexpr double kTilt = 4 * kDeg;      // sim mcb_match braking reaches about 4 deg
-constexpr double kHoldS = 0.4;          // one braking or acceleration pitch
-constexpr double kSettleS = 0.15;       // tilt joint and firmware settle after a step
-// Bounds. Sentry chicken mode is on (MCBV3 #179): the barrel holds world pitch, with a
-// 0.68 deg peak when it was merged and 4.01 deg with it switched off. BaseTilt leaks a
-// held tilt into the encoder frame over 2 s (4 deg * 0.4 s / 2 s = 0.8 deg).
+constexpr double kTilt = 4 * kDeg;      // mcb_match braking reaches about this
+constexpr double kHoldS = 0.4;
+constexpr double kSettleS = 0.15;
+// With chicken mode off the error peaks at 4 deg. BaseTilt leaks 0.8 deg of a held tilt.
 constexpr double kHoldMax = 1.2 * kDeg;     // barrel world pitch error, peak
-constexpr double kSetpointDrift = 0.1 * kDeg;  // desired_head_pitch, peak to peak
-constexpr double kPoseError = 1.0 * kDeg;   // POSE head_pitch vs barrel truth, settled holds, p95
+constexpr double kSetpointDrift = 0.1 * kDeg;  // peak to peak
+constexpr double kPoseError = 1.0 * kDeg;   // POSE vs barrel truth, p95
 
 double percentile(std::vector<double> v, double q)
 {
@@ -76,7 +71,6 @@ protected:
 
     path_ = "/tmp/mcb_chicken_" + std::to_string(getpid());
     const std::string topic = "/mcb_chicken_" + std::to_string(getpid());
-    // The fixed base of mcb_physics_suite becomes a pitch joint under the chassis.
     std::ofstream(path_ + ".sdf") <<
       "<sdf version='1.9'><world name='mcb_chicken'><gravity>0 0 0</gravity>"
       "<physics type='ode'><max_step_size>0.001</max_step_size><real_time_factor>1</real_time_factor></physics>"
@@ -91,8 +85,7 @@ protected:
       "<limit><lower>-0.6</lower><upper>0.6</upper></limit></axis></joint>"
       "<plugin filename='gz-sim-joint-position-controller-system' name='gz::sim::systems::JointPositionController'>"
       "<joint_name>tilt</joint_name><topic>" << topic << "/tilt</topic>"
-      // Force PID: velocity commands teleport the joint, so the link's reported rate
-      // (the IMU gyro) disagrees with its motion. About 50 ms to settle, well damped.
+      // Not velocity commands: they teleport the joint, so the IMU gyro disagrees with its motion.
       "<p_gain>3000</p_gain><d_gain>150</d_gain><i_gain>0</i_gain>"
       "<cmd_max>500</cmd_max><cmd_min>-500</cmd_min></plugin>"
       "<plugin filename='gz-sim-joint-state-publisher-system' name='gz::sim::systems::JointStatePublisher'>"
@@ -134,7 +127,7 @@ protected:
   {
     bool has = false;
     double tilt = 0, yaw = 0, pitch = 0;
-    // Barrel (head_pitch +x) world pitch, down positive like the wire's head_pitch.
+    // Down positive, like the wire's head_pitch.
     double world_pitch() const
     {
       const gz::math::Quaterniond q = gz::math::Quaterniond(0, tilt, 0) *
@@ -181,7 +174,6 @@ protected:
     std::vector<double> setpoints, pose_errors;
   };
 
-  // Streams `packet` at 50 Hz with the chassis at `tilt` rad for `seconds` of sim time.
   void hold(const std::vector<uint8_t> & packet, double tilt, double seconds, Run * run)
   {
     gz::msgs::Double cmd;
@@ -221,7 +213,6 @@ protected:
     return out;
   }
 
-  // Aim level, then pitch the chassis like braking and accelerating while the aim holds.
   void check(const std::vector<uint8_t> & packet, const char * path)
   {
     hold(packet, 0, 3.0, nullptr);
@@ -249,7 +240,6 @@ protected:
               << " deg; POSE head_pitch error p95 " << percentile(run.pose_errors, 0.95) / kDeg
               << " max " << percentile(run.pose_errors, 1.0) / kDeg << " deg over "
               << run.pose_errors.size() << " poses" << std::endl;
-    // The disturbance happened: both directions reached most of the commanded tilt.
     EXPECT_GT(tilt_max, 0.9 * kTilt);
     EXPECT_LT(tilt_min, -0.9 * kTilt);
     EXPECT_LT(peak, kHoldMax);
@@ -272,19 +262,17 @@ protected:
   std::unique_ptr<sim::LaunchTree> server_;
 };
 
-// CV_TARGET look point: AutoAimAndFireCommand -> setAngles -> applyYawSetpoint.
 TEST_F(McbChicken, IdleLookHoldsWorldPitch)
 {
   check(sim::mcb_protocol::frame(sim::mcb_protocol::CvTarget{0.0F, 3.0F, 0.2F, 0}), "CV_TARGET");
 }
 
-// TARGET_STATE model: AimPlanner -> setAnglesWithRates, the aim controller proper.
 TEST_F(McbChicken, PlannerHoldsWorldPitch)
 {
   sim::mcb_protocol::TargetState state;
   state.center[1] = 3.25F;
   state.center[2] = 0.2F;
-  state.yaw = -1.5707963F;  // a panel faces the sentry
+  state.yaw = -1.5707963F;
   state.panel[1] = 3.0F;
   state.panel[2] = 0.2F;
   check(sim::mcb_protocol::frame(state), "TARGET_STATE");

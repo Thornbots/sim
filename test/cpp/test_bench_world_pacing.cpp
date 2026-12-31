@@ -12,9 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// The scorer's handoff at a fixed real_time_factor: bench_world holds while /bench/pacing
-// is off and resumes at the rate. Lockstep and fixed rates share the scorer.
-
 #include <chrono>
 #include <functional>
 #include <memory>
@@ -79,7 +76,6 @@ protected:
            future.get()->success;
   }
 
-  // Report what the scorer last saw, as it does with each truth sample.
   void send_progress()
   {
     std_msgs::msg::Header h;
@@ -111,13 +107,11 @@ TEST_F(BenchWorldPacing, FixedRateHoldsBetweenCasesAndResumesAtTheRate)
   run_for(1s);
   EXPECT_EQ(sim_, 0.0) << "/clock ran while start_paused";
 
-  // First case: real time from the hold, not a sprint through the time held.
   ASSERT_TRUE(set_pacing(true));
   auto wall = Wall::now();
   ASSERT_TRUE(wait([&] {return sim_ >= 1.0;}, 20s)) << "/clock did not start";
   EXPECT_GT(std::chrono::duration<double>(Wall::now() - wall).count(), 0.8);
 
-  // Between cases: the hold reports the scorer's last progress.
   const double last = sim_;
   send_progress();
   ASSERT_TRUE(set_pacing(false));
@@ -128,7 +122,6 @@ TEST_F(BenchWorldPacing, FixedRateHoldsBetweenCasesAndResumesAtTheRate)
   run_for(1s);
   EXPECT_EQ(sim_, held) << "/clock ran while paused";
 
-  // Second case: again real time from the hold.
   ASSERT_TRUE(set_pacing(true));
   wall = Wall::now();
   ASSERT_TRUE(wait([&] {return sim_ >= held + 1.0;}, 20s)) << "/clock did not resume";

@@ -51,7 +51,6 @@
 namespace
 {
 
-// A match robot wears its team colours and role sticker (README.md#team-look).
 std::string xacro_opponent(const std::string & name, bool team_look)
 {
   const auto & teams = sim::match_scenario::teams();
@@ -103,7 +102,6 @@ std::string opponent_urdf(const std::string & name, double path_hz, bool team_lo
     throw std::runtime_error("could not parse opponent URDF");
   }
   if (!team_look) {sim::use_collision_visuals(document);}
-  // Fix all chassis joints but the gimbal's.
   sim::visit_elements(document.RootElement(), [](tinyxml2::XMLElement * element) {
     if (std::strcmp(element->Name(), "joint") != 0) {return;}
     const char * joint_name = element->Attribute("name");
@@ -115,7 +113,6 @@ std::string opponent_urdf(const std::string & name, double path_hz, bool team_lo
     }
   });
   if (path_hz > 0.0) {
-    // The mover turns the heads itself, so the PID controllers are removed.
     std::vector<tinyxml2::XMLElement *> controllers;
     sim::visit_elements(document.RootElement(), [&controllers](tinyxml2::XMLElement * element) {
       const char * file = element->Attribute("filename");
@@ -127,7 +124,6 @@ std::string opponent_urdf(const std::string & name, double path_hz, bool team_lo
     for (auto * controller : controllers) {controller->Parent()->DeleteChild(controller);}
   }
   if (path_hz > 0.0) {
-    // The mover then waits for the path sample of each tick (see opponent_mover.cpp).
     sim::visit_elements(document.RootElement(), [&document, path_hz](tinyxml2::XMLElement * element) {
       const char * plugin = element->Attribute("name");
       if (std::strcmp(element->Name(), "plugin") != 0 || !plugin ||
@@ -151,7 +147,6 @@ public:
     team_look_ = declare_parameter("team_look", false);
     z_ = declare_parameter("z", -0.0115);
     initial_yaw_ = declare_parameter("initial_yaw", 0.0);
-    // Rate of the path this opponent rides, when a lockstep run needs its pose per tick.
     path_hz_ = declare_parameter("path_hz", 0.0);
     const auto initial = declare_parameter<std::vector<double>>(
       "initial_position", std::vector<double>{});
@@ -186,7 +181,6 @@ public:
   bool failed() const {return failed_;}
 
 private:
-  // Latest /world/<name>/stats sample. gz publishes it at 5 Hz, paused or not.
   struct WorldSamples
   {
     std::mutex mutex;
@@ -201,8 +195,7 @@ private:
     }
   };
 
-  // Waits for a sample newer than `after`; throws unless the world is paused at sim time zero.
-  // Sim time never decreases, so a zero sample taken after an action means zero throughout it.
+  // Sim time never decreases, so a zero sample taken after an action proves zero throughout it.
   bool check_epoch_zero(WorldSamples & world, uint64_t after,
     std::chrono::steady_clock::time_point deadline)
   {
@@ -247,7 +240,7 @@ private:
         });
       if (!subscribed) {throw std::runtime_error("could not subscribe to world stats");}
       std::string sdf;
-      uint64_t after = 0;  // Require a stats sample newer than this before judging the world.
+      uint64_t after = 0;
       while (!stop_ && rclcpp::ok() && std::chrono::steady_clock::now() < deadline) {
         if (!check_epoch_zero(world, after, deadline)) {break;}
         gz::msgs::Empty query;
@@ -276,7 +269,6 @@ private:
           if (matches != 1 || !correct) {
             throw std::runtime_error("model name collision or incorrect pose");
           }
-          // Ready only after a zero, paused sample taken after the scene confirmed the model.
           if (!check_epoch_zero(world, world.latest_count(), deadline)) {break;}
           std_msgs::msg::Header ready;
           ready.frame_id = name_;
@@ -368,7 +360,7 @@ private:
   std::atomic<bool> failed_{false};
   std::thread worker_;
 };
-}  // namespace
+}
 
 int main(int argc, char ** argv)
 {

@@ -12,9 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// What bench_world itself publishes for each normal_model: none by default, the analytic
-// model's on nearly every plate, and roi_depth_node's only where it can resolve the flip.
-
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -41,7 +38,6 @@ constexpr int kDetections = 400;
 
 std::string log_path() {return "/tmp/bench_world_normals_" + std::to_string(getpid()) + ".log";}
 
-// The fraction of detections with a normal, target 3 m ahead turned by yaw (rad).
 double fraction_with_normal(const std::string & model, double yaw)
 {
   int seen = 0, with_normal = 0;
@@ -65,7 +61,6 @@ double fraction_with_normal(const std::string & model, double yaw)
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
       }
     };
-  // bench_world takes the yaw only from a running set, as the suite sends it.
   rclcpp::SyncParametersClient parameters(node, "bench_world");
   if (!parameters.wait_for_service(std::chrono::seconds(20)) ||
     !parameters.set_parameters({rclcpp::Parameter("target_yaw", yaw)}).at(0).successful)
@@ -73,14 +68,13 @@ double fraction_with_normal(const std::string & model, double yaw)
     ADD_FAILURE() << "target_yaw was not set: " << tree.read_log();
     return -1.0;
   }
-  spin(std::chrono::milliseconds(300), 1 << 30);  // drop detections from before the turn
+  spin(std::chrono::milliseconds(300), 1 << 30);
   seen = with_normal = 0;
   spin(std::chrono::seconds(20), kDetections);
   EXPECT_GE(seen, kDetections) << tree.read_log();
   return seen ? static_cast<double>(with_normal) / seen : -1.0;
 }
 
-// The exit status of a bench_world given `model`; 124 if it was still running after 10 s.
 int exit_status(const std::string & model)
 {
   const std::string cmd = "timeout -k 5 10 " + std::string(BENCH_WORLD_EXE) +

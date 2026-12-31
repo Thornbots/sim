@@ -10,7 +10,6 @@
 #include <vector>
 
 namespace sim {
-// One direction of an 8N1 UART. Times are simulation nanoseconds.
 class UartWire {
 public:
   explicit UartWire(uint32_t baud) : baud_(baud) {
@@ -39,7 +38,7 @@ public:
     }
   }
 
-  // Peek and consume separately so a short nonblocking write loses no bytes.
+  // Peek and consume are separate so a short nonblocking write loses no bytes.
   std::vector<uint8_t> ready(int64_t now_ns) const {
     std::vector<uint8_t> bytes;
     for (const auto &entry : pending_) {
@@ -66,5 +65,5 @@ private:
   uint64_t remainder_ = 0;
   std::deque<Entry> pending_;
 };
-}  // namespace sim
-#endif  // SIM__UART_WIRE_HPP_
+}
+#endif

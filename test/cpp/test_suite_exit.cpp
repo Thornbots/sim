@@ -74,7 +74,6 @@ TEST_F(ProcessStop, ReapsChildBeforeRethrowingProgressFailure) {
                std::runtime_error);
   expect_reaped(process);
 }
-// A leader that starts one member and handles SIGINT as `leader_on_int` says.
 std::string two_process_script(const std::string &member, const std::string &leader_on_int) {
   return "import signal, subprocess, sys, time\n"
          "member = subprocess.Popen(['python3', '-c', " + member + "])\n"
@@ -144,8 +143,6 @@ TEST(LaunchTreeSignals, GroupModeReachesEveryMemberWithoutForwarding) {
   EXPECT_TRUE(tree.clean());
   std::filesystem::remove(log);
 }
-// An env prefix must not hide `ros2 run` from the group-signal rule: its wrapper
-// ignores a lone SIGINT, so stop() would sit out its timeout and SIGKILL.
 TEST(LaunchTreeSignals, Ros2RunBehindEnvStopsCleanly) {
   const auto log = std::filesystem::temp_directory_path() / "sim_stop_env_ros2_run.log";
   sim::LaunchTree tree("env_ros2_run", {"env", "SIM_STOP_TEST=1", "ros2", "run", "sim",
@@ -155,18 +152,17 @@ TEST(LaunchTreeSignals, Ros2RunBehindEnvStopsCleanly) {
   EXPECT_TRUE(tree.clean());
   std::filesystem::remove(log);
 }
-// Renode: third-party SIGINT stays blocked, the owner stops it with SIGTERM.
 TEST(LaunchTreeSignals, EmulatorOptionsBlockSigintAndStopOnSigterm) {
   const auto log = std::filesystem::temp_directory_path() / "sim_stop_emulator.log";
   sim::LaunchTree tree("emulator", {"python3", "-c",
       "import signal, sys, time\n"
-      "signal.signal(signal.SIGINT, lambda s, f: sys.exit(1))\n"  // a runtime handler
+      "signal.signal(signal.SIGINT, lambda s, f: sys.exit(1))\n"
       "signal.signal(signal.SIGTERM, lambda s, f: sys.exit(0))\n"
       "print('ready', flush=True)\n"
       "while True: time.sleep(1)\n"}, log.string(), sim::LaunchOptions::emulator());
   ASSERT_TRUE(wait_ready(tree));
   const auto group = tree.pid();
-  EXPECT_EQ(kill(group, SIGINT), 0);  // what kill_launch.sh does
+  EXPECT_EQ(kill(group, SIGINT), 0);
   std::this_thread::sleep_for(std::chrono::milliseconds(300));
   EXPECT_TRUE(tree.alive());
   tree.stop(5.0);
@@ -235,8 +231,6 @@ INSTANTIATE_TEST_SUITE_P(
         CheckCase{"[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)\n"
                   "[INFO] [gazebo-1]: sending signal 'SIGINT' to process[gazebo-1]\n"
                   "[INFO] [gazebo-1]: process has finished cleanly [pid 4]", false},
-        // Exit -2 after an interrupt is only a note: the run is trusted, the
-        // lifecycle check rejects it.
         CheckCase{"[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)\n"
                   "[INFO] [x-1]: sending signal 'SIGINT' to process[x-1]\n"
                   "[ERROR] [x-1]: process has died [pid 4, exit code -2, cmd 'x'].", false}));

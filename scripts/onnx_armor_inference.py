@@ -12,7 +12,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""CPU YOLO26 inference for the image estimation bench."""
 import ctypes
 import os
 import sys
@@ -22,11 +21,9 @@ import numpy as np
 
 
 def letterbox(image, size):
-    """Match the centred, zero-padded RGB square encoder input."""
     height, width = image.shape[:2]
     scale = min(size / width, size / height)
-    # ROI depth documents encoder truncation and centred padding:
-    # Realsense_ROI_Depth_Rectifier/src/roi_depth_node.cpp, constructor.
+    # Must match the encoder's truncation and centred padding (roi_depth_node.cpp).
     w, h = int(width * scale), int(height * scale)
     resized = cv2.resize(image, (w, h), interpolation=cv2.INTER_LINEAR)
     padded = np.zeros((size, size, 3), dtype=np.uint8)
@@ -36,7 +33,6 @@ def letterbox(image, size):
 
 
 def input_size(inputs):
-    """Validate the fixed square input and return its side length."""
     if len(inputs) != 1 or inputs[0].name != 'images':
         raise ValueError('model must have one input named images')
     shape = inputs[0].shape
@@ -47,7 +43,6 @@ def input_size(inputs):
 
 
 def decode_output(library, tensor, threshold):
-    """Decode output0 using the same C ABI as the robot decoder."""
     if tensor.shape != (1, 300, 18) or tensor.dtype != np.float32:
         raise ValueError(f'invalid output0: {tensor.shape}, {tensor.dtype}')
     decode = library.yolo26_decode_pose
@@ -66,7 +61,6 @@ def decode_output(library, tensor, threshold):
 
 
 def make_node(ort):
-    """Import ROS only when running the node, so helpers work on the host."""
     from ament_index_python.packages import get_package_prefix, PackageNotFoundError
     from cv_bridge import CvBridge
     from dji_serial_bridge.msg import ArmorKeypoints, ArmorKeypointsArray
@@ -74,8 +68,6 @@ def make_node(ort):
     from sensor_msgs.msg import Image
 
     class Inference(Node):
-        """Publish one decoded array for each image, including empty arrays."""
-
         def __init__(self):
             super().__init__('onnx_armor_inference')
             model = self.declare_parameter('model_onnx', '').value
@@ -103,7 +95,6 @@ def make_node(ort):
                                                 10)
 
         def image(self, msg):
-            """Decode using the shared robot decoder and preserve capture time."""
             image = self.bridge.imgmsg_to_cv2(msg, desired_encoding='rgb8')
             tensor = self.session.run(['output0'], {'images': letterbox(image, self.input_size)})[0]
             rows = decode_output(self.library, tensor, self.threshold)
@@ -124,7 +115,6 @@ def make_node(ort):
 
 
 def main():
-    """Run inference until shutdown."""
     try:
         import onnxruntime as ort
     except ImportError as exc:

@@ -12,9 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Ghost routes and combat inputs; our robot's drive belongs to firmware.
-// see README.md for design rationale
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -104,8 +101,7 @@ Matrix4 pose_matrix(const gz::msgs::Pose &pose) {
       Eigen::Quaterniond(q.w(), q.x(), q.y(), q.z()));
 }
 
-// CPython Random's integer seeding, 53-bit random(), and cached Box-Muller
-// gauss().
+// Reproduces CPython's Random: integer seeding, random() and gauss().
 class PythonRandom {
 public:
   explicit PythonRandom(int64_t seed) {
@@ -228,7 +224,7 @@ std::vector<Matrix4> armor_offsets() {
   }
   return offsets;
 }
-} // namespace
+}
 
 class MatchEnvironment : public rclcpp::Node {
 public:
@@ -238,8 +234,6 @@ public:
     declare_parameter("active", false);
     declare_parameter("start_time_s", -1.0);
     stage_ = declare_parameter("stage", std::string("mcb_drive"));
-    // Shifts the red robots' scripted routes and spin-up later, so test runs can vary
-    // the encounter with the sentry's own (navigated) drive.
     red_delay_s_ = declare_parameter("red_delay_s", 0.0);
     for (const auto &name : kRouteNames) {
       hp_[name] = 400;
@@ -270,13 +264,11 @@ public:
       if (!get_parameter("use_sim_time").as_bool()) {
         throw std::invalid_argument("deterministic_epoch_zero requires use_sim_time");
       }
-      // The coordinator's deadlock guard: only a dead peer is this late.
       max_wait_ = std::chrono::duration<double>(declare_parameter("max_wait_s", 60.0));
       ready_pub_ = create_publisher<std_msgs::msg::Header>(
           "~/ready", rclcpp::QoS(1).reliable().transient_local());
-      // While the clock stands still, send the latest paths again: a sample the gz side
-      // missed would stall the simulation (the mover keys them by stamp).
-      // Truth arrives on gz's threads and wakes nothing here: poll for it.
+      // Resend while the clock stands still, and poll: truth arrives on gz's threads and wakes
+      // nothing here.
       drain_timer_ = create_wall_timer(std::chrono::milliseconds(1), [this] {drain_ticks();});
       resend_timer_ = create_wall_timer(std::chrono::milliseconds(50), [this] {
         const int64_t clock = now().nanoseconds();
@@ -319,7 +311,6 @@ private:
     for (const auto &param : params) {
       if (param.get_name() == "active") {
         if (deterministic_) {
-          // The next tick's time, not whenever this callback ran.
           start_s_ = std::nullopt;
           start_pending_ = param.as_bool();
           start_after_s_ = get_parameter("start_time_s").as_double();
@@ -380,13 +371,10 @@ private:
       run(now(), nullptr);
       return;
     }
-    // Lockstep: the tick's own time, not a later clock this callback happens to see.
     pending_.emplace_back(++ticks_ * 10000000LL, get_clock()->get_clock_type());
     drain_ticks();
   }
 
-  // A tick uses the gz truth and the sentry's odometry as of fixed offsets before it, once
-  // they have arrived, not whatever the latest message was when the callback ran.
   bool snapshot_for(const rclcpp::Time &tick, Snapshot &out) {
     if (stage_ != "mcb_match") {
       return true;
@@ -433,8 +421,7 @@ private:
         if (wall - wait_since_ < max_wait_) {
           return;
         }
-        // A partly filled snapshot would change the match, so fail it instead: the strict
-        // coordinator counts a timeout sent here and ends the session.
+        // Fail rather than use a partly filled snapshot, which would change the match.
         inputs_failed_ = true;
         RCLCPP_ERROR(get_logger(), "lockstep timeout: match environment got no gz truth or "
                      "sentry odometry for tick %.3f s after %.1f s wall",
@@ -452,8 +439,6 @@ private:
   }
 
   void run(const rclcpp::Time &current, const Snapshot *snapshot) {
-    // The first tick after the harness tick the activation was made at, not after whichever
-    // of this node's callbacks happened to run first.
     if (start_pending_ && current.seconds() > start_after_s_) {
       start_s_ = current.seconds();
       start_pending_ = false;
@@ -497,7 +482,6 @@ private:
     }
     for (auto &[name, message] : messages) {
       if (deterministic_) {
-        // The mover turns the head to these (no gz joint command to race the physics step).
         const auto head = head_targets_.find(name);
         if (head != head_targets_.end()) {
           message.twist.twist.angular.x = head->second[0];
@@ -643,7 +627,6 @@ private:
           (root.inverse() * Eigen::Vector4d(aim.x(), aim.y(), aim.z(), 1.0))
               .head<3>();
       auto [yaw, pitch] = sim::cv_head_aim::solve_head_angles(relative);
-      // Keyed by the shooter's truth sample, not drawn from one shared stream.
       PythonRandom noise(aim_noise_key(name, truth.at(name).stamp_s));
       yaw += noise.gauss(0.015);
       pitch += noise.gauss(0.015);

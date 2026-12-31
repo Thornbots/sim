@@ -12,13 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""
-Launch the native drift/ground-truth suites and their test-owned ROS stacks.
-
-The C++ harness starts the shared sim (part:=sim) and each robot stack
-(part:=robot); restart_sim:=true starts both again per case.
-All scored durations use sim time. See README.md for design rationale.
-"""
 import os
 
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
@@ -42,21 +35,16 @@ from sim.display import display_error
 from sim.field import BLUE_START, LOOP_CENTRE, team_start_args
 from sim.suite_exit import finish_suite
 
-# sim.launch.py's odom noise model, forwarded when given (the harness sets them
-# per scenario).
 SIM_PASSTHROUGH = ('odom_noise_enabled', 'odom_drift_stddev', 'odom_jitter_stddev',
                    'odom_jerk_stddev', 'odom_jerk_bias_enabled', 'odom_jerk_bias_x',
                    'odom_jerk_bias_y', 'odom_slip_ratio')
-# Head start for gz and the robot spawn before localization subscribes, so
-# its early "waiting for transform" noise stays out of the scanned logs.
+# Keeps localization's early "waiting for transform" noise out of the scanned logs.
 LOCALIZATION_DELAY_S = 8.0
-# Uncapped, a fast host ran jerk_with_motion at 3.8x with twice the typical
-# error, and failed every run with a bag recorder alongside (#212).
+# Uncapped, jerk_with_motion's error doubles on a fast host.
 DRIFT_REAL_TIME_FACTOR = '2'
 
 
 def _spawn(backend):
-    """Spawn AMCL's blue referee fixture at its start, blank-map backends at the loop."""
     return BLUE_START if backend == 'amcl' else LOOP_CENTRE
 
 
@@ -77,7 +65,6 @@ def _stack(context):
     pkg_share = get_package_share_directory('sim')
     rviz_dir = os.path.join(pkg_share, 'rviz')
     backend = config['backend']
-    # foxglove: this launch's own bridge (_foxglove) covers the whole run.
     sim_args = {'gui': gui, 'rviz': gui, 'foxglove': 'false',
                 'real_time_factor': _real_time_factor(config),
                 'rviz_config': os.path.join(rviz_dir, 'recording', 'localization.rviz'),
@@ -88,20 +75,16 @@ def _stack(context):
         PythonLaunchDescriptionSource(os.path.join(pkg_share, 'launch', 'sim.launch.py')),
         launch_arguments=sim_args.items())
 
-    # No CV: nothing here scores it, and it costs CPU the stack under test needs.
     robot_args = {**team_start_args(),
                   'real_hardware': 'false', 'localization_mode': backend,
                   'use_rf2o': config['use_rf2o'],
-                  # Blank-map SLAM starts at its own (0, 0) boot origin.
                   'load_map': 'false' if backend == 'mapping' else 'true',
                   'enable_target_tracker': 'false', 'enable_target_selector': 'false',
                   'enable_cv_target_bridge': 'false'}
     if backend == 'none':
-        # This fixture boots at the drive loop, not the physical blue start.
         robot_args.update(blue_start_x=str(LOOP_CENTRE[0]),
                           blue_start_y=str(LOOP_CENTRE[1]))
     if backend == 'slam':
-        # slam_toolbox's localization mode needs a .posegraph, and none ships.
         raise RuntimeError('backend:=slam needs a saved pose graph; none ships '
                            '(sentry_localization README.md map_file)')
     robot = IncludeLaunchDescription(
@@ -155,9 +138,7 @@ def _tests(context):
     cmd += config['gtest_args'].split()
     cmd += config['pytest_args'].split()
 
-    # Keep the long-lived fixture and restarted team waiters on one UDP profile;
-    # their REF_SYS delivery must not depend on reused Fast DDS SHM channels.
-    # A scenario's teardown can take ~15s before its process group is stopped.
+    # UDP only: REF_SYS must not depend on reused Fast DDS SHM channels across stack restarts.
     tests = ExecuteProcess(cmd=cmd, name='localization_tests', output='screen',
                            additional_env=udp_env(),
                            sigterm_timeout='30')
@@ -172,7 +153,6 @@ def _launch(context):
 
 
 def _foxglove():
-    # launch/foxglove.launch.py; it stands down if the port is taken.
     return IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
             get_package_share_directory('sim'), 'launch', 'foxglove.launch.py')),

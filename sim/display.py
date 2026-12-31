@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Python launch API adapter for the native display check."""
 import os
 import subprocess
 
@@ -20,7 +19,6 @@ from ament_index_python.packages import get_package_prefix
 
 
 def display_error():
-    """Return the native check's reason, or None when windows can open."""
     executable = os.path.join(get_package_prefix('sim'), 'lib', 'sim', 'display_probe')
     result = subprocess.run([executable], check=True, capture_output=True, text=True)
     return result.stdout.strip() or None

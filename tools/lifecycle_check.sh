@@ -1,26 +1,9 @@
 #!/bin/bash
-# Lifecycle acceptance: end each suite by completion, Ctrl-C, SIGTERM, SIGHUP
-# and a SIGKILLed shell, and assert nothing survives and nothing was killed.
-#
-#   tools/lifecycle_check.sh [--repeat N] [--out DIR] [SUITE:ENDING ...]
-#
-# SUITE   mcb_parked | mcb_drive | mcb_match | tracking   (shortened cells)
-# ENDING  complete | int | term | hup | kill
-#         int/hup signal run_suite.sh's whole process group (what a terminal
-#         does); term and kill signal the shell alone, kill with SIGKILL.
-#         The signal follows the first test starting by AT seconds (default
-#         3); AT=bringup signals 12 s after the launch starts instead.
-# With no SUITE:ENDING the full matrix runs. Run it in the container with sim
-# built and sourced. BACKEND (hosted|renode) and FIRMWARE pick the MCB build
-# (FIRMWARE empty: that backend's own release build);
-# SUITE_ARGS_<suite> replaces a suite's launch arguments.
-#
-# Per run it asserts: run_suite.sh is gone within BOUND seconds of the signal
-# (or, for `complete`, ends by itself: exit 0, or exit 1 with the suite's own
-# summary line when only its score gate failed, which is counted and reported); no process, gz topic, MCB pty
-# link or temporary world is left within GRACE seconds; and no log shows
-# SIGKILL, SIGTERM escalation, a died process or an unclean-shutdown note.
-# Exit 0 only if every run passed.
+# lifecycle_check.sh [--repeat N] [--out DIR] [SUITE:ENDING ...]   (default: all)
+# SUITE   mcb_parked, mcb_drive, mcb_match, tracking
+# ENDING  complete, int, term, hup, kill (int and hup signal the whole process group)
+# AT      seconds after the first test starts, or `bringup` (12 s after launch)
+# SUITE_ARGS_<suite> replaces that suite's launch arguments; BACKEND, FIRMWARE pick the build
 set -uo pipefail
 
 REPEAT=1; OUT=/tmp/lifecycle
@@ -58,22 +41,21 @@ suite_args() {
     esac
 }
 
-live() {  # non-zombie processes that belong to a sim stack, not this script's ancestors
+live() {
     local skip=" $$ " p=$$
     while [ "${p:-1}" -gt 1 ]; do p=$(ps -o ppid= -p "$p" | tr -d ' '); skip+="$p "; done
     ps -eo pid,ppid,pgid,stat,args | awk -v skip="$skip" 'NR > 1 && $4 !~ /^Z/ && index(skip, " " $1 " ") == 0' \
         | grep -E "$PATTERN" | grep -v -e grep -e lifecycle_check -e "ps -eo" -e "python3 -" -e "bash -lc" -e _local_setup_util
 }
 
-leftovers() {  # processes, gz topics, pty links, temporary worlds
+leftovers() {
     live
     local topics; topics=$(timeout 8 gz topic -l 2>/dev/null)
     [ -z "$topics" ] || echo "gz topics in partition ${GZ_PARTITION:-?}: $(echo "$topics" | head -3 | tr '\n' ' ')"
     ls /tmp/mcb_emulator_pty-* /tmp/sim_world_*.sdf 2>/dev/null
 }
 
-# Starts the suite in its own session with default signals, redirects its output
-# and stays behind as the reaper that records the exit status.
+# Default signal dispositions, or a background shell's ignored SIGINT is inherited.
 cat > "$OUT/spawn.py" <<'PY'
 import os, signal, sys
 pidfile, statusfile, logfile = sys.argv[1:4]
@@ -93,7 +75,7 @@ PY
 now() { date +%s; }
 gone() { ! kill -0 "$1" 2>/dev/null; }
 
-run_case() {  # run_case SUITE ENDING INDEX
+run_case() {
     local suite=$1 ending=$2 index=$3 dir fail=() pid signalled="" t_signal t_clean
     dir="$OUT/$(printf '%03d' "$index")-$suite-$ending"; mkdir -p "$dir"
     echo "== [$index] $suite:$ending ($BACKEND)"
@@ -132,7 +114,6 @@ run_case() {  # run_case SUITE ENDING INDEX
         fi
     fi
 
-    # Wait for the shell (or, after a kill, for the whole stack) to end.
     local limit=$BOUND; [ "$ending" = complete ] && limit=$COMPLETE_BOUND
     local t_wait; t_wait=$(now)
     if [ "$ending" = kill ]; then
@@ -147,7 +128,6 @@ run_case() {  # run_case SUITE ENDING INDEX
         done
     fi
     t_clean=$(now)
-    # Give the reaper and init a moment, then judge.
     for _ in $(seq "$GRACE"); do [ -z "$(leftovers)" ] && break; sleep 1; done
     leftovers > "$dir/leftovers.txt"
     [ -s "$dir/leftovers.txt" ] && fail+=("leftovers: $(head -3 "$dir/leftovers.txt" | tr '\n' '|')")
@@ -155,8 +135,7 @@ run_case() {  # run_case SUITE ENDING INDEX
     local status; status=$(cat "$dir/status" 2>/dev/null || echo none)
     echo "$status" > "$dir/exit_status"
     if [ "$ending" = complete ] && [ "$status" != 0 ]; then
-        # A failed score gate is the suite's verdict, not a lifecycle fault: the
-        # run still reached its own end (summary line) and shut down below.
+        # A failed score gate is the suite's verdict, not a lifecycle fault.
         if [ "$status" = 1 ] && grep -q -E '=== [0-9]+ passed.* in [0-9.]+s ===' "$dir/run.log"; then
             echo "   note: suite verdict failed (exit 1); see $dir/run.log" | tee "$dir/verdict-failed"
         else
@@ -170,7 +149,7 @@ run_case() {  # run_case SUITE ENDING INDEX
     fi
     local logs=("$dir/run.log")
     [ -f "$dir/stack.log" ] && logs+=("$dir/stack.log")
-    # The suite's own exit code is the interrupted test's verdict, not a shutdown fault.
+    # The suite's own exit code is not a shutdown fault.
     if grep -E -h "$BAD_LOG" "${logs[@]}" 2>/dev/null | grep -v -E '\[[a-z0-9_]+_tests-[0-9]+\]: process has died' \
             > "$dir/bad-lines.txt" && [ -s "$dir/bad-lines.txt" ]; then
         fail+=("$(wc -l < "$dir/bad-lines.txt") unclean-shutdown log lines, e.g. $(head -1 "$dir/bad-lines.txt" | cut -c1-110)")

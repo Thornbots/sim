@@ -1,20 +1,6 @@
 // Copyright 2026 Thornbots
 // Licensed under the Apache License, Version 2.0.
 
-// Lockstep gate between rf2o and the EKF. rf2o answers a lidar scan at a wall-timed
-// moment, so the stock EKF either had the result at its next tick or not. This node holds
-// each result back and releases it at a lockstep hold chosen to precede an EKF tick: the
-// first hold (`phase_s` + n * `period_s`, the tick minus one step) at least `ready_lag_s`
-// after the scan stamp. At each hold at or after `start_s` it waits (wall time) for the
-// quality diagnostic of every scan due and, when rf2o reports an increment, its
-// Odometry; republishes those in stamp order; then publishes the hold time on `mark_topic`
-// for the coordinator's chain once the navigation adapter's output (`forward_topic`, the
-// EKF's input) carries every stamp released, and, with `queued_topic` (the EKF's
-// `~/queued_stamps`), once the EKF has queued each of them. Scans are expected from
-// `scan_start_s` at the lidar's `scan_period_s`, each following the last one's stamp
-// (scan_schedule.hpp); a scan stamped outside that window ends the node, which fails the run.
-// It reads only stamps and the node clock, which the chain keeps at the hold.
-
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -47,7 +33,6 @@ public:
     period_ns_ = to_ns(declare_parameter("period_s", 0.034));
     const int64_t phase_ns = to_ns(declare_parameter("phase_s", 0.0));
     const int64_t start_ns = to_ns(declare_parameter("start_s", 0.1));
-    // The lidar's update period has no default: the launch reads it from the URDF.
     schedule_.emplace(
       to_ns(declare_parameter("scan_period_s", 0.0)), to_ns(declare_parameter("scan_start_s", 0.17)),
       to_ns(declare_parameter("step_s", 0.001)));
@@ -110,7 +95,6 @@ private:
         releasing_ = false;
       }
       if (now().nanoseconds() < next_hold_ns_) {return;}
-      // Every scan whose result is due at this hold must have answered.
       sim::ScanSchedule schedule = *schedule_;
       const auto due = schedule.take_due(qualities_, next_hold_ns_, lag_ns_);
       if (!due) {return;}
@@ -144,7 +128,7 @@ private:
   rclcpp::Subscription<std_msgs::msg::Header>::SharedPtr queued_sub_;
   rclcpp::TimerBase::SharedPtr timer_;
 };
-}  // namespace
+}
 
 int main(int argc, char ** argv)
 {

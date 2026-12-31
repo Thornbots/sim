@@ -21,7 +21,6 @@
 namespace
 {
 
-// A plate whose normal is turned `theta` rad from the line of sight.
 double std_at(double theta, double range, double px = 1.0, double floor = 0.03)
 {
   const Eigen::Vector3d to_cam(1.0, 0.0, 0.0);
@@ -33,13 +32,11 @@ double std_at(double theta, double range, double px = 1.0, double floor = 0.03)
 
 TEST(NormalNoiseModel, HeadOnYawIsUnmeasuredAt3m)
 {
-  // Only bar-length perspective is left: 2 px / (615*0.055*0.135/9) > pi.
   EXPECT_DOUBLE_EQ(std_at(0.0, 3.0), M_PI);
 }
 
 TEST(NormalNoiseModel, ObliquePlateMatchesRoiDepthNodesModel)
 {
-  // roi_depth_query::normalYawStd at 45 degrees, 3 m, 1 px.
   const double t = M_PI / 4.0, f = 615.0, W = 0.135, H = 0.055, z = 3.0;
   const double persp = f * H * W * std::cos(t) / (z * z), width = f * W * std::sin(t) / z;
   const double expected = 1.0 / std::sqrt(persp * persp / 4.0 + width * width);

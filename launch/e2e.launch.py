@@ -12,16 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""
-Launch the MCB emulator integration suites and their camera-free Gazebo stacks.
-
-Every stage runs truth detections, the real CV stack, the selected MCB backend
-and the real UART bridge. mcb_parked scores 12 opponent cells with our robot
-parked; mcb_drive drives from spawn to center; mcb_match adds a 2v2 fight; mcb_route
-drives thornbots_nav's route alone through HP retreats and a second game.
-Tests own their stack process group; run_tests:=false launches only the stack.
-See README.md for design rationale and ../../docs/E2E_PLAN.md for acceptance criteria.
-"""
 import atexit
 import json
 import math
@@ -63,20 +53,17 @@ from sim.suite_exit import finish_suite, suite_command
 
 STAGES = ('mcb_parked', 'mcb_drive', 'mcb_match', 'mcb_route')
 DRIVING = ('mcb_drive', 'mcb_match')
-# mcb_route drives alone: its opponent waits outside the field, hidden from the detector.
 AWAY = (0.0, 8.0)
-ROBOT_DELAY_S = 8.0  # as localization_tests.launch.py: the sim is up first
+ROBOT_DELAY_S = 8.0
 OPPONENT = 'opponent_0'
-OPPONENT_CLASS = 6  # red; we are blue
-# gz_bridge latches /clock (sim/src/gz_bridge.cpp): a reader matched after a hold's only clock
-# sample must still get it, or its clock stays behind the hold forever.
+OPPONENT_CLASS = 6  # red
+# A reader that matches after a hold's only clock sample must still get it, or it stalls forever.
 RELIABLE_CLOCK = {'qos_overrides./clock.subscription.reliability': 'reliable',
                   'qos_overrides./clock.subscription.durability': 'transient_local'}
 POSE_BOOT_READY = '/sim/e2e/pose_boot_ready'
 
 
 def lidar_period_s(xacro_file):
-    """Return the period of the model's gz lidar, whose `update_rate` is its one definition."""
     for sensor in ElementTree.parse(xacro_file).iter('sensor'):
         if sensor.get('name') == 'lidar':
             return 1.0 / float(sensor.findtext('update_rate'))
@@ -89,7 +76,6 @@ LIDAR_PERIOD_S = lidar_period_s(SENTRY_XACRO)
 
 
 def startup_wait_s(config):
-    """Wall seconds the gate and spawn check may wait at epoch zero for the stack."""
     return float(config['epoch_startup_timeout_s'] or (
         1200 if config['backend'] == 'renode' else 90)) + 60
 
@@ -142,7 +128,6 @@ def _sim(context):
                           'firmware_binary': config['firmware_binary'],
                           'mcb_backend': config['backend'],
                           'mcb_game_stage': '4',
-                          # Our Sentry starts blue (match_scenario::teams()).
                           'team': 'blue' if config['stage'] == 'mcb_match' else '',
                           'mcb_robot_id': '7' if config['route_team'] == 'red' else '107',
                           'real_time_factor': config['real_time_factor'],
@@ -154,91 +139,51 @@ def _is_true(context, name):
     return context.launch_configurations[name].lower() in ('true', '1', 'yes')
 
 
-# Lockstep chains for the Jetson-side producers whose frames reach the firmware, and the
-# data they consume. `acks` are groups (`a|b`: any one); `lag_s`/`align_s` hold after the
-# tick (see lockstep_coordinator.cpp). Topic names: `<topic>#<type>` acks any message
-# whose first field is a Header. Rates are the nodes' own timers and sources.
+# Chain and ack syntax: src/lockstep_coordinator.cpp.
 ODOM = 'nav_msgs/msg/Odometry'
-EKF_PERIOD_S = 0.034  # simulation only: 29.4 Hz for the stock 30 Hz, a whole number of ms
+EKF_PERIOD_S = 0.034  # stock 30 Hz, but must be a whole number of ms
 SCAN_START_S = 0.17
 MANAGER_FRAME_ACK = '/target_manager/frame_ack'
 MANAGER_TICK_ACK = '/target_manager/tick_ack'
-# Simulation only: AMCL's modelled latency. It needs nav_odom TF past the scan, which comes
-# with the next EKF output (34 ms apart), so every tick this late can wait for it.
+# Must exceed EKF_PERIOD_S: AMCL needs the nav_odom TF from the EKF output after the scan.
 AMCL_DELAY_S = 0.05
 MANAGER_FRAME_ACK_PARAMETER = 'state_ack_topic'
 PRODUCER_CHAINS = {
-    # rf2o's verdict on a lidar scan: its quality diagnostic, one per scan even when the
-    # match fails (no odometry then). gz stamps the lidar on whole milliseconds, 89 or 90 ms
-    # apart by gz-sensors version, so each tick follows the last scan's stamp (follow_acks);
-    # rf2o grades from the second scan, the first after SCAN_START_S. It needs /odom and TF
-    # past the scan stamp, and POSE skips every 100th slot, so wait 30 ms.
-    # map_pose_publisher has seen the scan too, so EKF ticks from AMCL_DELAY_S after it wait
-    # for AMCL's answer; otherwise AMCL's compute time picked the tick that used it.
+    # The lag covers /odom and TF past the scan stamp: POSE skips every 100th slot.
     'scan': {'period_s': LIDAR_PERIOD_S, 'phase_s': 0.0, 'start_s': SCAN_START_S, 'lag_s': 0.03,
              'follow_acks': True,
              'acks': ['/scan_odom/quality#diagnostic_msgs/msg/DiagnosticArray',
                       '/map_pose_publisher/scan_seen']},
-    # Releases rf2o's results to the EKF one step before the tick that may use them
-    # (scan_odom_gate): the first such hold at least 30 ms after the scan, which is when
-    # the scan chain has held for the match. Without it a result reached either tick.
     'ekf_pre': {'period_s': EKF_PERIOD_S, 'phase_s': 0.0, 'start_s': 0.1, 'lag_s': 0.0,
                 'acks': ['/sim/e2e/scan_released']},
-    # The EKF (stock robot_localization) ticks from a ROS timer created at its first non-zero
-    # clock, which `boot_hold_s` makes 1 ms. EKF_PERIOD_S is a whole number of milliseconds so
-    # every tick lands on one clock value. Its odometry is stamped with its newest
-    # measurement and the relay's clock can trail the EKF's, so the ack is a count: one
-    # relay frame or mark per tick. map_pose_publisher emits one result per EKF
-    # input, including invalid poses when TF/backend covariance is unavailable;
-    # the relay answers those with a none-mark, so global-data loss cannot hold physics.
     'ekf': {'period_s': EKF_PERIOD_S, 'phase_s': 0.001, 'start_s': 0.002, 'lag_s': 0.0,
             'acks': ['~/dji_serial_bridge/tx_ack/relocalize|~/sim/e2e/relocalize_none']},
-    # point_to_cv_target's 40 Hz idle look.
     'cv_target': {'period_s': 0.025, 'phase_s': 0.0, 'lag_s': 0.0, 'acks': [
         '/dji_serial_bridge/tx_ack/cv_target|/sim/e2e/cv_target_none']},
-    # detector_standin's 60 Hz frame through selector, tracker and manager to TARGET_STATE; the
-    # tracker needs TF 10 ms past the capture (pose_latency_s) and gz poses on a 4 ms grid.
     'detector': {'period_s': 1.0 / 60.0, 'phase_s': 0.0, 'lag_s': 0.025, 'align_s': 0.004,
                  'acks': [f'{MANAGER_FRAME_ACK}@tick|'
                           '/sim/e2e/target_state_none@tick']},
-    # target_manager's 5 ms decision grid: a confidence-decay clear decided between frames
-    # reaches the firmware at its tick, not whenever the timer callback ran.
     'manager': {'period_s': 0.005, 'phase_s': 0.0, 'start_s': 0.005, 'lag_s': 0.0,
                 'acks': [f'{MANAGER_TICK_ACK}@tick']},
-    # waypoint_nav's 10 Hz NAV_GOAL, held 1 ms after its tick so the EKF chain (same
-    # instant every third tick) has been released first.
     'nav': {'period_s': 0.1, 'phase_s': 0.0, 'lag_s': 0.0, 'acks': [
         '/dji_serial_bridge/tx_ack/nav_goal|/sim/e2e/nav_goal_none']},
 }
-# Marks set on the robot launch; mcb_relay and waypoint_nav start here and are set above.
 PRODUCER_MARKS = {
-    # The detector chain holds at tick + 25 ms rounded to the 4 ms gz pose grid.
     'process_delay_s': 0.025,
     'process_align_s': 0.004,
-    # tf2 interpolates a sample at the query once a newer one has arrived; wait for one.
     'tf_lookahead_s': 0.001,
     'cv_target_none_topic': '/sim/e2e/cv_target_none',
     'target_state_none_topic': '/sim/e2e/target_state_none',
-    # AMCL answers every scan; map_pose_publisher uses an answer AMCL_DELAY_S after its scan.
-    # AMCL starts from the spawn prior at the first scan from 5 s (bring-up ends at 10 s),
-    # whenever its wall-timed activation and /initialpose came; amcl_seed seeds it.
     'scan_result_topic': '/amcl/scan_result',
     'refresh_after_s': 0.5,
     'start_at_s': 5.0,
-    # A YAML list: seeded_ekf hands its parameters to AMCL as -p arguments.
+    # Must be a YAML list: seeded_ekf hands its parameters to AMCL as -p arguments.
     'backend_result_topic': '/amcl/scan_result',
     'backend_delay_s': AMCL_DELAY_S,
 }
 
 
 def _resolve_modes(context):
-    """
-    Replace the `auto` startup modes with true or false for every consumer.
-
-    Coordinated UART follows lockstep, which its gate needs. Epoch-zero startup
-    (paused gz, readiness barrier, no wall-time bring-up) follows coordinated UART
-    without the relay fixture. Explicit values are validated by `_validate_modes`.
-    """
     config = context.launch_configurations
     uart = config['uart_deterministic'].lower()
     uart_on = _is_true(context, 'lockstep') if uart in ('', 'auto') else uart in (
@@ -261,10 +206,9 @@ LIDAR_ARGS = ('enable_lidar_tracker', 'lidar_looks')
 
 
 def _lidar_args(context):
-    """Return the lidar features asked for; fail if the installed thornbots_pkg lacks one."""
     asked = [name for name in LIDAR_ARGS if _is_true(context, name)]
     if asked:
-        # An include drops arguments its file does not declare without a word.
+        # An include silently drops arguments its file does not declare.
         path = os.path.join(
             get_package_share_directory('thornbots_pkg'), 'launch', 'auto.launch.py')
         declared = {argument.name for argument in PythonLaunchDescriptionSource(
@@ -276,12 +220,6 @@ def _lidar_args(context):
 
 
 def _barrier_nodes(stage, lidar_tracker=False, producers=False):
-    """
-    Return the nodes that must have met before the stack counts as constructed.
-
-    AMCL and its map server are absent: they start on referee data (a pose cannot
-    be set before TF exists), they are off the hit path, and so keep that gate.
-    """
     nodes = ['detector_standin', 'dji_serial_bridge', 'mcb_relay', 'waypoint_nav',
              'mcb_emulator', 'scan_bridge', 'lidar_scan', 'head_slider_relay', 'opponent_driver',
              'point_to_cv_target', 'target_selector', 'target_tracker', 'target_manager',
@@ -300,8 +238,6 @@ def _barrier_nodes(stage, lidar_tracker=False, producers=False):
     return nodes
 
 
-# With run_tests:=true the suite launches the stack itself, so every argument is one of:
-# a suite option, passed on to that stack, or refused when it is not its default.
 SUITE_OPTIONS = {
     'run_tests', 'stage', 'backend', 'speeds', 'paths', 'pose_latency_s', 'real_time_factor',
     'duration', 'log_dir', 'headless', 'projectile_balls', 'armor_hit_blinks', 'firmware_fixes',
@@ -311,10 +247,8 @@ STACK_ARGS = {
     'lidar_looks', 'firmware_binary', 'foxglove',
     'referee_hud', 'mcb_device_link', 'producer_chains', 'epoch_startup_timeout_s'}
 REFUSED_ARGS = {
-    # Transport fixtures and startup diagnostics: the scores assume neither.
     'deterministic_epoch_zero', 'uart_deterministic', 'uart_relay_fixture', 'uart_baud',
     'mcb_read_delay_ms', 'epoch_coordinator_delay_s',
-    # The suite sets these itself, target_* per cell.
     'harness_chain', 'epoch_readiness_extra', 'target_speed', 'target_spin_hz'}
 
 
@@ -372,7 +306,7 @@ def generate_launch_description():
         ['ros2', 'run', 'sim', 'e2e_suite', '--print-launch-constants'],
         check=True, capture_output=True, text=True).stdout
     parked_paths = json.loads(constants)
-    coordinated = LaunchConfiguration('uart_deterministic')  # resolved by _resolve_modes
+    coordinated = LaunchConfiguration('uart_deterministic')
 
     def detector(opponents, match_referee, hidden):
         detector_noise = PythonExpression(
@@ -389,7 +323,6 @@ def generate_launch_description():
                 'opponents': opponents,
                 'hidden_from_s': 0.0 if hidden else -1.0,
                 'seed': ParameterValue(LaunchConfiguration('detector_seed'), value_type=int),
-                # The estimation bench's D435-shaped ray noise; see README.md's target driver.
                 'noise_depth_range_coeff': ParameterValue(
                     PythonExpression([detector_noise, ' * 0.0036']), value_type=float),
                 'noise_lateral_rad': ParameterValue(
@@ -410,10 +343,9 @@ def generate_launch_description():
                     LaunchConfiguration('target_speed'), value_type=float),
                 'spin_hz': ParameterValue(
                     LaunchConfiguration('target_spin_hz'), value_type=float),
-                'origin_yaw': -math.pi / 2,  # Preserve the field-safe parked paths.
+                'origin_yaw': -math.pi / 2,
                 **path,
             }])
-    # The path the opponent's OpponentMover system rides, into gz.
     path_topic = PythonExpression([
         "'/sim/match/opponent_0/path' if '", LaunchConfiguration('stage'),
         "' in ", repr(DRIVING), " else '/target/ground_truth_odom'"])
@@ -423,8 +355,6 @@ def generate_launch_description():
         arguments=[f'/model/{OPPONENT}/path@nav_msgs/msg/Odometry]gz.msgs.Odometry'],
         remappings=[(f'/model/{OPPONENT}/path', path_topic)],
         parameters=[{'use_sim_time': False}])
-    # The hosted firmware parked (DrivetrainStopCommand) on a pty, as
-    # auto.launch.py starts the bridge and relay with real_hardware:=true.
     marks = LaunchConfiguration('producer_chains')
     bridge = Node(
         package='dji_serial_bridge', executable='dji_serial_bridge_node',
@@ -445,7 +375,6 @@ def generate_launch_description():
                      'message_clock': ParameterValue(marks, value_type=bool),
                      'raw_odom_ack_topic': PythonExpression([
                          "'/sim/e2e/relay_odom' if '", marks, "' == 'true' else ''"])}])
-    # auto.launch.py starts waypoint_nav only with real_hardware:=true, like the relay.
     nav_config = os.path.join(get_package_share_directory('thornbots_nav'), 'config')
     waypoint_nav = Node(
         package='thornbots_nav', executable='waypoint_nav', name='waypoint_nav', output='screen',
@@ -483,22 +412,16 @@ def generate_launch_description():
                               "' == 'true' else 'true'"]),
                           'tf_lookup_lag_s': '0.05',
                           'nav_tf_lookup_lag_s': '0.1',
-                          # Its wall-clock ping protocol writes UART frames at wall-timed moments.
+                          # Its wall-clock ping writes UART frames at wall-timed moments.
                           'enable_mmm': PythonExpression([
                               "'false' if '", LaunchConfiguration('producer_chains'),
                               "' == 'true' else 'true'"]),
-                          # Equal-stamp measurements (pose and twist of one message, scan
-                          # odometry) order by topic, not by callback arrival.
                           'ekf_deterministic_order': PythonExpression([
                               "'true' if '", LaunchConfiguration('producer_chains'),
                               "' == 'true' else ''"]),
                           'ekf_frequency_hz': PythonExpression([
                               "'", repr(1.0 / EKF_PERIOD_S), "' if '",
                               LaunchConfiguration('producer_chains'), "' == 'true' else ''"]),
-                          # tf2 returns a sample exactly or slerps at ratio 0 (1 ulp off) by
-                          # whether the next one has arrived; wait for a newer sample (at most
-                          # 20 ms later, since POSE-grid TF skips every 100th slot; the scan
-                          # chain holds 30 ms).
                           'scan_navigation_odom_topic': PythonExpression([
                               "'/scan_odom/gated' if '", LaunchConfiguration('producer_chains'),
                               "' == 'true' else '/scan_odom'"]),
@@ -516,7 +439,7 @@ def generate_launch_description():
                               "'udp_only' if '", coordinated, "' == 'true' else 'default'"]),
                           'use_rf2o': 'true', 'load_map': 'true'}.items())
 
-    # The bridge opens the pty once, so it starts after the emulator makes it.
+    # The bridge opens the pty once, so it must start after the emulator makes it.
     uart_ready = Node(package='sim', executable='mcb_ready', arguments=[
         LaunchConfiguration('mcb_device_link'),
         PythonExpression(["'600' if '", LaunchConfiguration('backend'),
@@ -534,7 +457,6 @@ def generate_launch_description():
                                EmitEvent(event=Shutdown(reason='MCB UART readiness failed'))])]))
     common = [path_bridge, uart_start, uart_ready]
 
-    # One board batch ahead avoids outrunning the wall deadline during learning.
     def coordinator(deterministic, stage, extra_ready, startup_timeout, harness_chain,
                     producers, shutdown_file):
         params = {'chains': ['mcb_batch'], 'mcb_batch.period_s': 0.005,
@@ -543,8 +465,6 @@ def generate_launch_description():
                       "' == 'renode' else '0.05'"]), value_type=float),
                   'mcb_batch.phase_s': 0.0, 'mcb_batch.acks': ['/mcb_emulator/tick']}
         if harness_chain:
-            # The scorer decides on a 50 ms tick, 1 ms after the other chains' ticks, so
-            # that anything it sets is seen by the first tick after, never half of one.
             params['chains'] = ['mcb_batch', 'harness']
             params.update({'harness.period_s': 0.05, 'harness.phase_s': 0.001,
                            'harness.acks': ['/sim/e2e/harness_ack']})
@@ -591,12 +511,9 @@ def generate_launch_description():
                                'uart_deterministic without uart_relay_fixture')
         opponent_params = {'use_sim_time': True, 'name': OPPONENT,
                            'team_look': stage == 'mcb_match'}
-        # The mover then waits for the path sample of each tick instead of using whichever
-        # arrived (target_driver 60 Hz; match_environment 100 Hz).
         path_hz = ({'path_hz': 100.0 if stage in DRIVING else 60.0}
                    if _is_true(context, 'producer_chains') else {})
         opponent_params.update(path_hz)
-        # The board boots inside robot creation, so scene checks may wait that long.
         scene_wait = {'startup_timeout_s': startup_wait_s(context.launch_configurations)}
         if deterministic:
             opponent_params.update(scene_wait)
@@ -661,15 +578,14 @@ def generate_launch_description():
                 'consumer_ack_topic': '/dji_serial_bridge/tx_ack/target_state',
                 'tick_ack_topic': MANAGER_TICK_ACK,
                 'target_state_none_topic': ''}}
-            # The scan chain holds for every scan, so each must reach its readers even when
-            # one matched after the first scan or was stalled: latch, read reliably.
+            # The scan chain waits for every scan, so a late reader must still get each one.
             robot_params['lidar_self_filter'] = {'ros__parameters': {'latched': True}}
             robot_params['rf2o_laser_odometry'] = {'ros__parameters': {'reliable_scans': True}}
         if stage == 'mcb_parked':
             robot_params['point_to_cv_target'] = {'ros__parameters': {
                 'idle_zone': parked_paths['idle_zone']}}
         if robot_params:
-            # Jazzy's global SetParameter stringifies arrays as Python tuples.
+            # Not SetParameter: Jazzy's stringifies arrays as Python tuples.
             with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as params:
                 json.dump(robot_params, params)
             atexit.register(os.unlink, params.name)
@@ -686,7 +602,7 @@ def generate_launch_description():
         harness_chain = _is_true(context, 'harness_chain')
         if harness_chain and not deterministic:
             raise ValueError('harness_chain requires epoch-zero startup')
-        # A stock EKF would silently ignore ekf_deterministic_order and order ties by timing.
+        # A stock EKF would silently ignore ekf_deterministic_order.
         if producers and not os.path.exists(os.path.join(
                 get_package_share_directory('robot_localization'), 'thornbots_fork')):
             raise RuntimeError('producer_chains needs the Thornbots robot_localization fork '
@@ -720,7 +636,7 @@ def generate_launch_description():
             output='screen',
             parameters=[{'nodes': _barrier_nodes(stage, bool(_lidar_args(context)), producers),
                          'timeout_s': startup_timeout}]) if deterministic else None
-        # With epoch-zero startup AMCL starts before any TF, so it is given its pose later.
+        # AMCL starts before any TF here, so it is given its pose later.
         pose_setter = Node(
             package='sim', executable='initial_pose_setter', name='initial_pose_setter',
             output='screen',
@@ -766,8 +682,6 @@ def generate_launch_description():
                 action.name: perform_substitutions(context, action.default_value)
                 for action in description.entities if isinstance(action, DeclareLaunchArgument)})
         _resolve_modes(context)
-        # Leave shutdown escalation to the process supervisors. DDS reader/writer cleanup
-        # may take longer than launch's interactive defaults on a loaded host.
         guards = [SetLaunchConfiguration('sigterm_timeout', '60')]
         transport = ([SetEnvironmentVariable(name, value) for name, value in udp_env().items()]
                      if _uart_coordinated(context) else [])
@@ -864,9 +778,6 @@ def generate_launch_description():
                               description="the opponent's speed along its path, m/s"),
         DeclareLaunchArgument('target_spin_hz', default_value='1.5',
                               description="the opponent's chassis spin, Hz"),
-        # run_tests: the C++ harness alone, which brings the stack up as one process
-        # group and kills the group after; a stack here outlived the tests'
-        # Shutdown (gz sim survived its ruby wrapper, 2026-09-29).
         OpaqueFunction(function=entry),
     ])
     return description

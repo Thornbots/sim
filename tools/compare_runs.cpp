@@ -89,8 +89,6 @@ bool finite_vector(const Json &value, size_t size) {
          std::all_of(value.begin(), value.end(), finite_number);
 }
 void validate_record(const Json &row, const std::string &name) {
-  // Validate the core emitted by shot_hit_suite and Scorer::{judge_state,pose_errors}.
-  // Extra diagnostics can be absent or null (for example unavailable stamped TF).
   const auto stamp = name == "shots.jsonl" && !row.contains("t") ? "t_fire" : "t";
   if (!row.contains(stamp) || !finite_number(row.at(stamp)))
     throw std::runtime_error("unusable record: expected finite numeric " + std::string(stamp));

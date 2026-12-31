@@ -12,11 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""
-The planning maps waypoint_nav uses still match the field sim collides with.
-
-sentry_localization has the same test, but its CI does not run when only sim changes.
-"""
+"""Not redundant with sentry_localization's copy, whose CI skips sim-only changes."""
 import importlib.util
 from pathlib import Path
 

@@ -12,9 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// What the detector stand-in sees of one armor panel: the box YOLO would
-// draw, from truth. The camera frame is REP-103 (x forward, y left, z up),
-// as the `camera` link; a panel's face is its link's y-z plane, outward +x.
+// The camera frame is REP-103 (`camera` link). A panel's face is its link's y-z plane, outward +x.
 
 #ifndef SIM__PANEL_VIEW_HPP_
 #define SIM__PANEL_VIEW_HPP_
@@ -42,9 +40,6 @@ struct PanelBox
   double depth;  // camera x of the panel's centre, m
 };
 
-// The panel's box in the image, if its face turns toward the camera within
-// `half_angle` (rad) of its normal and its centre lands in the image in
-// front of `near`. Corners off the image are clipped.
 inline std::optional<PanelBox> view_panel(
   const Eigen::Isometry3d & camera_T_panel, double width, double height,
   const Intrinsics & k, double half_angle, double near = 0.1)
@@ -82,9 +77,8 @@ inline std::optional<PanelBox> view_panel(
   return PanelBox{(u0 + u1) / 2.0, (v0 + v1) / 2.0, u1 - u0, v1 - v0, c.x(), c.y(), centre.x()};
 }
 
-// The panel's face corners in the camera frame, TL, TR, BR, BL as the
-// camera sees them (PanelDetection.msg's order). The face looks back along
-// its +x, so the camera's left is the panel's -y.
+// TL, TR, BR, BL as the camera sees them (PanelDetection.msg's order). The panel faces back
+// along its +x, so the camera's left is the panel's -y.
 inline std::array<Eigen::Vector3d, 4> panel_corners(
   const Eigen::Isometry3d & camera_T_panel, double width, double height)
 {
@@ -93,7 +87,6 @@ inline std::array<Eigen::Vector3d, 4> panel_corners(
     camera_T_panel * Eigen::Vector3d(0.0, w, -h), camera_T_panel * Eigen::Vector3d(0.0, -w, -h)};
 }
 
-// Pose at `t` from two samples around it: lerp and slerp.
 inline Eigen::Isometry3d interpolate(
   double t0, const Eigen::Isometry3d & a, double t1, const Eigen::Isometry3d & b, double t)
 {
@@ -105,6 +98,6 @@ inline Eigen::Isometry3d interpolate(
   return out;
 }
 
-}  // namespace sim
+}
 
-#endif  // SIM__PANEL_VIEW_HPP_
+#endif

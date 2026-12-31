@@ -12,15 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// The camera chain's stand-in for the match test: /cv/panel_detections
-// (PanelDetectionArray, `camera` frame, REP-103) from gz truth at rate_hz,
-// what roi_depth_node would publish from YOLO and the depth image, with no
-// camera rendered. Each tick is stamped with its sim time; a panel is kept if
-// it faces the camera (exposure_half_angle_deg) and its centre lands in the
-// D435's image. No occlusion. noise_depth_range_coeff (std range^2) and
-// noise_lateral_rad (std range) shift each panel along and across its ray,
-// both 0 by default. class_ids[i] tags opponents[i]. see README.md for design rationale
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -72,7 +63,6 @@ Eigen::Isometry3d to_iso(const gz::msgs::Pose & p)
   return out;
 }
 
-// `link` in `ancestor`'s frame, through the fixed joints between them.
 Eigen::Isometry3d link_in(
   const urdf::Model & model, const std::string & link, const std::string & ancestor)
 {
@@ -98,7 +88,7 @@ struct Sample
   Eigen::Isometry3d root_T_head_pitch;
 };
 
-}  // namespace
+}
 
 class DetectorStandin : public rclcpp::Node
 {
@@ -110,18 +100,16 @@ public:
     opponents_ = declare_parameter("opponents", std::vector<std::string>{"opponent_0"});
     class_ids_ = declare_parameter("class_ids", std::vector<int64_t>{6});
     half_angle_ = declare_parameter("exposure_half_angle_deg", 72.5) * M_PI / 180.0;
-    // Synthetic capture-time detection confidence copied to every visible panel.
     score_ = declare_parameter("score", 0.9);
     if (!std::isfinite(score_) || score_ < 0 || score_ > 1) {
       throw std::invalid_argument("score must be a finite confidence in [0, 1]");
     }
-    // Capture-time disappearance boundary; negative disables it. Empty frames and acks continue.
+    // negative: never
     declare_parameter("hidden_from_s", -1.0);
     frame_id_ = declare_parameter("frame_id", "camera");
     depth_coeff_ = declare_parameter("noise_depth_range_coeff", 0.0);
     lateral_rad_ = declare_parameter("noise_lateral_rad", 0.0);
     seed_ = static_cast<uint64_t>(declare_parameter("seed", 0));
-    // The URDF camera's: 640x480, horizontal_fov 1.5184, 0.1-10 m.
     const int w = declare_parameter("image_width", 640);
     const int h = declare_parameter("image_height", 480);
     const double f = w / 2.0 / std::tan(declare_parameter("horizontal_fov", 1.5184) / 2.0);
@@ -191,8 +179,7 @@ public:
         });
     }
 
-    // Gazebo callbacks only store truth. Publish on the ROS executor so a
-    // transport callback cannot be publishing while the ROS node is destroyed.
+    // Gazebo callbacks only store truth: publishing from one can race the ROS node's destruction.
     drain_timer_ = create_wall_timer(std::chrono::milliseconds(1), [this]() {
         std::lock_guard<std::mutex> lock(mutex_);
         drain();
@@ -294,7 +281,7 @@ private:
     std::lock_guard<std::mutex> lock(mutex_);
     auto & h = history_[name];
     if (!h.empty() && t <= h.back().t) {
-      h.clear();  // sim time went back: a reset
+      h.clear();
     }
     h.push_back(Sample{t, *world_T_model * *model_T_root,
         model_T_root->inverse() * *model_T_head_pitch});
@@ -305,7 +292,6 @@ private:
 
   enum class At { kWait, kGone, kOk };
 
-  // Poses at t; kWait until the history reaches t, kGone if it has moved past.
   At sample_at(const std::string & name, double t, Sample & out) const
   {
     const auto & h = history_.at(name);
@@ -326,7 +312,6 @@ private:
     return At::kOk;
   }
 
-  // Answers every tick once the still-detectable robots' poses reach it.
   void drain()
   {
     if (failed_) {
@@ -363,8 +348,7 @@ private:
     }
   }
 
-  // Every panel the camera sees, as roi_depth_node would deproject it; empty
-  // frames too, so downstream timeouts see the rate.
+  // Publish empty frames too: downstream timeouts depend on the rate.
   void publish(
     const rclcpp::Time & stamp, const Sample & ours,
     const std::vector<std::optional<Sample>> & theirs)
@@ -410,9 +394,6 @@ private:
     pub_->publish(out);
   }
 
-  // A D435-shaped error: std depth_coeff * r^2 along the ray, lateral_rad * r across it.
-  // Drawn from a stream keyed by (seed, capture stamp, opponent, panel), so a
-  // detection's error does not depend on which others were drawn before it.
   Eigen::Vector3d ray_noise(
     const Eigen::Vector3d & p, int64_t stamp_ns, size_t opponent, size_t panel)
   {
@@ -451,7 +432,7 @@ private:
   std::vector<Eigen::Isometry3d> root_T_panels_;
   double panel_w_ = 0.0, panel_h_ = 0.0;
 
-  std::mutex mutex_;  // gz's callbacks run on its own threads
+  std::mutex mutex_;
   std::deque<rclcpp::Time> pending_;
   std::map<std::string, std::deque<Sample>> history_;
   std::map<std::string, rclcpp::Time> defeated_from_;
@@ -468,6 +449,6 @@ private:
   gz::transport::Node gz_;  // Destroy subscriptions before the state their callbacks use.
 };
 
-}  // namespace sim
+}
 
 RCLCPP_COMPONENTS_REGISTER_NODE(sim::DetectorStandin)

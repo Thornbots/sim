@@ -27,7 +27,6 @@ namespace
 
 using Eigen::Vector3d;
 
-// Independent FK with the URDF's literal joint origins.
 std::pair<Vector3d, Vector3d> muzzle_pose(double theta_y, double theta_p)
 {
   const Vector3d p_head(0, 0, 0.267503694);

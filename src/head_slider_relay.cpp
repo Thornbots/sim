@@ -64,8 +64,6 @@ public:
     return reader_done_.load();
   }
 
-  // Signal the echo and publish children without waiting, so that several
-  // relays can all be told to stop before any is joined.
   void request_stop()
   {
     pid_t echo_pid = -1;
@@ -98,9 +96,8 @@ public:
 private:
   void read_slider()
   {
-    // CLOEXEC: the other relay's concurrent fork+exec must not inherit this
-    // write end, or this reader never sees EOF until that child dies and
-    // stopping one relay before the other deadlocks.
+    // CLOEXEC: if the other relay's child inherits this write end, this reader never sees EOF
+    // and stopping deadlocks.
     int pipe_fds[2];
     if (pipe2(pipe_fds, O_CLOEXEC) != 0) {
       RCLCPP_ERROR(logger_, "Cannot open slider pipe: %s", std::strerror(errno));
@@ -112,7 +109,6 @@ private:
     const pid_t pid = fork();
     if (pid == 0) {
       close(pipe_fds[0]);
-      // The echo must die when a launched relay is killed without cleanup.
       prctl(PR_SET_PDEATHSIG, SIGTERM);
       if (getppid() != parent_pid) {
         _exit(1);
@@ -239,7 +235,7 @@ private:
   std::atomic<bool> reader_done_{false};
 };
 
-}  // namespace
+}
 
 int main(int argc, char ** argv)
 {

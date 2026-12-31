@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""run_mcb_firmware.sh launches the firmware it has just built."""
 from pathlib import Path
 import shutil
 import subprocess
@@ -25,7 +24,6 @@ STUB = '#!/bin/bash\nprintf "%s\\n" "$(basename "$0")" "$@" --- >> "$CALLS"\n'
 
 @pytest.fixture
 def run(tmp_path):
-    """Run a copy of the script in a workspace whose container commands only log themselves."""
     root = tmp_path / 'src'
     for path in ('sim/tools', 'isaac_ros_common/scripts', 'bin',
                  'firmware/MCBV3/MCB-project/src/hosted',
@@ -39,7 +37,7 @@ def run(tmp_path):
         stub.chmod(0o755)
     (scripts / 'kill_launch.sh').write_text('#!/bin/bash\necho PID\n')
     (scripts / 'kill_launch.sh').chmod(0o755)
-    # Not every image has shasum; the tag's value does not matter here.
+    # Not every image has shasum.
     (root / 'bin/shasum').write_text('#!/bin/bash\necho 0123456789abcdef\n')
     (root / 'bin/shasum').chmod(0o755)
     shutil.copy(SCRIPT, root / 'sim/tools')
@@ -72,7 +70,6 @@ def test_launch_names_the_hosted_build_in_the_cache(run):
 def test_the_users_arguments_win(run):
     result, calls = run('backend:=renode', 'firmware_binary:=/tmp/board.elf')
     assert result.returncode == 0, result.stderr
-    # ros2 launch keeps the last value of a repeated argument.
     assert launch_arguments(calls)[-2:] == ['backend:=renode', 'firmware_binary:=/tmp/board.elf']
 
 

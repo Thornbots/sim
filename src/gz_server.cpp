@@ -12,13 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// `gz sim -s WORLD [-r]` without the ruby front end, stopping on SIGINT/SIGTERM
-// from a normal thread. gz-common's SignalHandler runs Server::Stop() inside
-// the asynchronous handler, on top of the interrupted sim thread, and Sensors'
-// Stop then waits for its render thread. If the sim thread held a gz-transport
-// lock the render thread needed, neither returned and the server ignored
-// SIGINT and SIGTERM until SIGKILL. Here every thread blocks both signals and
-// the main thread takes them with sigtimedwait. See the README's shutdown contract.
 #include <gz/common/Console.hh>
 #include <gz/sim/Server.hh>
 #include <gz/sim/ServerConfig.hh>
@@ -38,7 +31,7 @@ int usage() {
                "  -r: start running (otherwise paused); -v: gz console verbosity 0-4\n";
   return 2;
 }
-}  // namespace
+}
 
 int main(int argc, char **argv) {
   // Before any thread exists, so every gz, transport and render thread inherits it.
@@ -50,7 +43,7 @@ int main(int argc, char **argv) {
 
   std::string world;
   bool run = false;
-  int verbosity = 1;  // gz sim's default
+  int verbosity = 1;
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
     if (arg == "-r") {
@@ -67,7 +60,6 @@ int main(int argc, char **argv) {
 
   gz::common::Console::SetVerbosity(verbosity);
   gz::sim::ServerConfig config;
-  // Same console log as `gz sim -s`: <LogRecordPath>/server_console.log.
   gzLogInit(config.LogRecordPath(), "server_console.log");
   gzmsg << "Gazebo Sim Server v" << GZ_SIM_VERSION_FULL << " (sim gz_server)\n";
   if (!config.SetSdfFile(world)) {
@@ -80,7 +72,7 @@ int main(int argc, char **argv) {
     gzerr << "Server failed to start\n";
     return 1;
   }
-  // Poll so a server that stops itself (the /server_control stop request) also exits.
+  // Poll, so a server that stops itself (/server_control) also exits.
   const timespec poll{0, 100'000'000};
   while (server.Running()) {
     const int signal = sigtimedwait(&stop_signals, nullptr, &poll);
@@ -90,5 +82,5 @@ int main(int argc, char **argv) {
       break;
     }
   }
-  return 0;  // ~Server joins the run thread and unloads the systems
+  return 0;
 }

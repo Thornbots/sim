@@ -65,7 +65,7 @@ void require_size(const std::vector<uint8_t> & data, size_t expected)
   }
 }
 
-}  // namespace
+}
 
 const std::array<uint8_t, 256> & crc8_table()
 {
@@ -318,4 +318,4 @@ std::vector<Frame> DJISerial::feed(const uint8_t * data, size_t size)
   return frames;
 }
 
-}  // namespace sim::mcb_protocol
+}

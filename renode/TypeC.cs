@@ -85,7 +85,7 @@ namespace Antmicro.Renode.Peripherals.Sensors
         {
             this.jetson = jetson; this.referee = referee; this.dbus = dbus; this.pods = pods; this.imu = imu; this.encoder = encoder;
             jetson.CharReceived += value => outgoing.Enqueue(value);
-            // A DR16 receiver repeats its latest 18-byte frame every 14 ms.
+            // A DR16 receiver repeats its latest frame every 14 ms.
             remoteTimer = new LimitTimer(machine.ClockSource, 1000000, this, "dbus", limit: 14000,
                                          direction: Direction.Ascending, enabled: true, eventEnabled: true);
             remoteTimer.LimitReached += () => { if(remoteValid) foreach(var b in remote) dbus.WriteChar(b); };
@@ -100,7 +100,6 @@ namespace Antmicro.Renode.Peripherals.Sensors
             else if(offset >= 0x200 && offset < 0x300) referee.WriteChar(value);
             else if(offset >= 0x300 && offset < 0x312)
             {
-                // Writing the last byte starts or replaces the repeated remote frame.
                 remote[offset - 0x300] = value;
                 if(offset == 0x311) remoteValid = true;
             }
@@ -126,8 +125,7 @@ namespace Antmicro.Renode.Peripherals.Sensors
 }
 namespace Antmicro.Renode.Peripherals.CAN
 {
-    // Renode 1.17's CAN_MCR.RESET path resets shared filters even on CAN2.
-    // Its public Reset() already preserves those filters for the slave.
+    // Works around Renode 1.17: CAN_MCR.RESET also resets the shared filters on CAN2.
     public sealed class TypeCCan : STMCAN, Antmicro.Renode.Peripherals.Bus.IDoubleWordPeripheral
     {
         public TypeCCan(STMCAN master = null) : base(master) {}
@@ -138,11 +136,8 @@ namespace Antmicro.Renode.Peripherals.CAN
         }
     }
 
-    // DJI motors on one CAN bus: each enabled ID 0x201..0x208 reports its latest
-    // host-written 8-byte feedback once per virtual millisecond, one frame per
-    // 150 us slot so the board's three-frame RX FIFO is not flooded.
-    // 0x00-0x3f feedback (8 bytes per ID), 0x40 enable mask, 0x80-0x8f latest
-    // 0x200/0x1ff command payloads, 0x90 command frame count, 0x94 generated feedback frame count.
+    // 0x00 feedback (8 bytes per ID), 0x40 enable mask, 0x80 latest 0x200/0x1ff payloads,
+    // 0x90 command frame count, 0x94 feedback frame count.
     public sealed class TypeCMotors : ICAN, Antmicro.Renode.Peripherals.Bus.IBytePeripheral, Antmicro.Renode.Peripherals.Bus.IDoubleWordPeripheral, IKnownSize
     {
         public TypeCMotors(IMachine machine)
@@ -174,10 +169,9 @@ namespace Antmicro.Renode.Peripherals.CAN
 
         private void SendSlot()
         {
-            // Slots 0..5 carry frames; slot 6 pads the period to 1 ms (6 x 150 + 100 us).
+            // One frame per slot, or the board's 3-frame RX FIFO overflows; slot 6 pads to 1 ms.
             var current = slot;
             slot = (slot + 1) % 7;
-            // The interval starting now ends at the next slot.
             timer.Limit = slot == 0 ? 100UL : 150UL;
             if(current == 6) return;
             var index = -1;

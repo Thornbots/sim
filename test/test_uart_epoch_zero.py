@@ -11,7 +11,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Exercise paused epoch-zero bootstrap with the real plugin and detector."""
 import os
 import signal
 import subprocess
@@ -145,7 +144,7 @@ def run_case(firmware, mode):
 def main():
     if len(sys.argv) != 2 or not os.access(sys.argv[1], os.X_OK):
         raise SystemExit('pass explicit hosted firmware executable')
-    # Loopback-only UDP: no Tailscale peers, and no SHM (LOCALHOST would add it).
+    # LOCALHOST would add SHM.
     os.environ['FASTRTPS_DEFAULT_PROFILES_FILE'] = os.path.join(
         get_package_share_directory('thornbots_pkg'), 'config', 'fastdds_udp_only_local.xml')
     os.environ['ROS_AUTOMATIC_DISCOVERY_RANGE'] = 'SYSTEM_DEFAULT'

@@ -26,22 +26,18 @@
 
 namespace sim
 {
-// Packets the kernel dropped, for full receive buffers, on the UDPv4 discovery sockets of one
-// ROS domain, whichever process owns them. When a whole stack starts at once these overflow by
-// tens of thousands. A publisher that misses a reader's announcement learns of it only when
-// Fast DDS repeats it, seconds later, and the reader never gets what was published before.
 class DiscoveryDrops
 {
 public:
   explicit DiscoveryDrops(size_t domain, std::string table = "/proc/net/udp")
   : first_port_(7400 + 250 * domain), table_(std::move(table)) {}
 
-  // New drops since the last call. Throws if the table can't be read: that isn't "no drops".
+  // Throws if the table can't be read: that isn't "no drops".
   uint64_t poll()
   {
     std::ifstream file(table_);
     std::string line;
-    if (!std::getline(file, line)) {  // column titles
+    if (!std::getline(file, line)) {
       throw std::runtime_error("cannot read discovery packet drops from " + table_);
     }
     uint64_t fresh = 0;
@@ -53,7 +49,7 @@ public:
       const auto colon = w.size() > 9 ? w[1].find(':') : std::string::npos;
       if (colon == std::string::npos) {continue;}
       const auto port = std::stoul(w[1].substr(colon + 1), nullptr, 16);
-      // RTPS well-known ports: even offsets carry discovery, odd ones user data.
+      // RTPS ports: even offsets carry discovery, odd ones user data.
       if (port < first_port_ || port >= first_port_ + 250 || (port - first_port_) % 2) {continue;}
       const uint64_t drops = std::stoull(w.back());
       const auto & inode = w[9];
@@ -71,6 +67,6 @@ private:
   std::string table_;
   std::map<std::string, uint64_t> seen_;
 };
-}  // namespace sim
+}
 
-#endif  // SIM__DISCOVERY_DROPS_HPP_
+#endif

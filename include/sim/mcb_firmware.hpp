@@ -117,7 +117,6 @@ inline uint8_t referee_u8(int64_t value) {
   return static_cast<uint8_t>(value);
 }
 
-// Set by the gz system when gz is told to stop; ends blocking firmware waits.
 inline std::atomic<bool> &cancelled() {
   static std::atomic<bool> flag{false};
   return flag;
@@ -130,7 +129,7 @@ struct Referee {
   bool restoration_zone = false, exchange_zone = false,
        central_buff_zone = false;
   bool shooter_power = true, chassis_power = true;
-  int64_t chassis_power_limit = 80;  // W: ARCC S2 sentry, 3v3; Sentry Tournament is 120
+  int64_t chassis_power_limit = 80;  // W
   uint16_t barrel_heat = 0;
   int64_t barrel_cooling = RefereeLauncher::kCoolingPerSecond;
   int64_t barrel_heat_limit = RefereeLauncher::kHeatLimit;
@@ -167,8 +166,6 @@ struct Referee {
   }
 };
 
-// The largest value referee_frames can encode for an integer referee parameter;
-// nullopt for any other name.
 inline std::optional<int64_t> referee_max(const std::string &name) {
   if (name == "game_type" || name == "game_stage") return 15;
   if (name == "hurt_armor_id") return 3;
@@ -180,7 +177,6 @@ inline std::optional<int64_t> referee_max(const std::string &name) {
   return std::nullopt;
 }
 
-// Why a referee parameter cannot go on the wire; empty if it can.
 template <typename Parameter> std::string referee_error(const Parameter &p) {
   const auto max = referee_max(p.get_name());
   if (!max || (p.as_int() >= 0 && p.as_int() <= *max)) return "";
@@ -227,9 +223,6 @@ inline std::vector<uint8_t> referee_frames(const Referee &ref) {
   return result;
 }
 
-// Writes what a non-blocking PTY will take and returns how many bytes it would
-// not. A UART does not stall or reset the MCB when nobody listens, so a full
-// PTY loses bytes; it is not an error.
 inline size_t write_pty(int fd, const uint8_t *data, size_t size) {
   while (size > 0) {
     const auto sent = ::write(fd, data, size);
@@ -270,9 +263,7 @@ public:
         system_error("ttyname");
       }
       slave_name_ = name;
-      // A link whose pty still exists belongs to a live stack: refuse it. A
-      // dangling link, a plain file, or a link to the pty just opened here (a
-      // killed owner's pts number, reused) is stale and replaced.
+      // A link to the pty just opened here is stale too: a killed owner's number, reused.
       struct stat info{};
       if (lstat(link_.c_str(), &info) == 0) {
         struct stat target{}, own{};
@@ -300,7 +291,6 @@ public:
   }
 
   ~PtyLink() {
-    // Only remove the link while it still names this pty.
     if (linked_) {
       char target[PATH_MAX];
       const auto length = readlink(link_.c_str(), target, sizeof(target) - 1);
@@ -347,7 +337,7 @@ private:
 };
 
 struct GzHardware {
-  // Boot-relative pod input stays raw; firmware alone owns navigation corrections.
+  // Pod input stays raw: the firmware alone owns navigation corrections.
   bool ready = false, seen_odom = false, seen_joints = false;
   double chassis_yaw = 0.0, chassis_rate = 0.0;
   std::array<double, 2> pos{}, vel{}, yaw_joint{}, pitch_joint{};
@@ -508,8 +498,7 @@ public:
     input.insert(input.end(), packets.begin(), packets.end());
     size_t offset = 0;
     while (offset < input.size()) {
-      // MSG_NOSIGNAL: a firmware that already exited is an error here, not a
-      // SIGPIPE that kills the Gazebo server without a word.
+      // MSG_NOSIGNAL: an exited firmware must be an error here, not a SIGPIPE that kills Gazebo.
       const auto sent = ::send(input_fd_, input.data() + offset,
                                input.size() - offset, MSG_NOSIGNAL);
       if (sent < 0) {
@@ -541,10 +530,7 @@ public:
     return result;
   }
 
-  // The signal that killed the process (0 if none): SIGINT/SIGTERM mean someone is
-  // stopping the stack, which kill_launch.sh does to every descendant.
   int exit_signal() const { return exit_signal_; }
-  // The process returned 0 on its own: the board adapter does so on SIGINT/SIGTERM.
   bool exited_cleanly() const { return exited_cleanly_; }
 
 private:
@@ -567,7 +553,7 @@ private:
     posix_spawn_file_actions_addclose(&actions, in[1]);
     posix_spawn_file_actions_addclose(&actions, out[0]);
     posix_spawn_file_actions_addclose(&actions, out[1]);
-    // dup2 to the same fd clears CLOEXEC in the spawned child's file actions.
+    // dup2 to the same fd clears CLOEXEC in the child.
     posix_spawn_file_actions_adddup2(&actions, master_fd, master_fd);
     std::vector<std::string> environment;
     for (char **p = environ; *p != nullptr; ++p) {
@@ -591,7 +577,6 @@ private:
     sigemptyset(&defaults);
     sigaddset(&defaults, SIGPIPE);
     posix_spawnattr_setsigdefault(&attributes, &defaults);
-    // Parent destruction closes stdin; group SIGINT must not kill a tick mid-read.
     posix_spawnattr_setpgroup(&attributes, 0);
     posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETPGROUP);
     const int error = posix_spawn(&pid_, executable.c_str(), &actions, &attributes,
@@ -611,8 +596,7 @@ private:
     output_fd_ = out[0];
   }
 
-  // The process closed its end: reap it, record how it ended and throw. Its
-  // descriptors close just before it can be reaped, so allow it a moment.
+  // Descriptors close just before the process can be reaped, so allow it a moment.
   [[noreturn]] void throw_exited() {
     std::string code = "None";
     int status = 0;
@@ -647,7 +631,6 @@ private:
         throw std::runtime_error(
             "MCB firmware stopped responding to hardware ticks");
       }
-      // Wait in slices so a stop request ends even the 600 s board boot wait.
       const int ready = poll(&descriptor, 1, static_cast<int>(std::min<int64_t>(timeout, 100)));
       if (ready < 0 && errno == EINTR) {
         continue;
@@ -679,8 +662,7 @@ private:
 
   void close() {
     close_fd(input_fd_);
-    // The board adapter may be inside a Renode advance (~11 s at boot) and never
-    // reads the closed stdin; it exits at once on SIGTERM and takes Renode with it.
+    // The board adapter may be inside a ~11 s Renode call and not reading stdin.
     if (pid_ > 0 && !adapter_.empty()) kill(pid_, SIGTERM);
     if (pid_ > 0) {
       const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
@@ -711,5 +693,5 @@ private:
   bool exited_cleanly_ = false;
   int input_fd_ = -1, output_fd_ = -1;
 };
-} // namespace sim::mcb_firmware
-#endif // SIM__MCB_FIRMWARE_HPP_
+}
+#endif

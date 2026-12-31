@@ -27,7 +27,6 @@ std::pair<double, double> solve_head_angles(const Eigen::Vector3d & target_root)
   const double y = target_root.y() - kHeadlinkOriginY;
   const double horiz = std::hypot(x, y);
   const double bearing = horiz > 0.0 ? std::atan2(y, x) : 0.0;
-  // No azimuth reaches a target inside the muzzle's lateral offset.
   const double ratio = horiz > std::abs(kMuzzleY) ?
     kMuzzleY / horiz : std::copysign(1.0, kMuzzleY);
   const double phi = bearing - std::asin(ratio);
@@ -38,4 +37,4 @@ std::pair<double, double> solve_head_angles(const Eigen::Vector3d & target_root)
   return {phi, pitch};
 }
 
-}  // namespace sim::cv_head_aim
+}

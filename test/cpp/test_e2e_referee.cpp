@@ -42,8 +42,6 @@ TEST(E2EDisplay, DirectInvocationUsesTheLaunchDisplayProbe)
 }
 #endif
 
-// sync_referee blocks on the tick for the MCB's reply: a lost reply costs
-// referee_wait_s_, three in a row fail the run, any reply resets the count.
 class ScorerRefereeTest : public ::testing::Test {
 protected:
   using Service = rcl_interfaces::srv::SetParameters;
@@ -118,7 +116,6 @@ protected:
     scorer_->fire_tick();
   }
   size_t unscored() { return scorer_->pending_.size(); }
-  // Model, root and head at identity orientation, sampled over [from, to].
   void truth(const std::string &name, double x, double from, double to) {
     for (int i = 0; from + .01 * i <= to; ++i) {
       const double t = from + .01 * i;
@@ -140,7 +137,6 @@ protected:
   void gimbal_setpoint(double t, double yaw, double pitch) {
     scorer_->gimbal_setpoints_.push_back({t, {yaw, pitch}});
   }
-  // The TargetState the MCB held from `t`, in an odom frame that equals gz's world.
   void held_state(double t, double x, double y) {
     geometry_msgs::msg::TransformStamped odom;
     odom.header.frame_id = "odom";
@@ -170,12 +166,12 @@ protected:
 
 TEST_F(ScorerRefereeTest, LauncherExitWaitsForLateTruthAndIsNeverDropped) {
   launch(10.);
-  score_at(10.6);  // no truth yet
+  score_at(10.6);
   EXPECT_EQ(unscored(), 1U);
   EXPECT_TRUE(scorer_->shots.at("mcb").empty());
 
   truth("sentry", 0., 9.9, 10.7);
-  score_at(10.7);  // sentry truth only: still unjudgeable
+  score_at(10.7);
   EXPECT_EQ(unscored(), 1U);
 
   truth("opponent_0", 3., 9.9, 10.7);
@@ -183,13 +179,12 @@ TEST_F(ScorerRefereeTest, LauncherExitWaitsForLateTruthAndIsNeverDropped) {
   EXPECT_EQ(unscored(), 0U);
   EXPECT_EQ(scorer_->shots.at("mcb").size(), scorer_->physical_shot_times.size());
 
-  launch(20.);  // truth never arrives: the drive's count check must see the gap
+  launch(20.);
   score_at(25.);
   EXPECT_EQ(unscored(), 1U);
   EXPECT_LT(scorer_->shots.at("mcb").size(), scorer_->physical_shot_times.size());
 }
 
-// diagnosis() on what the scorer really writes: it once read fields nothing wrote.
 TEST_F(ScorerRefereeTest, DiagnosisBlamesTheGimbalFromAScoredShot) {
   const auto scored = [this](double t) {
     truth("sentry", 0., t - .1, t + .7);
@@ -198,7 +193,7 @@ TEST_F(ScorerRefereeTest, DiagnosisBlamesTheGimbalFromAScoredShot) {
     score_at(t + .8);
     return scorer_->shots.at("mcb").back();
   };
-  const auto unmeasured = scored(10.);  // the board backend publishes no setpoint
+  const auto unmeasured = scored(10.);
   EXPECT_TRUE(diagnosis({}, "spin", {unmeasured}).is_null());
   const auto hops = unmeasured_hops({}, "spin", {unmeasured});
   EXPECT_NE(std::find(hops.begin(), hops.end(), "gimbal"), hops.end());
@@ -222,12 +217,11 @@ TEST_F(ScorerRefereeTest, DiagnosisBlamesTheTrackerFromAMissBreakdown) {
 
 TEST_F(ScorerRefereeTest, LostReplyRetriesCurrentState) {
   script({Reply::kLose, Reply::kAccept});
-  tick();  // lost: waits referee_wait_s_, counts, sends nothing more
+  tick();
   EXPECT_EQ(received(), 1U);
   EXPECT_EQ(timeouts(), 1);
   EXPECT_EQ(parameter(0, "drive").as_string(), "stop");
 
-  // The desired state changed meanwhile; the retry carries the current one.
   scorer_->match_start = 0.;
   scorer_->center_time = 0.;
   scorer_->hurt_armor_id = 3;
@@ -245,7 +239,7 @@ TEST_F(ScorerRefereeTest, LostReplyRetriesCurrentState) {
   EXPECT_TRUE(parameter(1, "auto_fire").as_bool());
   EXPECT_EQ(parameter(1, "hurt_armor_id").as_int(), 3);
   EXPECT_EQ(parameter(1, "current_hp").as_int(), 380);
-  EXPECT_EQ(prune(), 0U);  // the lost request was removed
+  EXPECT_EQ(prune(), 0U);
 }
 
 TEST_F(ScorerRefereeTest, ThreeConsecutiveLostRepliesFailAndCleanUp) {
@@ -312,8 +306,6 @@ TEST(MatchScoring, CreditsAndEligibleContactsUseSeparateCounts) {
 } // namespace sim::e2e
 
 namespace sim::e2e {
-// E27 R42: a robot may not obscure its own armor. Shots at every ghost panel
-// from across its +-45 degree exposure must strike that panel, not the hull.
 TEST(GhostHull, ExposesEveryArmorPanel) {
   const auto offsets = urdf_offsets();
   const auto share = ament_index_cpp::get_package_share_directory("sim");

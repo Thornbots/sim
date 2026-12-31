@@ -33,24 +33,24 @@ TEST(McbMotor, ProjectileExitCountsOneBallPerFeedFromRest) {
     for (int i = 0; i < settle; ++i)
       shots += exit.update(motor::packet(-at * exit.kShaftTurnsPerBall * 2 * motor::kPi, 0, 0));
   };
-  go(0.2);  // pre-indexing from home fires nothing
+  go(0.2);
   EXPECT_EQ(shots, 0u);
   go(1.2);
   EXPECT_EQ(shots, 1u);
-  go(0.9);  // unjam back and return
+  go(0.9);
   go(1.2);
   EXPECT_EQ(shots, 1u);
   go(2.2);
   EXPECT_EQ(shots, 2u);
-  go(6.2, 0);  // continuous feed must not require a rest between chambers
+  go(6.2, 0);
   EXPECT_EQ(shots, 6u);
   go(4.2);
-  go(6.2);  // returning through emptied chambers does not reload them
+  go(6.2);
   EXPECT_EQ(shots, 6u);
-  go(7 + exit.kRestAt + exit.kExitTravel + 0.01, 0);  // pass two fresh exit planes
+  go(7 + exit.kRestAt + exit.kExitTravel + 0.01, 0);
   EXPECT_EQ(shots, 8u);
   go(7.2);
-  EXPECT_EQ(shots, 8u);  // settling back cannot undo that exit
+  EXPECT_EQ(shots, 8u);
 }
 
 TEST(McbMotor, ProjectilePlanesCountFromMechanicalHomeWithoutStationaryArming) {
@@ -127,15 +127,14 @@ TEST(McbMotor, AuxiliaryRotorAcceleratesAndReturnsMeasuredCurrent) {
 
 TEST(McbMotor, IndexerUsesOutputShaftDynamicsAndC610CurrentUnits) {
   motor::Plant plant;
-  plant.commands[2] = -4000;  // C610: -4 A, not C620's -4.8828125 A
+  plant.commands[2] = -4000;  // C610: -4 A, not C620's -4.88 A
   const auto data = plant.feedback({}, 0, 0, 0, 0.001);
   EXPECT_DOUBLE_EQ(plant.current[2], -4);
-  // Output torque = -.3125*4 = -1.25 Nm; acceleration = -1.25/.004 rad/s^2.
   EXPECT_NEAR(plant.speed[2] / 36, -312.5 * 0.001, 1e-12);
   EXPECT_NEAR(plant.angle[2] / 36, -312.5 * 0.001 * 0.001, 1e-12);
   EXPECT_NEAR(plant.rotor_torque(2), -1.25 / 36, 1e-12);
   EXPECT_NEAR(plant.rotor_torque(2) * plant.speed[2],
-              -1.25 * plant.speed[2] / 36, 1e-12);  // gearbox conserves mechanical power
+              -1.25 * plant.speed[2] / 36, 1e-12);
   EXPECT_EQ(static_cast<int16_t>((data[2][4] << 8) | data[2][5]), -4000);
   EXPECT_EQ(static_cast<int16_t>((data[2][2] << 8) | data[2][3]),
             static_cast<int16_t>(std::round(-11.25 * 30 / motor::kPi)));
@@ -150,7 +149,7 @@ TEST(McbMotor, IndexerSupplyLimitsCurrentAndAllowsRegenerativeBraking) {
     SCOPED_TRACE(sample.output_speed);
     SCOPED_TRACE(sample.command);
     motor::Plant plant;
-    plant.angle[2] = -100;  // away from the reverse homing stop for either direction
+    plant.angle[2] = -100;
     plant.speed[2] = sample.output_speed * 36;
     plant.commands[2] = sample.command;
     const auto data = plant.feedback({}, 0, 0, 0, .001);
@@ -222,7 +221,6 @@ TEST(BootTranslation, BothTeamsStartAtZeroAndKeepFieldDisplacementAxes) {
     const auto boot = origin.relative(start, 0.0);
     EXPECT_DOUBLE_EQ(boot[0], 0.0);
     EXPECT_DOUBLE_EQ(boot[1], 0.0);
-    // Observing motion must not move the boot origin or rotate the vector.
     origin.observe(start + 0.6, -0.3);
     const auto moved = origin.relative(start + 0.6, -0.3);
     EXPECT_NEAR(moved[0], 0.6, 1e-12);
@@ -234,8 +232,6 @@ TEST(BootTranslation, BothTeamsStartAtZeroAndKeepFieldDisplacementAxes) {
 }
 
 #ifdef SIM_FIRMWARE_GIMBAL_CONSTANTS
-// The emulated encoder zero must be the firmware's, or hosted/Renode boots read
-// a pitch a whole unwrap period away from the joint.
 TEST(McbMotor, PitchEncoderZeroMatchesTheFirmwareSentryOffset) {
   std::ifstream in(SIM_FIRMWARE_GIMBAL_CONSTANTS);
   ASSERT_TRUE(in) << SIM_FIRMWARE_GIMBAL_CONSTANTS;

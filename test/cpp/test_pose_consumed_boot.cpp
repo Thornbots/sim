@@ -12,8 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// pose_consumed's boot readiness, which releases the clock from the EKF's boot hold.
-
 #include <chrono>
 #include <functional>
 #include <memory>
@@ -35,7 +33,6 @@ namespace
 {
 using namespace std::chrono_literals;
 
-// ekf_node advertises its output, then creates its tick timer, then spins.
 TEST(PoseConsumedBoot, WaitsUntilTheEkfSpins)
 {
   const std::string log = "/tmp/pose_consumed_boot_" + std::to_string(getpid()) + ".log";
@@ -58,7 +55,7 @@ TEST(PoseConsumedBoot, WaitsUntilTheEkfSpins)
       const auto end = std::chrono::steady_clock::now() + limit;
       while (!done() && std::chrono::steady_clock::now() < end) {
         rosgraph_msgs::msg::Clock boot;
-        boot.clock.nanosec = 1000000;  // the boot hold
+        boot.clock.nanosec = 1000000;
         clock->publish(boot);
         rclcpp::spin_some(node);
         if (ekf_spins) {rclcpp::spin_some(ekf);}

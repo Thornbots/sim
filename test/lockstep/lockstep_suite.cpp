@@ -42,7 +42,6 @@
 
 using namespace std::chrono_literals;
 
-// Strict readiness topics: transient-local Header, stamp 0 when ready.
 constexpr char kReadyA[] = "/lockstep_test/ready_a";
 constexpr char kReadyB[] = "/lockstep_test/ready_b";
 
@@ -71,7 +70,6 @@ protected:
     gz_->Subscribe<gz::msgs::Clock>("/world/lockstep_test/clock", [this](const auto &m) {
       const int64_t ns = m.sim().sec() * 1000000000LL + m.sim().nsec();
       clock_ = ns;
-      // First ack is deliberately off phase; later ones follow a 5 ms timer.
       if (send_acks_ && ns >= 12000000 && (ns == 12000000 || ns % 5000000 == 0)) {
         std_msgs::msg::Header h;
         h.stamp = rclcpp::Time(ns);
@@ -129,7 +127,6 @@ protected:
     cmd.insert(cmd.end(), extra.begin(), extra.end());
     coordinator_ = std::make_unique<sim::LaunchTree>(cmd, path_ + ".coordinator.log");
   }
-  // A ready publisher's last sample is latched, so it also reaches late subscribers.
   void ready(const std::string &topic, int64_t ns = 0) {
     auto &pub = ready_pubs_[topic];
     if (!pub) {
@@ -180,8 +177,8 @@ protected:
   std::atomic<int64_t> held_{-1}, clock_{-1};
   std::atomic<int> holds_{0};
   std::atomic<bool> send_acks_{false}, off_phase_{false};
-  std::atomic<int> releases_{0};          // every /sim/lockstep/release seen
-  std::atomic<int64_t> first_release_{-1};  // first positive release
+  std::atomic<int> releases_{0};
+  std::atomic<int64_t> first_release_{-1};
   std::map<std::string, rclcpp::Publisher<std_msgs::msg::Header>::SharedPtr> ready_pubs_;
   std::string path_;
   std::unique_ptr<sim::LaunchTree> server_, coordinator_;
@@ -245,8 +242,6 @@ TEST_F(Lockstep, StrictStartupWaitsAtFirstPositiveTickAndKeepsPhase) {
   ASSERT_TRUE(wait([&] {return held_ == 15000000;}, 1));
 }
 
-// A producer that takes longer than the gate's wait and the old 2 s per-tick limit, but is
-// alive, only slows the run: the coordinator keeps the gate alive and nothing times out.
 TEST_F(Lockstep, SlowLiveProducerOnlySlowsTheRun) {
   start(true, true, 1.0);
   ASSERT_TRUE(wait([&] {return held_ >= 0;}, 15));
@@ -259,7 +254,6 @@ TEST_F(Lockstep, SlowLiveProducerOnlySlowsTheRun) {
   EXPECT_EQ(clock_, 10000000);
   ack(10000000);
   ASSERT_TRUE(wait([&] {return held_ == 15000000;}, 2)) << coordinator_->read_log();
-  // Status is latched each wall second: wait for one that includes the slow hold.
   ASSERT_TRUE(wait([&] {
     return status_.count("chain.mcb_batch.longest_s") &&
            std::stod(status_["chain.mcb_batch.longest_s"]) >= 2.9;
@@ -270,7 +264,6 @@ TEST_F(Lockstep, SlowLiveProducerOnlySlowsTheRun) {
   EXPECT_FALSE(exited());
 }
 
-// A producer that exits fails the run at once, naming its topic, long before the guard.
 TEST_F(Lockstep, ExitedProducerFailsFastNamingItsTopic) {
   start(true, true, 60.0);
   ASSERT_TRUE(wait([&] {return held_ >= 0;}, 15));
@@ -334,7 +327,6 @@ TEST_F(Lockstep, StrictCoordinatorBeforeGateFindsFirstRelease) {
   EXPECT_EQ(clock_, 5000000);
 }
 
-// A chain "extra" every 10 ms behind the 5 ms MCB chain, answering on two alternatives.
 TEST_F(Lockstep, AnyOfGroupIsSatisfiedByEitherTopicAndHoldsAtTheLaggedTick) {
   auto a = node_->create_publisher<std_msgs::msg::Header>("/lockstep_test/a", 100);
   auto b = node_->create_publisher<std_msgs::msg::Header>("/lockstep_test/b", 100);
@@ -352,20 +344,16 @@ TEST_F(Lockstep, AnyOfGroupIsSatisfiedByEitherTopicAndHoldsAtTheLaggedTick) {
   ASSERT_TRUE(wait([&] {return ack_->get_subscription_count() > 0 &&
     a->get_subscription_count() > 0 && b->get_subscription_count() > 0;}, 2));
   ack(5000000);
-  // The extra chain's first tick is 10 ms; its lag puts the hold at 12 ms rounded up to
-  // 4 ms, which is 12 ms; the MCB chain stops it at 10 ms first.
   ASSERT_TRUE(wait([&] {return held_ == 10000000;}, 2)) << coordinator_->read_log();
   ack(10000000);
   ASSERT_TRUE(wait([&] {return held_ == 12000000;}, 2)) << coordinator_->read_log();
   std::this_thread::sleep_for(50ms);
-  EXPECT_EQ(held_, 12000000);  // neither alternative has answered tick 10 ms
+  EXPECT_EQ(held_, 12000000);
   answer(b, 10000000);
   ASSERT_TRUE(wait([&] {return held_ == 15000000;}, 2)) << coordinator_->read_log();
   EXPECT_EQ(status_.count("timeouts") ? status_["timeouts"] : "0", "0");
 }
 
-// A producer stamps its output when it makes it, a lag after the tick: `@hold` makes the
-// chain wait for that stamp, not accept an answer stamped at the tick (or an earlier one).
 TEST_F(Lockstep, HoldAndTickSuffixesNeedTheExactStamp) {
   auto a = node_->create_publisher<std_msgs::msg::Header>("/lockstep_test/a", 100);
   auto b = node_->create_publisher<std_msgs::msg::Header>("/lockstep_test/b", 100);
@@ -386,10 +374,9 @@ TEST_F(Lockstep, HoldAndTickSuffixesNeedTheExactStamp) {
   ASSERT_TRUE(wait([&] {return held_ == 10000000;}, 2)) << coordinator_->read_log();
   ack(10000000);
   ASSERT_TRUE(wait([&] {return held_ == 12000000;}, 2)) << coordinator_->read_log();
-  answer(10000000);  // the tick's own stamp: not enough
+  answer(10000000);
   std::this_thread::sleep_for(50ms);
   EXPECT_EQ(held_, 12000000);
-  // Neither a later tick's mark nor an older one satisfies it; the tick's own does.
   std_msgs::msg::Header mark;
   mark.stamp = rclcpp::Time(20000000);
   b->publish(mark);
@@ -400,7 +387,6 @@ TEST_F(Lockstep, HoldAndTickSuffixesNeedTheExactStamp) {
   ASSERT_TRUE(wait([&] {return held_ == 15000000;}, 2)) << coordinator_->read_log();
 }
 
-// Messages are counted, whatever their stamps, when a producer's stamps are not the tick's.
 TEST_F(Lockstep, CountedGroupWaitsForOneMessagePerTick) {
   auto c = node_->create_publisher<std_msgs::msg::Header>("/lockstep_test/c", 100);
   start(true, true);
@@ -414,15 +400,13 @@ TEST_F(Lockstep, CountedGroupWaitsForOneMessagePerTick) {
   ASSERT_TRUE(wait([&] {return held_ == 10000000;}, 2)) << coordinator_->read_log();
   ack(10000000);
   std::this_thread::sleep_for(50ms);
-  EXPECT_EQ(held_, 10000000);  // tick 10 ms has no message yet
+  EXPECT_EQ(held_, 10000000);
   std_msgs::msg::Header h;
-  h.stamp = rclcpp::Time(1);  // the stamp is irrelevant
+  h.stamp = rclcpp::Time(1);
   c->publish(h);
   ASSERT_TRUE(wait([&] {return held_ == 15000000;}, 2)) << coordinator_->read_log();
 }
 
-// A sensor's samples, 12.5 ms apart on 1 ms steps: each tick follows the last ack's stamp, and
-// an ack that skips a sample fails the run instead of releasing it.
 TEST_F(Lockstep, FollowedSamplesMoveWithTheirStampsAndALostOneIsFatal) {
   send_acks_ = false;
   auto scan = node_->create_publisher<std_msgs::msg::Header>("/lockstep_test/scan", 100);
@@ -437,7 +421,6 @@ TEST_F(Lockstep, FollowedSamplesMoveWithTheirStampsAndALostOneIsFatal) {
     h.stamp = rclcpp::Time(ns);
     scan->publish(h);
   };
-  // The hold is the earliest possible stamp plus the lag; 13 then 25, 38, 50 and one 12 step.
   int64_t earliest = 13000000;
   for (const int64_t stamp : {13000000, 25000000, 38000000, 50000000, 62000000}) {
     ASSERT_TRUE(wait([&] {return held_ == earliest + 4000000;}, 5)) << coordinator_->read_log();
@@ -445,13 +428,12 @@ TEST_F(Lockstep, FollowedSamplesMoveWithTheirStampsAndALostOneIsFatal) {
     earliest = stamp + 12000000;
   }
   ASSERT_TRUE(wait([&] {return held_ == 78000000;}, 5)) << coordinator_->read_log();
-  answer(87000000);  // the sample at 74 or 75 ms is missing
+  answer(87000000);
   ASSERT_TRUE(wait([&] {return exited();}, 5)) << coordinator_->read_log();
   EXPECT_TRUE(log_has("a scan was lost")) << coordinator_->read_log();
   EXPECT_EQ(held_, 78000000);
 }
 
-// A sample stamped a step before its window was answered, so waiting for the guard is pointless.
 TEST_F(Lockstep, AFollowedSampleStampedTooEarlyFailsAtOnce) {
   auto scan = node_->create_publisher<std_msgs::msg::Header>("/lockstep_test/scan", 100);
   start(true, true, 60.0);
@@ -462,7 +444,7 @@ TEST_F(Lockstep, AFollowedSampleStampedTooEarlyFailsAtOnce) {
   ASSERT_TRUE(wait([&] {return scan->get_subscription_count() > 0;}, 5));
   ASSERT_TRUE(wait([&] {return held_ == 29000000;}, 5)) << coordinator_->read_log();
   std_msgs::msg::Header h;
-  h.stamp = rclcpp::Time(13000000);  // the sample before start_s is no error
+  h.stamp = rclcpp::Time(13000000);
   scan->publish(h);
   EXPECT_FALSE(wait([&] {return exited();}, 0.5)) << coordinator_->read_log();
   h.stamp = rclcpp::Time(24000000);
@@ -472,9 +454,6 @@ TEST_F(Lockstep, AFollowedSampleStampedTooEarlyFailsAtOnce) {
   EXPECT_EQ(held_, 29000000);
 }
 
-// The world is paused at zero and the bridge's subscription arrives after gz created the lidar.
-// The gate's own subscription still gives the scan of time zero, and with it the phase
-// ScanSchedule expects; without it the scans came at 90 and 178 ms and a run stalled.
 TEST_F(Lockstep, ALateScanSubscriberDoesNotMoveTheLidarsPhase) {
   std::ofstream(path_) <<
     "<sdf version='1.9'><world name='lockstep_test'><physics type='ode'>"
@@ -498,7 +477,7 @@ TEST_F(Lockstep, ALateScanSubscriberDoesNotMoveTheLidarsPhase) {
     gz_->TopicList(topics);
     return held_ == 0 && std::count(topics.begin(), topics.end(), "/scan/points") > 0;
   }, 40)) << server_->read_log();
-  std::this_thread::sleep_for(1s);  // the frame that created the lidar has ended
+  std::this_thread::sleep_for(1s);
   std::mutex mutex;
   std::set<int64_t> stamps;
   gz_->Subscribe<gz::msgs::LaserScan>("/scan", [&](const auto &m) {
@@ -542,15 +521,14 @@ TEST_F(Lockstep, StrictGateTimeoutStopsPhysics) {
   EXPECT_EQ(clock_, at);
 }
 
-// Per-tick timeout 2 s, gate 10 s, startup 8 s: B arrives after 3 s, which only startup_timeout_s covers.
 TEST_F(Lockstep, ReadinessStaggeredHoldsEpochZeroUntilEveryTopicIsReady) {
   start(true, true, 10.0, true);
   ASSERT_TRUE(wait([&] {return held_ >= 0;}, 15));
-  ready(kReadyA);  // latched before the coordinator exists
+  ready(kReadyA);
   coordinator(true, readiness({kReadyA, kReadyB}, 8.0));
   ASSERT_TRUE(wait([&] {return log_has(std::string("readiness on ") + kReadyA);}, 10))
     << coordinator_->read_log();
-  ready(kReadyA);  // duplicate valid readiness is idempotent; B is still missing
+  ready(kReadyA);
   ready(kReadyA);
   const auto since = std::chrono::steady_clock::now();
   ASSERT_TRUE(wait([&] {return std::chrono::steady_clock::now() - since >= 3s;}, 10));
@@ -558,7 +536,6 @@ TEST_F(Lockstep, ReadinessStaggeredHoldsEpochZeroUntilEveryTopicIsReady) {
   EXPECT_EQ(first_release_, -1);
   EXPECT_LE(held_, 0);
   EXPECT_LE(clock_, 0);
-  // Creating and observing a model must work while the barrier holds physics at zero.
   gz::msgs::EntityFactory model;
   model.set_sdf("<sdf version='1.9'><model name='startup_model'><static>true</static>"
                 "<link name='link'/></model></sdf>");
@@ -666,7 +643,7 @@ TEST_F(Lockstep, ReadinessNonzeroAfterBarrierFailsClosed) {
   coordinator(true, readiness({kReadyA, kReadyB}, 30.0));
   start(true, true, 10.0, true);
   ASSERT_TRUE(wait([&] {return held_ == 5000000;}, 15)) << coordinator_->read_log();
-  ready(kReadyA, 5000000);  // a later nonzero stamp is never idempotent
+  ready(kReadyA, 5000000);
   ASSERT_TRUE(wait([&] {return log_has(std::string("startup failed: invalid readiness on ") + kReadyA);}, 10))
     << coordinator_->read_log();
   ASSERT_TRUE(wait([&] {return exited();}, 10)) << coordinator_->read_log();
@@ -682,7 +659,7 @@ TEST_F(Lockstep, ReadinessWithoutGateCannotReleasePhysics) {
 }
 
 TEST_F(Lockstep, ReadinessRunningWorldIsRejectedBeforeRelease) {
-  start(true, true, 5.0);  // Existing running startup first holds at 1 ms.
+  start(true, true, 5.0);
   ASSERT_TRUE(wait([&] {return held_ > 0;}, 15));
   ready(kReadyA);
   coordinator(true, readiness({kReadyA}, 3.0));

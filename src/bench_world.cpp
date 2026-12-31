@@ -12,16 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// The estimation bench's world in one loop, no gz: /clock, the phantom target,
-// our chassis and head, /dji_serial_bridge/pose, the head controller and the
-// detections (cv_target_emulator.py). rate 0 is lockstep: /clock holds at 0
-// until the nodes under test are up, detections go out once the tracker's
-// clock reads the last tick, the tracker echoes each before /clock moves on,
-// and mcb_aim_standin ticks each step before the next, so every run sees
-// the same sim times. case_seed starts a case at the next
-// case_align_s boundary, the noise keyed on (seed, case_seed, frame, panel).
-// see README.md for design rationale
-
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -77,19 +67,16 @@ using dji_serial_bridge::msg::RobotPose;
 using visualization_msgs::msg::Marker;
 using visualization_msgs::msg::MarkerArray;
 
-// sentry_v2's head chain, as cv_target_emulator and cv_head_aim_core
-// carry it (test_cv_bench.cpp pins those to thornbots_pkg's URDF).
 const Vector3d kHeadlinkOrigin(0, 0, 0.267503694);
 const Vector3d kHeadpitchOrigin(0, 0, 0.136);
 const Vector3d kCameraOrigin(0.095699877, 0.0325, 0.055000043);
 const Vector3d kMuzzleOrigin(0.1729764, 0.00190269, 0);
-constexpr double kPitchLimit = 0.6;  // rad, URDF headpitch
-// The Small Armor Module's face (ARCC 2026's only size), from sentry_v2's CAD.
-constexpr double kPanelWidth = 0.135;  // along the ground
+constexpr double kPitchLimit = 0.6;  // rad
+constexpr double kPanelWidth = 0.135;
 constexpr double kPanelHeight = 0.125;
-const double kPanelNormalFromUp = 75.0 * M_PI / 180.0;  // R27 S120; README armor rules comparison
+const double kPanelNormalFromUp = 75.0 * M_PI / 180.0;
 constexpr double kShooterCmdHz = 20.0;
-constexpr int64_t kManagerTickNs = 5000000;  // target_manager's decision grid
+constexpr int64_t kManagerTickNs = 5000000;  // must match target_manager's 5 ms timer
 
 double wrap_pi(double a) {return std::atan2(std::sin(a), std::cos(a));}
 double clamp(double v, double lo, double hi) {return std::max(lo, std::min(hi, v));}
@@ -108,7 +95,6 @@ builtin_interfaces::msg::Time to_stamp(double t)
 
 double from_stamp(const builtin_interfaces::msg::Time & s) {return s.sec + s.nanosec * 1e-9;}
 
-// splitmix64's finalizer: a well-mixed key from a few integers.
 uint64_t mix(uint64_t h, uint64_t v)
 {
   uint64_t z = h ^ (v + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2));
@@ -117,8 +103,6 @@ uint64_t mix(uint64_t h, uint64_t v)
   return z ^ (z >> 31);
 }
 
-// A PD position controller on a rigid arm (gz's JointPositionController),
-// integrated semi-implicitly.
 struct Joint
 {
   double p, d, inertia, cmd_max, lower, upper, max_vel;
@@ -135,8 +119,6 @@ struct Joint
   }
 };
 
-// Absolute head (yaw, pitch) putting the muzzle ray through a root-frame
-// point: cv_head_aim_core.solve_head_angles.
 std::pair<double, double> solve_head_angles(const Vector3d & target)
 {
   const double muzzle_x = kHeadpitchOrigin.x() + kMuzzleOrigin.x();
@@ -168,7 +150,7 @@ struct Pending
   double publish_at;
   PanelDetectionArray msg;
 };
-}  // namespace
+}
 
 class BenchWorld : public rclcpp::Node
 {
@@ -176,46 +158,36 @@ public:
   BenchWorld()
   : Node("bench_world")
   {
-    // Clock and pacing.
-    rate_ = declare_parameter("rate", 0.0);  // sim s per wall s; 0 = paced
+    rate_ = declare_parameter("rate", 0.0);  // sim s per wall s; 0 = lockstep
     clock_step_s_ = declare_parameter("clock_step_s", 0.005);
-    physics_step_s_ = declare_parameter("physics_step_s", 0.001);  // gz's
+    physics_step_s_ = declare_parameter("physics_step_s", 0.001);
     physics_step_ns_ = std::llround(physics_step_s_ * 1e9);
     substeps_ = std::max(1, static_cast<int>(std::lround(clock_step_s_ / physics_step_s_)));
-    pace_slack_s_ = declare_parameter("pace_slack_s", 0.005);  // the scorer's gate only
-    // Wall deadlock guard per lockstep wait on a live publisher: a slow host waits, never times out.
+    pace_slack_s_ = declare_parameter("pace_slack_s", 0.005);
     max_wait_s_ = declare_parameter("max_wait_s", 60.0);
-    // A whole number of mcb_aim_standin's 40 Hz replans, so each case sees the same phase.
+    // A whole number of mcb_aim_standin's replans, so each case sees the same phase.
     case_align_steps_ = std::max<int64_t>(
       1, std::llround(declare_parameter("case_align_s", 0.1) / physics_step_s_));
-    startup_wait_s_ = declare_parameter("startup_wait_s", 60.0);  // wall, for the nodes
-    // Target path and spin (target_driver), read live.
+    startup_wait_s_ = declare_parameter("startup_wait_s", 60.0);
     for (const auto & [name, value] : std::map<std::string, double>{
         {"target_speed", 0.0}, {"spin_hz", 0.0}, {"center_x", 3.0}, {"center_y", 0.0},
         {"half_width", 2.4}, {"path_angle_deg", 0.0}, {"target_z", 0.3},
         {"max_accel", 6.0}, {"max_spin_accel", 20.0},
-        {"start_s", 0.0},  // where on its path (m from the middle) a case starts the target
-        // Detections (cv_target_emulator.py), read live.
+        {"start_s", 0.0},  // m from the middle of the path
         {"noise_pos_stddev", 0.005}, {"noise_depth_range_coeff", 0.0036},
         {"noise_lateral_rad", 0.003}, {"dropout_probability", 0.03},
         {"publish_latency_s", 0.06}, {"camera_latency_s", 0.0},
         {"blackout_period_s", 0.0}, {"blackout_s", 0.0},
         {"panel_radius_x", 0.253729}, {"panel_radius_y", 0.249716}, {"panel_stagger_m", 0.0},
-        // Plate normals, per normal_model. The flip is the analytic model's only.
         {"normal_keypoint_px_std", 1.0}, {"normal_yaw_std_floor_rad", 0.03},
         {"normal_flip_probability", 0.0},
-        // Each case: detections off this long while the head aims at the
-        // truth, and our chassis bouncing along y within shooter_half_width.
         {"case_hold_s", 0.0}, {"shooter_speed", 0.0}, {"shooter_half_width", 1.0},
-        // Our chassis spin (rad/s, CCW) and the yaw bearing's viscous drag
-        // on the head (N m s/rad, unmeasured), read live.
+        // rad/s CCW, and N m s/rad.
         {"chassis_spin_rad_s", 0.0}, {"yaw_bearing_damping", 0.0}})
     {
       live_[name] = declare_parameter(name, value);
     }
     detections_enabled_ = declare_parameter("detections_enabled", true);
-    // none: no normals. analytic: cv_target_emulator's, noisy, dropped only if facing away.
-    // node: roi_depth_node's solver, which withholds normals it can't resolve.
     const auto normal_model = declare_parameter("normal_model", std::string("none"));
     if (normal_model == "node") {
       normal_model_ = NormalModel::kNode;
@@ -229,13 +201,10 @@ public:
       throw std::runtime_error("normal_model node needs sim built beside "
               "Realsense_ROI_Depth_Rectifier");
 #endif
-      // roi_depth_node refuses to start on this too.
       if (!(live_["normal_keypoint_px_std"] > 0.0)) {
         throw std::invalid_argument("normal_model node needs normal_keypoint_px_std > 0");
       }
     }
-    // Setting it jumps the target to this yaw at the commanded spin rate,
-    // and each case starts there.
     declare_parameter("target_yaw", 0.0);
     frame_rate_hz_ = declare_parameter("frame_rate_hz", 60.0);
     hfov_ = declare_parameter("horizontal_fov", 1.5184);
@@ -261,30 +230,25 @@ public:
     range_far_ = declare_parameter("range_far", 10.0);
     view_half_angle_ = declare_parameter("panel_view_half_angle", 75.0 * M_PI / 180.0);
     class_id_ = declare_parameter("class_id", 2);
-    // Head controller: rate-limited steps toward the aim.
     head_rate_hz_ = declare_parameter("head_control_rate_hz", 30.0);
     head_gain_ = declare_parameter("head_gain", 1.0);
     max_yaw_rate_ = declare_parameter("max_yaw_rate", 10.0);
     max_pitch_rate_ = declare_parameter("max_pitch_rate", 6.0);
-    // Head joints: sentry_v2.urdf.xacro's gains on the arm inertias.
+    // Gains copied from sentry_v2.urdf.xacro.
     yaw_ = Joint{declare_parameter("yaw_p", 75.0), declare_parameter("yaw_d", 2.1),
       declare_parameter("yaw_inertia", 0.031), 50.0, -1e9, 1e9, 1e9};
     pitch_ = Joint{declare_parameter("pitch_p", 75.0), declare_parameter("pitch_d", 1.2),
       declare_parameter("pitch_inertia", 0.009), 50.0, -kPitchLimit, kPitchLimit, 10.0};
-    pose_rate_hz_ = declare_parameter("pose_rate_hz", 100.0);  // the Type-C board's
+    pose_rate_hz_ = declare_parameter("pose_rate_hz", 100.0);
     truth_rate_hz_ = declare_parameter("truth_rate_hz", 60.0);
     markers_rate_hz_ = declare_parameter("markers_rate_hz", 30.0);
-    // Noise key; vary it to sample the noise, the same seed replays a run.
     seed_ = static_cast<uint64_t>(declare_parameter("seed", 0));
-    // Hold at sim time 0 until /bench/pacing enables, so a scorer sets its first case
-    // at a fixed sim time rather than wherever a free-running world has got to.
     progress_enabled_ = !declare_parameter("start_paused", false);
     declare_parameter("case_seed", 0);
 
     param_cb_ = add_on_set_parameters_callback(
       [this](const std::vector<rclcpp::Parameter> & params) {
-        // SetParameters (not atomic) calls this once per parameter, so
-        // nothing here may rely on the others in the same request.
+        // SetParameters calls this once per parameter: nothing here may rely on the others.
         std::lock_guard<std::mutex> lock(mutex_);
         for (const auto & p : params) {
           if (live_.count(p.get_name())) {
@@ -295,7 +259,7 @@ public:
             target_yaw_ = case_yaw_ = wrap_pi(p.as_double());
             omega_ = 2.0 * M_PI * live_["spin_hz"];
           } else if (p.get_name() == "case_seed") {
-            pending_case_ = p.as_int();  // starts in step(), on a boundary
+            pending_case_ = p.as_int();
           }
         }
         rcl_interfaces::msg::SetParametersResult result;
@@ -304,8 +268,7 @@ public:
       });
 
     clock_pub_ = create_publisher<rosgraph_msgs::msg::Clock>("/clock", 10);
-    // mcb_aim_standin's /clock, remapped: each step reaches it, and it ticks, before
-    // /clock lets target_manager's timer send anything decided at that time.
+    // The stand-in's own clock: it ticks before /clock lets target_manager act at that time.
     const auto standin_clock = declare_parameter("standin_clock_topic", std::string(""));
     if (!standin_clock.empty()) {
       standin_clock_pub_ = create_publisher<rosgraph_msgs::msg::Clock>(standin_clock, 10);
@@ -369,11 +332,10 @@ public:
           }
         }));
     }
-    // Latched: a scorer that starts after a start_paused hold still sees it.
     paused_pub_ = create_publisher<std_msgs::msg::Header>(
       "/bench/paused", rclcpp::QoS(1).reliable().transient_local());
     marker_pub_ = create_publisher<MarkerArray>("target_markers", 10);
-    // Each case's start (stamp) and case_seed (frame_id), latched for the scorer.
+    // stamp: the case's start; frame_id: its case_seed.
     case_pub_ = create_publisher<std_msgs::msg::Header>(
       "/bench/case", rclcpp::QoS(1).reliable().transient_local());
 
@@ -393,8 +355,6 @@ public:
           pitch_.cmd = m->data;
         }));
     const auto qos = rclcpp::SensorDataQoS();
-    // Every PointStamped from the MCB aim stand-in is an aim point; with no
-    // target none comes and the head holds. Its tick, sent either way, paces the lockstep.
     subs_.push_back(create_subscription<geometry_msgs::msg::PointStamped>(
         "/mcb_aim_standin/aim", qos, [this](geometry_msgs::msg::PointStamped::ConstSharedPtr m) {
           {
@@ -421,22 +381,18 @@ public:
           manager_input_ns_ = std::max(manager_input_ns_, rclcpp::Time(m->stamp).nanoseconds());
           gate_cv_.notify_all();
         }));
-    // The tracker stamps TargetState at publish time, so a backlog doesn't
-    // show there; it echoes each detection it folds in here instead.
+    // TargetState is stamped at publish time, so it can't show a backlog; this echo does.
     subs_.push_back(create_subscription<std_msgs::msg::Header>(
         "/cv/tracker/measurement", qos, [this](std_msgs::msg::Header::ConstSharedPtr m) {
           on_echo(from_stamp(m->stamp));
         }));
-    // The tracker's clock: each /clock update, echoed once its now() reads it.
     subs_.push_back(create_subscription<std_msgs::msg::Header>(
         "/cv/tracker/clock_ack", qos, [this](std_msgs::msg::Header::ConstSharedPtr m) {
           std::lock_guard<std::mutex> lock(gate_mutex_);
           tracker_clock_ns_ = std::max(tracker_clock_ns_, rclcpp::Time(m->stamp).nanoseconds());
           gate_cv_.notify_all();
         }));
-    // Child frames whose /tf must show each pose before the step goes on: the nodes
-    // turning /sim/raw_* into TF otherwise lag under load, and drop samples the
-    // tracker then interpolates past.
+    // Wait until /tf shows each pose: when the TF nodes lag, the tracker interpolates past the gap.
     for (const auto & frame : declare_parameter("tf_ack_frames", std::vector<std::string>{})) {
       tf_seen_ns_[frame] = -1;
     }
@@ -457,8 +413,6 @@ public:
       "/bench/pacing", [this](
         std_srvs::srv::SetBool::Request::SharedPtr request,
         std_srvs::srv::SetBool::Response::SharedPtr response) {
-        // Off keeps the progress, so the world holds where the scorer's last
-        // progress allows; on lets it run one allowance past that hold.
         double t;
         {
           std::lock_guard<std::mutex> lock(mutex_);
@@ -506,8 +460,7 @@ private:
     gate_cv_.notify_all();
   }
 
-  // A first tick after the first step means the stand-in started late, and
-  // runs won't repeat.
+  // A first tick after the first step means the stand-in started late, so runs won't repeat.
   void on_aim(int64_t stamp_ns, bool has_point)
   {
     std::lock_guard<std::mutex> lock(gate_mutex_);
@@ -530,8 +483,7 @@ private:
 
   int64_t step_ns() const {return substeps_ * physics_step_ns_;}
 
-  // Wait (gate_mutex_ held) until done() or topic has no publisher left.
-  // false if max_wait_s ran out first: a live publisher that is stuck.
+  // gate_mutex_ held. False only if a live publisher stayed silent for max_wait_s.
   bool wait_for(
     std::unique_lock<std::mutex> & lock, const std::string & topic,
     const std::function<bool()> & done)
@@ -562,8 +514,6 @@ private:
     });
   }
 
-  // Hold /clock at 0 until the nodes under test are up, so mcb_aim_standin's
-  // timer starts at 0 (the grace covers its timers, made after its publisher).
   void await_nodes()
   {
     const auto deadline = std::chrono::steady_clock::now() +
@@ -594,15 +544,11 @@ private:
     }
   }
 
-  // The scorer only paces: it may trail a period plus pace_slack_s.
   bool ahead_of_scorer(double next_t) const
   {
     return progress_ && *progress_ + 1.0 / truth_rate_hz_ + pace_slack_s_ < next_t;
   }
 
-  // Paused: hold at the last step the progress allows, so a lockstep hold doesn't
-  // depend on when the request arrived; a fixed rate may already be past it and holds
-  // where it is. /bench/paused carries that progress. True if it held.
   bool hold_while_paused(double next_t)
   {
     std::unique_lock<std::mutex> lock(gate_mutex_);
@@ -647,7 +593,7 @@ private:
           std::chrono::duration<double>(next_t / rate_));
       }
       if (stop_) {break;}
-      const int64_t shown_ns = n_ * physics_step_ns_;  // the /clock nodes last saw
+      const int64_t shown_ns = n_ * physics_step_ns_;
       for (int i = 0; i < substeps_; ++i) {step();}
       if (rate_ <= 0.0 && !tf_seen_ns_.empty()) {
         std::unique_lock<std::mutex> lock(gate_mutex_);
@@ -658,7 +604,7 @@ private:
         });
       }
       if (rate_ <= 0.0 && (detections_due() || (image_due_ && shown_ns > 0))) {
-        // The tracker stamps with now(): send only once it reads shown_ns.
+        // The tracker stamps with now(), so send only once it reads shown_ns.
         std::unique_lock<std::mutex> lock(gate_mutex_);
         wait_for(lock, "/cv/tracker/clock_ack", [&] {return tracker_clock_ns_ >= shown_ns;});
       }
@@ -689,8 +635,6 @@ private:
       }
       const int64_t t_ns = n_ * physics_step_ns_;
       if (rate_ <= 0.0) {
-        // The tracker folds in every published detection while /clock still
-        // reads the last step, so it stamps them all at that same time.
         std::unique_lock<std::mutex> lock(gate_mutex_);
         if (!wait_for(lock, "/cv/tracker/measurement", [&] {return owed_.empty();})) {
           owed_.clear();
@@ -700,8 +644,7 @@ private:
           return manager_input_ns_ >= last_input_ns_;
         });
       }
-      // Every step, not just aim ticks: the stand-in ticks each ms of sim time,
-      // so this pins its first tick and the clock it reads each state at.
+      // Every step, not just aim ticks: this pins the stand-in's first tick and state read times.
       const auto await_standin = [&] {
           std::unique_lock<std::mutex> lock(gate_mutex_);
           wait_for(lock, "/cv/target/tick", [&] {
@@ -716,8 +659,6 @@ private:
       if (rate_ <= 0.0 && aim_live_) {
         if (!standin_clock_pub_) {await_standin();}
         std::unique_lock<std::mutex> lock(gate_mutex_);
-        // The manager's 5 ms decision ticks can send a refresh or clear between
-        // inputs; its ack follows the stand-in consuming it.
         wait_for(lock, "/target_manager/tick_ack", [&] {
           return manager_tick_ns_ + kManagerTickNs > t_ns;
         });
@@ -743,7 +684,6 @@ private:
     }
   }
 
-  // /clock, and the stand-in's when it has its own.
   void publish_clock()
   {
     if (standin_clock_pub_) {publish_clock(standin_clock_pub_);}
@@ -757,8 +697,6 @@ private:
     pub->publish(c);
   }
 
-  // One physics step: everything advances by physics_step_s, then whatever
-  // falls due at the new time is published or framed.
   void step()
   {
     const double dt = physics_step_s_;
@@ -766,8 +704,7 @@ private:
     ++n_;
     t_ = n_ * dt;  // a step count, so float error doesn't build up
     step_target(dt);
-    // The head holds world yaw (the MCB's IMU loop); a spinning chassis
-    // drags it through the bearing. yaw_.q is the head's world yaw, CCW; so is the spin.
+    // The head holds world yaw (the MCB's IMU loop); yaw_.q and the spin are CCW.
     const double spin = live_["chassis_spin_rad_s"];
     chassis_yaw_ = wrap_pi(chassis_yaw_ + spin * dt);
     yaw_.ext = -live_["yaw_bearing_damping"] * (yaw_.qd - spin);
@@ -790,8 +727,6 @@ private:
     }
   }
 
-  // True once per period of rate_hz since the case started, on the first
-  // step at or past it.
   bool due(double rate_hz, int64_t & last_index)
   {
     const double since = (n_ - case_n0_) * physics_step_s_;
@@ -801,10 +736,6 @@ private:
     return true;
   }
 
-  // A case starts at t_: the target at the start of its path, at speed and
-  // spin; our chassis at the origin, unspun, the head still and on the
-  // target; every schedule and the noise restarted. Detections stay off for
-  // case_hold_s.
   void start_case(int64_t case_seed)
   {
     case_t0_ = t_;
@@ -836,8 +767,7 @@ private:
 
   bool holding() {return t_ - case_t0_ < live_["case_hold_s"];}
 
-  // --shooter-speed: bounce along y, x pulled back to 0 (estimation_harness's
-  // old /cmd_vel loop). Off at 0, leaving /cmd_vel in charge.
+  // At speed 0, /cmd_vel is in charge.
   void drive_shooter()
   {
     const double speed = live_["shooter_speed"], half = live_["shooter_half_width"];
@@ -877,12 +807,8 @@ private:
 
   void control_head()
   {
-    // During a case's hold the head turns to the true centre, so the case
-    // starts with the target in view whatever the last case left.
     const std::optional<Vector3d> aim = holding() ? std::optional(target_pos()) : aim_;
     if (!aim) {return;}
-    // the aim is an odom point; root never turns here, so root-frame is
-    // a translation, taken at our current pose the way the MCB would.
     auto [yaw, pitch] = solve_head_angles(*aim - Vector3d(xy_.x(), xy_.y(), 0.0));
     pitch = clamp(pitch, -kPitchLimit, kPitchLimit);
     const double yaw_step = max_yaw_rate_ / head_rate_hz_;
@@ -908,7 +834,7 @@ private:
     pose.vel_x = cmd_vel_.x();
     pose.vel_y = cmd_vel_.y();
     pose.head_yaw = yaw_.q;
-    pose.chassis_yaw = chassis_yaw_;  // RobotPose yaws are CCW
+    pose.chassis_yaw = chassis_yaw_;
     pose.chassis_yaw_rate = live_["chassis_spin_rad_s"];
     pose.head_pitch = pitch_.q;
     pose_pub_->publish(pose);
@@ -919,7 +845,7 @@ private:
     odom.child_frame_id = "root";
     odom.pose.pose.position.x = xy_.x();
     odom.pose.pose.position.y = xy_.y();
-    // As gz's: orientation is the chassis's, twist in the chassis frame.
+    // As gz's: the twist is in the chassis frame.
     odom.pose.pose.orientation.z = std::sin(chassis_yaw_ / 2.0);
     odom.pose.pose.orientation.w = std::cos(chassis_yaw_ / 2.0);
     const Eigen::Vector2d body_vel = Eigen::Rotation2Dd(-chassis_yaw_) * cmd_vel_;
@@ -956,11 +882,10 @@ private:
     truth_pub_->publish(m);
   }
 
-  // odom<-camera through root -> headlink(yaw) -> headpitch(pitch) -> camera.
   std::pair<Vector3d, Matrix3d> camera_pose()
   {
     const Vector3d root(xy_.x(), xy_.y(), 0.0);
-    const Matrix3d r_head = rot_z(yaw_.q);  // headlink turns about +z
+    const Matrix3d r_head = rot_z(yaw_.q);
     const Matrix3d r_cam = r_head * rot_y(pitch_.q);
     const Vector3d pos = root + kHeadlinkOrigin + r_head * kHeadpitchOrigin + r_cam * kCameraOrigin;
     return {pos, r_cam};
@@ -1056,9 +981,6 @@ private:
     color_pub_->publish(color);
   }
 
-  // One camera frame at t_: every panel in range, in view and presenting,
-  // each an independent noisy detection, delivered publish_latency_s later.
-  // Each panel's draws come from (case, frame, panel), not a shared stream.
   void frame()
   {
     if (masked()) {return;}
@@ -1086,7 +1008,7 @@ private:
       const double range = rel.norm();
       const Vector3d ray = rel / range;
       Vector3d lateral;
-      // Sequence seeded draws independently of constructor argument evaluation order.
+      // Fixed order: constructor arguments are evaluated in any order, which would vary the draws.
       for (int axis = 0; axis < 3; ++axis) {lateral[axis] = unit(rng);}
       lateral *= live_["noise_lateral_rad"] * range;
       lateral -= lateral.dot(ray) * ray;
@@ -1116,7 +1038,6 @@ private:
       d.class_id = class_id_;
       if (normal_model_ == NormalModel::kNode) {
 #ifdef SIM_HAVE_PLATE_POSE
-        // Drawn after the position noise, so those draws match runs without normals.
         const double px_std = live_["normal_keypoint_px_std"];
         std::array<double, 8> pixel_noise;
         for (double & px : pixel_noise) {px = px_std * unit(rng);}
@@ -1132,15 +1053,13 @@ private:
         }
 #endif
       } else if (normal_model_ == NormalModel::kAnalytic) {
-        // Drawn after the position noise, so those draws match runs without normals.
         const double yaw_std = sim::plate_normal_yaw_std(p.normal, to_cam, range,
           live_["normal_keypoint_px_std"], live_["normal_yaw_std_floor_rad"]);
         Vector3d n = p.normal;
         if (uniform(rng) < live_["normal_flip_probability"]) {
-          n = 2.0 * n.dot(to_cam) * to_cam - n;  // IPPE's mirror about the line of sight
+          n = 2.0 * n.dot(to_cam) * to_cam - n;
         }
         n = Eigen::AngleAxisd(unit(rng) * yaw_std, Vector3d::UnitZ()) * n;
-        // roi_depth_node drops a solve whose normal faces away from the camera.
         if (n.dot(to_cam) > 0.0) {
           const Vector3d n_cam = rot.transpose() * n;
           d.normal.x = n_cam.x();
@@ -1160,7 +1079,6 @@ private:
     pending_.push_back({t_ + latency, std::move(arr)});
   }
 
-  // A non-empty frame is due for publishing at t_.
   bool detections_due()
   {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1202,8 +1120,6 @@ private:
     m.pose.orientation.w = q.w();
   }
 
-  // rviz only: the head's view, the true centre and panels, and the most
-  // head-on detection of the newest frame, as cv_target_emulator.py draws them.
   void publish_markers()
   {
     const auto stamp = to_stamp(t_);
@@ -1275,11 +1191,10 @@ private:
     marker_pub_->publish(arr);
   }
 
-  // Parameters.
   double rate_, clock_step_s_, physics_step_s_, pace_slack_s_, max_wait_s_, startup_wait_s_;
   int64_t case_align_steps_, physics_step_ns_;
   int substeps_;
-  std::map<std::string, double> live_;  // changed at runtime by the bench
+  std::map<std::string, double> live_;
   bool detections_enabled_;
   enum class NormalModel {kNone, kAnalytic, kNode};
   NormalModel normal_model_ = NormalModel::kNone;
@@ -1292,7 +1207,7 @@ private:
   double pose_rate_hz_, truth_rate_hz_, markers_rate_hz_;
   OnSetParametersCallbackHandle::SharedPtr param_cb_;
 
-  // World state, guarded by mutex_.
+  // Guarded by mutex_.
   std::mutex mutex_;
   double t_ = 0.0;
   int64_t n_ = 0;
@@ -1309,20 +1224,20 @@ private:
   int64_t case_n0_ = 0;
   uint64_t seed_ = 0, noise_key_ = 0;
   std::optional<int64_t> pending_case_;
-  double case_yaw_ = 0.0;  // target_yaw, applied again at each case start
+  double case_yaw_ = 0.0;
 
-  // Lockstep, guarded by gate_mutex_.
+  // Guarded by gate_mutex_.
   std::mutex gate_mutex_;
   std::condition_variable gate_cv_;
-  bool tracker_live_ = false;  // after its first echo
-  std::deque<double> owed_;  // stamps of published non-empty frames not yet echoed
+  bool tracker_live_ = false;
+  std::deque<double> owed_;
   std::atomic<bool> aim_live_{false};
   int64_t last_aim_ns_ = -1, last_point_ns_ = -1, expected_point_ns_ = -1;
   int64_t manager_input_ns_ = -1, last_input_ns_ = -1, manager_tick_ns_ = -1;
   int64_t tracker_clock_ns_ = -1;
   int64_t image_frame_ns_ = -1, last_echo_ns_ = -1, last_pose_ns_ = -1;
-  int64_t pose_sent_ns_ = -1;  // newest pose stamp published, for tf_ack_frames
-  std::map<std::string, int64_t> tf_seen_ns_;  // tf_ack_frames: newest stamp on /tf
+  int64_t pose_sent_ns_ = -1;
+  std::map<std::string, int64_t> tf_seen_ns_;
   bool image_result_received_ = false, image_selection_received_ = false;
   bool image_result_nonempty_ = false, image_due_ = false;
   bool image_observer_required_ = false, image_observer_received_ = false;

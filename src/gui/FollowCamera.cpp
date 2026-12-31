@@ -1,11 +1,6 @@
 // Copyright 2026 Thornbots
 // Licensed under the Apache License, Version 2.0.
 
-// gz GUI plugin that moves the 3D view's camera to follow our robot and keep
-// the nearest listed target in frame, so recordings need no digital zoom.
-// Off until /gui/follow_camera (gz.msgs.Boolean) enables it; framing lives in
-// sim/follow_camera.hpp. see README.md#follow-camera for design rationale
-
 #include <gz/msgs/boolean.pb.h>
 #include <gz/msgs/clock.pb.h>
 
@@ -146,7 +141,7 @@ private:
   bool enabled_ = false, reset_ = true;
 };
 
-}  // namespace sim
+}
 
 GZ_ADD_PLUGIN(sim::FollowCamera, gz::gui::Plugin)
 

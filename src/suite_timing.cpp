@@ -64,7 +64,6 @@ void add(const std::string &phase, const Mark &start, const Mark &end) {
     row[2] += end[0] - start[0];
   }
 }
-// The standard columns, then any other phase the suite timed, before teardown.
 std::vector<std::string> columns(const Phases &timed) {
   std::vector<std::string> out(phases.begin(), phases.end());
   for (const auto &item : timed) {
@@ -103,7 +102,7 @@ std::string line(const std::string &name, const Phases &data, size_t width,
   }
   return out.str();
 }
-} // namespace
+}
 void set_sim_clock(std::function<double()> clock) {
   sim_now = std::move(clock);
 }
@@ -199,4 +198,4 @@ std::vector<std::string> report() {
   }
   return lines;
 }
-} // namespace sim::suite_timing
+}

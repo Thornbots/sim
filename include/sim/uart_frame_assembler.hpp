@@ -16,7 +16,7 @@ struct CapturedUartFrame {
   std::vector<uint8_t> bytes;
 };
 
-// Input must be observed at a known firmware cycle; never resynchronize silently.
+// Never resynchronize silently: a frame's capture stamp is the cycle its first byte was seen.
 class UartFrameAssembler {
 public:
   std::vector<CapturedUartFrame> feed(const uint8_t *data, size_t size, int64_t capture_ns) {
@@ -72,5 +72,5 @@ private:
   int64_t first_ns_ = 0, last_ns_ = 0;
   uint64_t next_id_ = 1;
 };
-}  // namespace sim
-#endif  // SIM__UART_FRAME_ASSEMBLER_HPP_
+}
+#endif

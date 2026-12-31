@@ -27,8 +27,8 @@
 namespace sim {
 class SimTimeNode : public rclcpp::Node {
 public:
-  // A reliable clock is also latched: a held clock isn't sent again, so a node the clock
-  // bridge meets late would otherwise never see it.
+  // A reliable clock is also latched: a held clock isn't sent again, so a late reader would
+  // never see it.
   explicit SimTimeNode(const std::string &name, bool reliable_clock = false)
       : Node(name, rclcpp::NodeOptions().parameter_overrides({
                        rclcpp::Parameter("use_sim_time", true),
@@ -43,7 +43,6 @@ public:
   }
   double now_s() { return get_clock()->now().seconds(); }
   void spin_once() { executor_.spin_once(std::chrono::milliseconds(100)); }
-  // Handles whatever has already arrived, without waiting.
   void spin_once_some() { executor_.spin_some(); }
   virtual ~SimTimeNode() = default;
   virtual bool wait_until(const std::function<bool()> &predicate, double timeout,
@@ -59,7 +58,6 @@ public:
               << "s waiting for: " << description << std::endl;
     return false;
   }
-  // Spin until `future` is ready or `timeout` wall seconds pass.
   template <class Future> bool wait_future(Future &future, double timeout) {
     return executor_.spin_until_future_complete(
                future, std::chrono::duration<double>(timeout)) ==
@@ -116,5 +114,5 @@ public:
 private:
   rclcpp::executors::SingleThreadedExecutor executor_;
 };
-} // namespace sim
+}
 #endif

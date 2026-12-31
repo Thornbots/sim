@@ -373,7 +373,7 @@ private:
   rclcpp::TimerBase::SharedPtr timer_;
   rclcpp::Clock throttle_clock_{RCL_STEADY_TIME};
 };
-}  // namespace
+}
 
 int main(int argc, char ** argv)
 {

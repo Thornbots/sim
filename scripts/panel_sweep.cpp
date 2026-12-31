@@ -1,6 +1,6 @@
 // Copyright 2026 Thornbots
 // Licensed under the Apache License, Version 2.0.
-// Emit RGB frames in face, distance, yaw order for panel_sweep.py.
+// The frame order (face, distance, yaw) must match panel_sweep.py.
 #include <cmath>
 #include <iostream>
 #include "sim/panel_renderer.hpp"

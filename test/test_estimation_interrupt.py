@@ -12,14 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""A Ctrl-C while estimation.launch.py is still starting processes ends the launch."""
 import os
 import signal
 import subprocess
 import sys
 
-# Launches the real file with `sleep` in place of each node, and interrupts itself in
-# the task that starts the first one: where a Ctrl-C in the first second lands.
 DRIVER = """
 import asyncio.unix_events, os, signal, subprocess
 from types import SimpleNamespace
@@ -66,7 +63,7 @@ def test_interrupt_while_starting_ends_the_launch(tmp_path):
         finally:
             ended = launch.poll() is not None
             try:
-                os.killpg(launch.pid, signal.SIGKILL)  # also any node the launch left behind
+                os.killpg(launch.pid, signal.SIGKILL)
                 survivors = True
             except ProcessLookupError:
                 survivors = False

@@ -11,7 +11,6 @@
 namespace sim::cv_head_aim
 {
 
-// sentry_v2 root -> headlink -> headpitch -> muzzlelink, in metres.
 constexpr double kHeadlinkOriginX = 0.000000000;
 constexpr double kHeadlinkOriginY = 0.000000000;
 constexpr double kHeadlinkOriginZ = 0.267503694;
@@ -29,6 +28,6 @@ double wrap_to_pi(double angle);
 Eigen::Vector3d muzzle_offset_root(double phi);
 std::pair<double, double> solve_head_angles(const Eigen::Vector3d & target_root);
 
-}  // namespace sim::cv_head_aim
+}
 
-#endif  // SIM__CV_HEAD_AIM_CORE_HPP_
+#endif

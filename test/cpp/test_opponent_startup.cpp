@@ -11,9 +11,6 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-//
-// Real Gazebo (the paused ARCC field, no sim progression) plus the real
-// opponent_driver executable. Failure cases must exit and must not publish ready.
 
 #include <atomic>
 #include <chrono>
@@ -66,7 +63,7 @@ class OpponentStartupTest : public ::testing::Test
 protected:
   void SetUp() override
   {
-    // gz partitions are identifiers; hyphens made the server and test not see each other.
+    // No hyphens: gz then splits the server and test into different partitions.
     partition_ = "opp_startup_" + std::to_string(getpid());
     setenv("GZ_PARTITION", partition_.c_str(), 1);
     node_ = std::make_unique<gz::transport::Node>();
@@ -122,7 +119,6 @@ protected:
 
   void start_gz(bool running)
   {
-    // The world's model://sim/... meshes resolve under the parent of the package dir.
     const std::string resources = std::filesystem::path(SIM_SOURCE_DIR).parent_path().string() +
       ":" + SIM_SOURCE_DIR;
     std::vector<std::string> cmd = {"env", "GZ_PARTITION=" + partition_,
@@ -151,7 +147,6 @@ protected:
     return count;
   }
 
-  // Returns the model's position when exactly one model has the name.
   std::optional<std::pair<double, double>> model_xy()
   {
     const auto scene = scene_info();
@@ -166,7 +161,6 @@ protected:
     return count == 1 ? found : std::nullopt;
   }
 
-  // Test-side create, used to plant a colliding model before the driver starts.
   bool spawn_model(const std::string & name, double x, double y)
   {
     gz::msgs::EntityFactory request;
@@ -204,19 +198,18 @@ protected:
   }
 
   std::string partition_;
-  // Created in SetUp, after GZ_PARTITION is set; a member Node would join the default partition.
+  // Created in SetUp: before GZ_PARTITION is set it would join the default partition.
   std::unique_ptr<gz::transport::Node> node_;
   bool stats_ok_ = false;
   Stats stats_;
   std::shared_ptr<rclcpp::Node> observer_;
   rclcpp::Subscription<std_msgs::msg::Header>::SharedPtr ready_sub_;
-  int ready_count_ = 0;  // Written only from this test's spin thread.
+  int ready_count_ = 0;
   std::string ready_frame_;
   std::unique_ptr<sim::LaunchTree> gz_;
   std::unique_ptr<sim::LaunchTree> driver_;
 };
 
-// Expects the first stats sample at zero, paused, with no progress since.
 bool epoch_zero_paused(Stats & stats)
 {
   std::lock_guard<std::mutex> lock(stats.mutex);
@@ -254,12 +247,10 @@ TEST_F(OpponentStartupTest, LateSubscriberReceivesLatchedReady)
 {
   start_gz(false);
   ASSERT_TRUE(wait_for_world(120s)) << gz_->read_log();
-  // No ready subscriber exists while the driver publishes.
   ready_sub_.reset();
   start_driver({"-p", "initial_position:=[1.0,2.0]", "-p", "startup_timeout_s:=90.0"});
   ASSERT_TRUE(wait_until([this] {return driver_log().find("ready at epoch zero") !=
     std::string::npos;}, 120s)) << driver_log();
-  // A subscriber created after the publish must still receive the latched ready.
   std::this_thread::sleep_for(500ms);
   ready_sub_ = make_ready_sub();
   EXPECT_TRUE(wait_until([this] {return ready_count_ >= 1;}, 30s));
@@ -269,7 +260,7 @@ TEST_F(OpponentStartupTest, LateSubscriberReceivesLatchedReady)
 
 TEST_F(OpponentStartupTest, NonzeroEpochFailsClosed)
 {
-  start_gz(true);  // Running world: sim time moves past zero.
+  start_gz(true);
   ASSERT_TRUE(wait_for_world(120s)) << gz_->read_log();
   start_driver({"-p", "initial_position:=[1.0,2.0]", "-p", "startup_timeout_s:=90.0"});
   ASSERT_TRUE(driver_exited_within(120s)) << driver_log();
@@ -307,7 +298,6 @@ TEST_F(OpponentStartupTest, WrongYawFailsClosed)
 
 TEST_F(OpponentStartupTest, MissingSceneFailsBounded)
 {
-  // No gz server: the scene request can never succeed.
   start_driver({"-p", "initial_position:=[1.0,2.0]", "-p", "startup_timeout_s:=3.0"});
   ASSERT_TRUE(driver_exited_within(30s)) << driver_log();
   EXPECT_NE(driver_log().find("opponent startup failed"), std::string::npos);
