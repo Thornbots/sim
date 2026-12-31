@@ -24,10 +24,7 @@
 
 namespace sim {
 namespace {
-constexpr double kHalfSpacing = 0.0629;
-constexpr double kHalfLength = 0.030;
 constexpr double kHalfWidth = 0.005;
-constexpr double kFaceHalfWidth = (0.1258 - 0.012) / 2;
 constexpr double kFaceHalfHeight = 0.115 / 2;
 
 constexpr std::array<std::array<unsigned char, 7>, 4> kGlyphs{{
@@ -37,9 +34,22 @@ constexpr std::array<std::array<unsigned char, 7>, 4> kGlyphs{{
   {{15, 16, 16, 14, 1, 1, 30}}
 }};
 
-bool glyph(double x, double y, int kind, bool dots)
+struct Bars
 {
-  const double gx = (x / (2 * kFaceHalfWidth) + 0.5) * 9 - 2;
+  double half_spacing;
+  double half_length;
+  double face_half_width() const {return half_spacing - 0.006;}
+};
+
+Bars bars(PanelFace face)
+{
+  // DotMatrix matches roi_depth_query's armor_geometry.yaml; Sticker is the 2026 panel.
+  return face == PanelFace::DotMatrix ? Bars{0.10931 / 2, 0.08359 / 2} : Bars{0.0629, 0.030};
+}
+
+bool glyph(double x, double y, double face_half_width, int kind, bool dots)
+{
+  const double gx = (x / (2 * face_half_width) + 0.5) * 9 - 2;
   const double gy = (0.5 - y / (2 * kFaceHalfHeight)) * 11 - 2;
   const int col = static_cast<int>(std::floor(gx));
   const int row = static_cast<int>(std::floor(gy));
@@ -105,11 +115,14 @@ PanelImage render_panels(const PanelCamera & camera, const std::vector<RenderPan
   std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
     return panels[a].T_cam_panel.translation().z() > panels[b].T_cam_panel.translation().z();
   });
-  const std::array<Eigen::Vector3d, 4> corners{{
-    {-kHalfSpacing, kHalfLength, 0.008}, {kHalfSpacing, kHalfLength, 0.008},
-    {kHalfSpacing, -kHalfLength, 0.008}, {-kHalfSpacing, -kHalfLength, 0.008}}};
   for (const auto index : order) {
     const auto & panel = panels[index];
+    const Bars bar_ends = bars(panel.face);
+    const double half_spacing = bar_ends.half_spacing, half_length = bar_ends.half_length;
+    const double face_half_width = bar_ends.face_half_width();
+    const std::array<Eigen::Vector3d, 4> corners{{
+      {-half_spacing, half_length, 0.008}, {half_spacing, half_length, 0.008},
+      {half_spacing, -half_length, 0.008}, {-half_spacing, -half_length, 0.008}}};
     if (panel.class_id < 0 || panel.class_id > 7 ||
       !panel.T_cam_panel.matrix().allFinite()) {continue;}
     const Eigen::Vector3d normal = panel.T_cam_panel.linear().col(2);
@@ -162,10 +175,10 @@ PanelImage render_panels(const PanelCamera & camera, const std::vector<RenderPan
         if (face_z <= 0 || bar_z <= 0) {continue;}
         const Eigen::Vector3d f = inverse * (face_z * ray);
         const Eigen::Vector3d b = inverse * (bar_z * ray);
-        const bool face = std::abs(f.x()) <= kFaceHalfWidth &&
+        const bool face = std::abs(f.x()) <= face_half_width &&
           std::abs(f.y()) <= kFaceHalfHeight;
-        const double dx = std::max(0.0, std::abs(std::abs(b.x()) - kHalfSpacing) - kHalfWidth);
-        const double dy = std::max(0.0, std::abs(b.y()) - kHalfLength);
+        const double dx = std::max(0.0, std::abs(std::abs(b.x()) - half_spacing) - kHalfWidth);
+        const double dy = std::max(0.0, std::abs(b.y()) - half_length);
         const double distance = std::hypot(dx, dy);
         const bool bar = distance == 0;
         const bool glow = distance < 0.014;
@@ -186,7 +199,7 @@ PanelImage render_panels(const PanelCamera & camera, const std::vector<RenderPan
           image.rgb8[rgb + 2] = channel(value * 1.15);
         }
         if (face) {
-          const bool lit = glyph(f.x(), f.y(), panel.class_id % 4,
+          const bool lit = glyph(f.x(), f.y(), face_half_width, panel.class_id % 4,
             panel.face == PanelFace::DotMatrix);
           const double value = lit ? 225 : 17;
           image.rgb8[rgb] = channel(value);
@@ -200,7 +213,7 @@ PanelImage render_panels(const PanelCamera & camera, const std::vector<RenderPan
           for (int c = 0; c < 3; ++c) {
             image.rgb8[rgb + c] = channel((bar ? 0 : image.rgb8[rgb + c]) + strength * color[c]);
           }
-          if (bar && dx == 0 && std::abs(std::abs(b.x()) - kHalfSpacing) < 0.002) {
+          if (bar && dx == 0 && std::abs(std::abs(b.x()) - half_spacing) < 0.002) {
             for (int c = 0; c < 3; ++c) {
               image.rgb8[rgb + c] = channel(image.rgb8[rgb + c] + 100);
             }

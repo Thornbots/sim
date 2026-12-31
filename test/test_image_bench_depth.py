@@ -31,7 +31,8 @@ def _bench_params():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.roi_depth_params(
-        {'image_width': str(WIDTH), 'image_height': str(HEIGHT)}, NETWORK)
+        {'image_width': str(WIDTH), 'image_height': str(HEIGHT),
+         'face_variant': 'dotmatrix'}, NETWORK)
 
 
 def test_depth_node_answers_a_bench_frame(tmp_path):

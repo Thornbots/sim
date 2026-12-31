@@ -74,10 +74,10 @@ Sample sample(double range, double yaw)
 }
 }  // namespace
 
-TEST(PlateNormal, HeadOnPublishesAboutTwoInFiveWithAnHonestStd)
+TEST(PlateNormal, HeadOnPublishesAboutHalfWithAnHonestStd)
 {
   const auto s = sample(3.0, 0.0);
-  EXPECT_NEAR(s.published, 0.40, 0.06);
+  EXPECT_NEAR(s.published, 0.52, 0.06);
   EXPECT_NEAR(s.mean_yaw, 0.0, 0.02);
   EXPECT_GT(s.covered, 0.99);
 }

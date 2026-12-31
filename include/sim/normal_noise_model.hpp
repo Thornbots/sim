@@ -24,8 +24,8 @@ namespace sim
 {
 
 inline constexpr double kNormalFocalPx = 615.0;      // 640x480 colour; the robot streams 960x540
-inline constexpr double kNormalBarSpacingM = 0.135;  // armor_geometry.yaml
-inline constexpr double kNormalBarLengthM = 0.055;   // armor_geometry.yaml
+inline constexpr double kNormalBarSpacingM = 0.10931;  // armor_geometry.yaml
+inline constexpr double kNormalBarLengthM = 0.08359;   // armor_geometry.yaml
 
 // normal and to_cam (plate -> camera) in one frame with z up; range in m.
 inline double plate_normal_yaw_std(

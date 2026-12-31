@@ -47,12 +47,17 @@ def cv_node(executable, package='thornbots_pkg', remappings=None, **params):
                 remappings=remappings)
 
 
+# The bars panel_renderer.cpp draws for each face, m.
+BAR_SPACING_LENGTH = {'sticker': (0.1258, 0.060), 'dotmatrix': (0.10931, 0.08359)}
+
+
 def roi_depth_params(cfg, network_size):
+    spacing, length = BAR_SPACING_LENGTH[cfg['face_variant']]
     return {'input_mode': 'armor_keypoints', 'exact_stamp_sync': True,
             'depth_ns': '/depth', 'color_ns': '/color',
             'network_width': network_size, 'network_height': network_size,
             'color_width': int(cfg['image_width']), 'color_height': int(cfg['image_height']),
-            'plate.light_bar_spacing_m': 0.1258, 'plate.light_bar_length_m': 0.060,
+            'plate.light_bar_spacing_m': spacing, 'plate.light_bar_length_m': length,
             'extrinsics.rotation': [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
             'extrinsics.translation': [0.0, 0.0, 0.0]}
 
