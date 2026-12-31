@@ -48,17 +48,25 @@ def cv_node(executable, package='thornbots_pkg', remappings=None, **params):
                 remappings=remappings)
 
 
-def plate_bars(cfg):
-    given = [cfg['plate_bar_spacing_m'], cfg['plate_bar_length_m']]
-    if all(given):
-        return tuple(float(v) for v in given)
-    if any(given):
-        raise RuntimeError('give both plate_bar_spacing_m and plate_bar_length_m, or neither')
+def _pair(cfg, spacing, length):
+    given = [cfg[spacing], cfg[length]]
+    if any(given) and not all(given):
+        raise RuntimeError(f'give both {spacing} and {length}, or neither')
+    return tuple(float(v) for v in given) if all(given) else None
+
+
+def plate_params(cfg):
     path = os.path.join(get_package_share_directory('roi_depth_query'), 'config',
                         'armor_geometry.yaml')
     with open(path) as f:
-        params = yaml.safe_load(f)['/**']['ros__parameters']
-    return params['plate.light_bar_spacing_m'], params['plate.light_bar_length_m']
+        node = yaml.safe_load(f)['/**']['ros__parameters']
+    bars = _pair(cfg, 'plate_bar_spacing_m', 'plate_bar_length_m') or (
+        node['plate.light_bar_spacing_m'], node['plate.light_bar_length_m'])
+    real = _pair(cfg, 'plate_real_bar_spacing_m', 'plate_real_bar_length_m') or (0.0, 0.0)
+    assumed = cfg['normal_assumed_px_std'] or node['normal_yaw_px_std']
+    return {'normal_bar_spacing_m': bars[0], 'normal_bar_length_m': bars[1],
+            'normal_real_bar_spacing_m': real[0], 'normal_real_bar_length_m': real[1],
+            'normal_assumed_px_std': float(assumed)}
 
 
 def roi_depth_params(cfg, network_size):
@@ -118,8 +126,7 @@ def _stack(context):
              'face_variant': cfg['face_variant'],
              'normal_model': cfg['normal_model'],
              'normal_keypoint_px_std': float(cfg['normal_keypoint_px_std']),
-             'normal_assumed_px_std': float(cfg['normal_assumed_px_std']),
-             **dict(zip(('normal_bar_spacing_m', 'normal_bar_length_m'), plate_bars(cfg))),
+             **plate_params(cfg),
              'normal_yaw_std_floor_rad': float(cfg['normal_yaw_std_floor_rad']),
              'normal_flip_probability': float(cfg['normal_flip_probability'])}
 
@@ -312,15 +319,22 @@ def generate_launch_description():
         DeclareLaunchArgument('normal_keypoint_px_std', default_value='1.0',
                               description='keypoint pixel noise added to the corners, and '
                                           "behind normal_model:=analytic's yaw std"),
-        DeclareLaunchArgument('normal_assumed_px_std', default_value='2.0',
+        DeclareLaunchArgument('normal_assumed_px_std', default_value='',
                               description="roi_depth_node's normal_yaw_px_std: the noise its "
-                                          'yaw std assumes, with normal_model:=node'),
+                                          'yaw std assumes, with normal_model:=node; empty: '
+                                          "roi_depth_query's armor_geometry.yaml"),
         DeclareLaunchArgument('plate_bar_spacing_m', default_value='',
                               description="normals' keypoint rectangle width (m); empty: "
                                           "roi_depth_query's armor_geometry.yaml"),
         DeclareLaunchArgument('plate_bar_length_m', default_value='',
                               description="normals' keypoint rectangle height (m); empty: "
                                           "roi_depth_query's armor_geometry.yaml"),
+        DeclareLaunchArgument('plate_real_bar_spacing_m', default_value='',
+                              description="the panel's true keypoint rectangle width (m), "
+                                          'when it differs from plate_bar_spacing_m'),
+        DeclareLaunchArgument('plate_real_bar_length_m', default_value='',
+                              description="the panel's true keypoint rectangle height (m), "
+                                          'when it differs from plate_bar_length_m'),
         DeclareLaunchArgument('noise_cells_px', default_value='2 3',
                               description='extra still and 2 m/s cells at this keypoint noise '
                                           '(px), when the tracker uses normals, or none'),

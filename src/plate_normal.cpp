@@ -34,10 +34,10 @@ constexpr double kMaxReprojErrPx = 3.0;  // copy of roi_depth_node's max_reproj_
 std::optional<PlateNormal> measure_plate_normal(
   const Eigen::Vector3d & center, const Eigen::Vector3d & right, const Eigen::Vector3d & up,
   const std::array<double, 8> & pixel_noise, double px_std, double floor_rad,
-  const PlateBars & bars)
+  const PlateBars & assumed, const PlateBars & real)
 {
-  const Eigen::Vector3d across = bars.spacing_m / 2.0 * right;
-  const Eigen::Vector3d along = bars.length_m / 2.0 * up;
+  const Eigen::Vector3d across = real.spacing_m / 2.0 * right;
+  const Eigen::Vector3d along = real.length_m / 2.0 * up;
   const std::array<Eigen::Vector3d, 4> ends{
     center - across + along, center + across + along,
     center + across - along, center - across - along};
@@ -51,7 +51,7 @@ std::optional<PlateNormal> measure_plate_normal(
       return std::nullopt;
     }
   }
-  const roi_depth_query::PlateGeometry plate{bars.spacing_m, bars.length_m};
+  const roi_depth_query::PlateGeometry plate{assumed.spacing_m, assumed.length_m};
   const cv::Matx33d K(
     kFocalPx, 0.0, kWidthPx / 2.0, 0.0, kFocalPx, kHeightPx / 2.0, 0.0, 0.0, 1.0);
   const auto pose = roi_depth_query::solvePlatePose(

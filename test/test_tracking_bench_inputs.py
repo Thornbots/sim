@@ -93,7 +93,8 @@ def _suite_command(monkeypatch, **args):
 
 def test_the_node_assumes_more_noise_than_the_bench_adds(monkeypatch):
     world = _bench_world(monkeypatch)
-    assert (world['normal_keypoint_px_std'], world['normal_assumed_px_std']) == (1.0, 2.0)
+    assert (world['normal_keypoint_px_std'], world['normal_assumed_px_std']) == (
+        1.0, _depth_node_config()['normal_yaw_px_std'])
     world = _bench_world(monkeypatch, normal_keypoint_px_std='3', normal_assumed_px_std='1.5')
     assert (world['normal_keypoint_px_std'], world['normal_assumed_px_std']) == (3.0, 1.5)
 
@@ -113,11 +114,15 @@ def test_noise_cells_run_by_default(monkeypatch, args, expected):
     assert (cmd[cmd.index('--noise-px') + 1] if '--noise-px' in cmd else None) == expected
 
 
-def test_the_panel_size_comes_from_the_depth_nodes_config(monkeypatch):
+def _depth_node_config():
     import yaml
     from ament_index_python.packages import get_package_share_directory
     path = Path(get_package_share_directory('roi_depth_query')) / 'config' / 'armor_geometry.yaml'
-    params = yaml.safe_load(path.read_text())['/**']['ros__parameters']
+    return yaml.safe_load(path.read_text())['/**']['ros__parameters']
+
+
+def test_the_panel_size_comes_from_the_depth_nodes_config(monkeypatch):
+    params = _depth_node_config()
     world = _bench_world(monkeypatch)
     assert (world['normal_bar_spacing_m'], world['normal_bar_length_m']) == (
         params['plate.light_bar_spacing_m'], params['plate.light_bar_length_m'])
@@ -125,3 +130,14 @@ def test_the_panel_size_comes_from_the_depth_nodes_config(monkeypatch):
     assert (world['normal_bar_spacing_m'], world['normal_bar_length_m']) == (0.135, 0.055)
     with pytest.raises(RuntimeError, match='both'):
         _bench_world(monkeypatch, plate_bar_spacing_m='0.135')
+
+
+def test_the_real_panel_can_differ_from_the_one_the_node_assumes(monkeypatch):
+    world = _bench_world(monkeypatch)
+    assert (world['normal_real_bar_spacing_m'], world['normal_real_bar_length_m']) == (0.0, 0.0)
+    world = _bench_world(monkeypatch, plate_real_bar_spacing_m='0.1309',
+                         plate_real_bar_length_m='0.0596')
+    assert (world['normal_real_bar_spacing_m'], world['normal_real_bar_length_m']) == (
+        0.1309, 0.0596)
+    with pytest.raises(RuntimeError, match='both'):
+        _bench_world(monkeypatch, plate_real_bar_length_m='0.0596')

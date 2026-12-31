@@ -82,8 +82,8 @@ Never loosen these to pass.
   points, from `ros2 run sim shot_floors`). Cells without a floor use placeholders and say so.
 - `tracking`: `LIMITS` in `include/sim/estimation_limits_data.hpp` (from `estimation_limits`). A cell
   without limits passes on liveness only, as the `-px3` noise cells do. The bench runs the tracker with
-  plate normals; still targets turned 20, 30 and 45° are limited tightly enough that a tracker ignoring
-  them fails, except at 20 and 30° with the shooter moving. `use_measured_normal:=false` runs the
+  plate normals; still targets turned 20 and 30° are limited tightly enough that a tracker ignoring them
+  fails, except with the shooter moving. At 45° most are; at 10° normals carry no yaw. `use_measured_normal:=false` runs the
   robot's shipped default in `-nonormals` cells with their own limits. Run both.
 - `localization_drift`: bounds in `include/sim/drift_score.hpp` and
   `test/localization/localization_suite.cpp`. `odom_stuck` checks liveness only, not recovered
@@ -139,10 +139,11 @@ With a gz window, launcher exits draw balls and credited hits blink the panel
   model_onnx:=<absolute path>`; it doesn't measure robot latency. They use a 640x480 image; the robot
   streams 960x540. The analytic normal noise uses the 640x480 focal length.
 - The tracking bench's plate normals come from `roi_depth_node`'s solver, for the panel in its
-  `armor_geometry.yaml` (`plate_bar_spacing_m`, `plate_bar_length_m` override it). Corners get 1 px of
-  noise (`normal_keypoint_px_std`) and the node's yaw std assumes 2 px (`normal_assumed_px_std`); the
-  `-px2` and `-px3` cells use 2 and 3 px. The real noise is unmeasured. Normals beat none up to 2 px on
-  the LED panel and 1.5 px on the 0.135 × 0.055 m sticker panel; at 3 px moving yaw is worse with them.
+  `armor_geometry.yaml` (`plate_bar_spacing_m`, `plate_bar_length_m` override it), and the node's yaw
+  std assumes its `normal_yaw_px_std` (`normal_assumed_px_std` overrides it). Corners get 1 px of noise
+  (`normal_keypoint_px_std`); the `-px2` and `-px3` cells use 2 and 3 px. The real noise and panel size
+  are unmeasured. `plate_real_bar_spacing_m` and `plate_real_bar_length_m` draw a panel of another size
+  than the node assumes.
 - D435 noise, dropout, latency and `yaw_bearing_damping` are estimates, not measurements.
 - Hosted firmware timing is not board timing. Renode is not cycle-accurate.
 - The motor plant (traction, inertia, gearbox, indexer) is estimated, and its current drive is

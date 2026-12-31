@@ -182,6 +182,8 @@ public:
         {"normal_keypoint_px_std", 1.0}, {"normal_assumed_px_std", 2.0},
         {"normal_bar_spacing_m", sim::kNormalBarSpacingM},
         {"normal_bar_length_m", sim::kNormalBarLengthM},
+        // The panel's true bars when they differ from what the node assumes; 0 means the same.
+        {"normal_real_bar_spacing_m", 0.0}, {"normal_real_bar_length_m", 0.0},
         {"normal_yaw_std_floor_rad", 0.03},
         {"normal_flip_probability", 0.0},
         {"case_hold_s", 0.0}, {"shooter_speed", 0.0}, {"shooter_half_width", 1.0},
@@ -213,6 +215,10 @@ public:
       !(live_["normal_bar_spacing_m"] > 0.0 && live_["normal_bar_length_m"] > 0.0))
     {
       throw std::invalid_argument("normal_bar_spacing_m and normal_bar_length_m must be > 0");
+    }
+    if ((live_["normal_real_bar_spacing_m"] > 0.0) != (live_["normal_real_bar_length_m"] > 0.0)) {
+      throw std::invalid_argument(
+              "give both normal_real_bar_spacing_m and normal_real_bar_length_m, or neither");
     }
     declare_parameter("target_yaw", 0.0);
     frame_rate_hz_ = declare_parameter("frame_rate_hz", 60.0);
@@ -776,6 +782,13 @@ private:
 
   bool holding() {return t_ - case_t0_ < live_["case_hold_s"];}
   sim::PlateBars bars() {return {live_["normal_bar_spacing_m"], live_["normal_bar_length_m"]};}
+  sim::PlateBars real_bars()
+  {
+    if (live_["normal_real_bar_spacing_m"] > 0.0) {
+      return {live_["normal_real_bar_spacing_m"], live_["normal_real_bar_length_m"]};
+    }
+    return bars();
+  }
 
   // At speed 0, /cmd_vel is in charge.
   void drive_shooter()
@@ -1052,7 +1065,7 @@ private:
         for (double & px : pixel_noise) {px = live_["normal_keypoint_px_std"] * unit(rng);}
         const auto measured = sim::measure_plate_normal(
           rel, rot.transpose() * p.right, rot.transpose() * p.up, pixel_noise,
-          live_["normal_assumed_px_std"], live_["normal_yaw_std_floor_rad"], bars());
+          live_["normal_assumed_px_std"], live_["normal_yaw_std_floor_rad"], bars(), real_bars());
         if (measured) {
           d.normal.x = measured->normal.x();
           d.normal.y = measured->normal.y();

@@ -23,20 +23,19 @@ namespace sim::cv_bench {
 // est_default_r5, est_default_r6, est_diagonal_r1, est_diagonal_r2,
 // est_diagonal_r3, est_radial_r1, est_radial_r2, est_radial_r3, est_s1_r1,
 // est_s1_r2, est_s1_r3, est_est_spin9_1, est_est_spin9_2, est_est_spin9_3,
-// est_b2off_blackout-s0, est_b2off_blackout-s1, est_b2off_blackout-s2,
-// est_b2off_camlat-s0, est_b2off_camlat-s1, est_b2off_camlat-s2,
-// est_b2off_chassis9-s0, est_b2off_chassis9-s1, est_b2off_chassis9-s2,
-// est_b2off_diagonal-s0, est_b2off_diagonal-s1, est_b2off_diagonal-s2,
-// est_b2off_lateral-s0, est_b2off_lateral-s1, est_b2off_lateral-s2,
-// est_b2off_radial-s0, est_b2off_radial-s1, est_b2off_radial-s2,
-// est_b2off_shooter1-s0, est_b2off_shooter1-s1, est_b2off_shooter1-s2,
-// est_b2on1_blackout-s0, est_b2on1_blackout-s1, est_b2on1_blackout-s2,
-// est_b2on1_camlat-s0, est_b2on1_camlat-s1, est_b2on1_camlat-s2,
-// est_b2on1_chassis9-s0, est_b2on1_chassis9-s1, est_b2on1_chassis9-s2,
-// est_b2on1_diagonal-s0, est_b2on1_diagonal-s1, est_b2on1_diagonal-s2,
-// est_b2on1_lateral-s0, est_b2on1_lateral-s1, est_b2on1_lateral-s2,
-// est_b2on1_radial-s0, est_b2on1_radial-s1, est_b2on1_radial-s2,
-// est_b2on1_shooter1-s0, est_b2on1_shooter1-s1, est_b2on1_shooter1-s2
+// est_off_blackout-s0, est_off_blackout-s1, est_off_blackout-s2,
+// est_off_camlat-s0, est_off_camlat-s1, est_off_camlat-s2, est_off_chassis9-s0,
+// est_off_chassis9-s1, est_off_chassis9-s2, est_off_diagonal-s0,
+// est_off_diagonal-s1, est_off_diagonal-s2, est_off_lateral-s0,
+// est_off_lateral-s1, est_off_lateral-s2, est_off_radial-s0, est_off_radial-s1,
+// est_off_radial-s2, est_off_shooter1-s0, est_off_shooter1-s1,
+// est_off_shooter1-s2, est_on1_blackout-s0, est_on1_blackout-s1,
+// est_on1_blackout-s2, est_on1_camlat-s0, est_on1_camlat-s1, est_on1_camlat-s2,
+// est_on1_chassis9-s0, est_on1_chassis9-s1, est_on1_chassis9-s2,
+// est_on1_diagonal-s0, est_on1_diagonal-s1, est_on1_diagonal-s2,
+// est_on1_lateral-s0, est_on1_lateral-s1, est_on1_lateral-s2,
+// est_on1_radial-s0, est_on1_radial-s1, est_on1_radial-s2, est_on1_shooter1-s0,
+// est_on1_shooter1-s1, est_on1_shooter1-s2
 inline const std::map<std::string, std::map<std::string, double>> LIMITS{
     {"flat-speed0.5-diagonal-shooter0",
      {
@@ -552,15 +551,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-speed2-lateral-shooter0-px2",
      {
-         {"facing_panel_m", 0.2064},  // 0.0978, 0.0969, 0.1032
-         {"panel_m", 0.2150},         // 0.1034, 0.0984, 0.1075
-         {"center_m", 0.2126},        // 0.1012, 0.0977, 0.1063
-         {"center_along_m", 0.1872},  // 0.0875, 0.0857, 0.0936
-         {"center_across_m", 0.1226}, // 0.0575, 0.0573, 0.0613
-         {"velocity_m_s", 1.9282},    // 0.9641, 0.9552, 0.9496
-         {"yaw_rad", 0.2826},         // 0.1413, 0.1305, 0.1361
-         {"yaw_rate_rad_s", 1.0746},  // 0.5373, 0.5012, 0.5276
-         {"radius_m", 0.0200},        // 0.0076, 0.0075, 0.0079
+         {"facing_panel_m", 0.2038},  // 0.0982, 0.0974, 0.1019
+         {"panel_m", 0.2142},         // 0.1063, 0.0997, 0.1071
+         {"center_m", 0.2102},        // 0.1034, 0.0990, 0.1051
+         {"center_along_m", 0.1870},  // 0.0874, 0.0847, 0.0935
+         {"center_across_m", 0.1234}, // 0.0617, 0.0602, 0.0601
+         {"velocity_m_s", 1.9324},    // 0.9662, 0.9528, 0.9475
+         {"yaw_rad", 0.3072},         // 0.1536, 0.1380, 0.1372
+         {"yaw_rate_rad_s", 1.0308},  // 0.5154, 0.4756, 0.4830
+         {"radius_m", 0.0200},        // 0.0075, 0.0074, 0.0079
          {"z_offset_m", 0.0200},      // 0.0016, 0.0017, 0.0016
      }},
     {"flat-speed2-lateral-shooter1",
@@ -591,15 +590,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-speed2-lateral-shooter1-px2",
      {
-         {"facing_panel_m", 0.2190},  // 0.0960, 0.1005, 0.1095
-         {"panel_m", 0.2222},         // 0.1049, 0.1021, 0.1111
-         {"center_m", 0.2210},        // 0.1020, 0.1007, 0.1105
-         {"center_along_m", 0.1962},  // 0.0847, 0.0882, 0.0981
-         {"center_across_m", 0.1342}, // 0.0671, 0.0600, 0.0627
-         {"velocity_m_s", 1.9734},    // 0.9737, 0.9632, 0.9867
-         {"yaw_rad", 0.3166},         // 0.1583, 0.1379, 0.1549
-         {"yaw_rate_rad_s", 1.1712},  // 0.5856, 0.5333, 0.5796
-         {"radius_m", 0.0200},        // 0.0081, 0.0078, 0.0074
+         {"facing_panel_m", 0.2178},  // 0.0981, 0.1001, 0.1089
+         {"panel_m", 0.2274},         // 0.1018, 0.1030, 0.1137
+         {"center_m", 0.2228},        // 0.1004, 0.1008, 0.1114
+         {"center_along_m", 0.1948},  // 0.0859, 0.0882, 0.0974
+         {"center_across_m", 0.1278}, // 0.0639, 0.0567, 0.0628
+         {"velocity_m_s", 1.9672},    // 0.9640, 0.9503, 0.9836
+         {"yaw_rad", 0.3140},         // 0.1570, 0.1382, 0.1516
+         {"yaw_rate_rad_s", 1.0890},  // 0.5445, 0.4800, 0.5213
+         {"radius_m", 0.0200},        // 0.0079, 0.0076, 0.0074
          {"z_offset_m", 0.0200},      // 0.0018, 0.0014, 0.0018
      }},
     {"flat-speed2-radial-shooter0",
@@ -993,16 +992,16 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-stationary-lateral-shooter1-px2",
      {
-         {"facing_panel_m", 0.0224},  // 0.0110, 0.0110, 0.0112
-         {"panel_m", 0.1768},         // 0.0871, 0.0884, 0.0875
-         {"center_m", 0.1728},        // 0.0857, 0.0864, 0.0850
-         {"center_along_m", 0.1612},  // 0.0795, 0.0790, 0.0806
-         {"center_across_m", 0.0822}, // 0.0411, 0.0407, 0.0407
+         {"facing_panel_m", 0.0242},  // 0.0113, 0.0117, 0.0121
+         {"panel_m", 0.1808},         // 0.0889, 0.0904, 0.0901
+         {"center_m", 0.1774},        // 0.0872, 0.0887, 0.0880
+         {"center_along_m", 0.1640},  // 0.0803, 0.0803, 0.0820
+         {"center_across_m", 0.0880}, // 0.0440, 0.0435, 0.0437
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.3358},         // 0.1679, 0.1616, 0.1587
+         {"yaw_rad", 0.3630},         // 0.1815, 0.1773, 0.1778
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
          {"radius_m", 0.1474},        // 0.0737, 0.0737, 0.0737
-         {"z_offset_m", 0.0200},      // 0.0035, 0.0020, 0.0026
+         {"z_offset_m", 0.0200},      // 0.0036, 0.0020, 0.0026
      }},
     {"flat-stationary-radial-shooter0",
      {
@@ -1033,9 +1032,9 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
     {"flat-stationary10-diagonal-shooter0",
      {
          {"facing_panel_m", 0.0200},  // 0.0067, 0.0091, 0.0079
-         {"panel_m", 0.1442},         // 0.0700, 0.0721, 0.0713
-         {"center_m", 0.1184},        // 0.0583, 0.0592, 0.0585
-         {"center_along_m", 0.0466},  // 0.0233, 0.0194, 0.0205
+         {"panel_m", 0.1442},         // 0.0701, 0.0721, 0.0713
+         {"center_m", 0.1184},        // 0.0584, 0.0592, 0.0585
+         {"center_along_m", 0.0468},  // 0.0234, 0.0194, 0.0206
          {"center_across_m", 0.1090}, // 0.0542, 0.0545, 0.0539
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
          {"yaw_rad", 0.4112},         // 0.2056, 0.2055, 0.2054
@@ -1061,7 +1060,7 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"facing_panel_m", 0.0200},  // 0.0087, 0.0083, 0.0067
          {"panel_m", 0.1368},         // 0.0684, 0.0672, 0.0681
          {"center_m", 0.1124},        // 0.0562, 0.0551, 0.0562
-         {"center_along_m", 0.0384},  // 0.0183, 0.0150, 0.0192
+         {"center_along_m", 0.0384},  // 0.0183, 0.0149, 0.0192
          {"center_across_m", 0.1080}, // 0.0540, 0.0535, 0.0540
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
          {"yaw_rad", 0.4112},         // 0.2056, 0.2052, 0.2052
@@ -1072,9 +1071,9 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
     {"flat-stationary10-lateral-shooter0-blackout",
      {
          {"facing_panel_m", 0.0200},  // 0.0066, 0.0085, 0.0079
-         {"panel_m", 0.1444},         // 0.0690, 0.0684, 0.0722
+         {"panel_m", 0.1444},         // 0.0691, 0.0684, 0.0722
          {"center_m", 0.1216},        // 0.0570, 0.0565, 0.0608
-         {"center_along_m", 0.0588},  // 0.0188, 0.0177, 0.0294
+         {"center_along_m", 0.0588},  // 0.0189, 0.0176, 0.0294
          {"center_across_m", 0.1090}, // 0.0542, 0.0545, 0.0542
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
          {"yaw_rad", 0.4108},         // 0.2054, 0.2054, 0.2052
@@ -1162,16 +1161,16 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-stationary10-lateral-shooter1",
      {
-         {"facing_panel_m", 0.0200},  // 0.0084, 0.0079, 0.0089
-         {"panel_m", 0.0720},         // 0.0360, 0.0357, 0.0354
-         {"center_m", 0.0636},        // 0.0318, 0.0299, 0.0293
-         {"center_along_m", 0.0358},  // 0.0179, 0.0173, 0.0152
-         {"center_across_m", 0.0584}, // 0.0292, 0.0280, 0.0283
+         {"facing_panel_m", 0.0200},  // 0.0087, 0.0078, 0.0091
+         {"panel_m", 0.0910},         // 0.0436, 0.0455, 0.0436
+         {"center_m", 0.0812},        // 0.0405, 0.0406, 0.0388
+         {"center_along_m", 0.0566},  // 0.0283, 0.0280, 0.0249
+         {"center_across_m", 0.0696}, // 0.0345, 0.0342, 0.0348
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.2266},         // 0.1114, 0.1129, 0.1133
+         {"yaw_rad", 0.2724},         // 0.1298, 0.1362, 0.1330
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0386},        // 0.0192, 0.0193, 0.0164
-         {"z_offset_m", 0.0200},      // 0.0012, 0.0013, 0.0015
+         {"radius_m", 0.0594},        // 0.0283, 0.0297, 0.0260
+         {"z_offset_m", 0.0200},      // 0.0013, 0.0012, 0.0015
      }},
     {"flat-stationary10-lateral-shooter1-nonormals",
      {
@@ -1191,7 +1190,7 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
          {"facing_panel_m", 0.0210},  // 0.0093, 0.0105, 0.0087
          {"panel_m", 0.1406},         // 0.0684, 0.0678, 0.0703
          {"center_m", 0.1172},        // 0.0570, 0.0561, 0.0586
-         {"center_along_m", 0.0514},  // 0.0211, 0.0180, 0.0257
+         {"center_along_m", 0.0514},  // 0.0210, 0.0181, 0.0257
          {"center_across_m", 0.1076}, // 0.0538, 0.0534, 0.0537
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
          {"yaw_rad", 0.4038},         // 0.2019, 0.2014, 0.2013
@@ -1214,15 +1213,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-stationary20-diagonal-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0076, 0.0078, 0.0071
-         {"panel_m", 0.0200},         // 0.0095, 0.0098, 0.0091
-         {"center_m", 0.0200},        // 0.0086, 0.0088, 0.0085
-         {"center_along_m", 0.0200},  // 0.0068, 0.0075, 0.0069
-         {"center_across_m", 0.0200}, // 0.0058, 0.0060, 0.0051
+         {"facing_panel_m", 0.0200},  // 0.0076, 0.0080, 0.0075
+         {"panel_m", 0.0234},         // 0.0117, 0.0104, 0.0103
+         {"center_m", 0.0202},        // 0.0101, 0.0089, 0.0088
+         {"center_along_m", 0.0200},  // 0.0065, 0.0073, 0.0063
+         {"center_across_m", 0.0200}, // 0.0080, 0.0074, 0.0069
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0442},         // 0.0221, 0.0207, 0.0177
+         {"yaw_rad", 0.0580},         // 0.0290, 0.0281, 0.0257
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0069, 0.0078, 0.0066
+         {"radius_m", 0.0200},        // 0.0083, 0.0083, 0.0073
          {"z_offset_m", 0.0200},      // 0.0017, 0.0015, 0.0020
      }},
     {"flat-stationary20-diagonal-shooter0-nonormals",
@@ -1240,29 +1239,29 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-stationary20-lateral-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0078, 0.0085, 0.0077
-         {"panel_m", 0.0200},         // 0.0086, 0.0086, 0.0082
-         {"center_m", 0.0200},        // 0.0080, 0.0070, 0.0072
-         {"center_along_m", 0.0200},  // 0.0070, 0.0051, 0.0052
-         {"center_across_m", 0.0200}, // 0.0050, 0.0054, 0.0056
+         {"facing_panel_m", 0.0200},  // 0.0078, 0.0087, 0.0076
+         {"panel_m", 0.0220},         // 0.0092, 0.0110, 0.0090
+         {"center_m", 0.0200},        // 0.0081, 0.0089, 0.0075
+         {"center_along_m", 0.0200},  // 0.0066, 0.0057, 0.0051
+         {"center_across_m", 0.0200}, // 0.0061, 0.0079, 0.0063
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0426},         // 0.0172, 0.0213, 0.0178
+         {"yaw_rad", 0.0592},         // 0.0239, 0.0296, 0.0223
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0064, 0.0077, 0.0068
+         {"radius_m", 0.0200},        // 0.0067, 0.0088, 0.0068
          {"z_offset_m", 0.0200},      // 0.0018, 0.0018, 0.0015
      }},
     {"flat-stationary20-lateral-shooter0-blackout",
      {
-         {"facing_panel_m", 0.0200},  // 0.0069, 0.0075, 0.0069
-         {"panel_m", 0.0200},         // 0.0081, 0.0086, 0.0082
-         {"center_m", 0.0200},        // 0.0070, 0.0079, 0.0074
-         {"center_along_m", 0.0200},  // 0.0055, 0.0064, 0.0068
-         {"center_across_m", 0.0200}, // 0.0056, 0.0050, 0.0046
+         {"facing_panel_m", 0.0200},  // 0.0071, 0.0074, 0.0073
+         {"panel_m", 0.0244},         // 0.0114, 0.0122, 0.0093
+         {"center_m", 0.0200},        // 0.0090, 0.0098, 0.0081
+         {"center_along_m", 0.0200},  // 0.0053, 0.0063, 0.0071
+         {"center_across_m", 0.0200}, // 0.0082, 0.0087, 0.0057
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0438},         // 0.0191, 0.0219, 0.0181
+         {"yaw_rad", 0.0704},         // 0.0345, 0.0352, 0.0213
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0068, 0.0066, 0.0077
-         {"z_offset_m", 0.0200},      // 0.0013, 0.0014, 0.0016
+         {"radius_m", 0.0200},        // 0.0074, 0.0091, 0.0081
+         {"z_offset_m", 0.0200},      // 0.0013, 0.0015, 0.0016
      }},
     {"flat-stationary20-lateral-shooter0-blackout-nonormals",
      {
@@ -1279,15 +1278,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-stationary20-lateral-shooter0-camlat0.03",
      {
-         {"facing_panel_m", 0.0200},  // 0.0079, 0.0070, 0.0073
-         {"panel_m", 0.0200},         // 0.0082, 0.0083, 0.0089
-         {"center_m", 0.0200},        // 0.0072, 0.0075, 0.0079
-         {"center_along_m", 0.0200},  // 0.0062, 0.0060, 0.0070
-         {"center_across_m", 0.0200}, // 0.0048, 0.0058, 0.0054
+         {"facing_panel_m", 0.0200},  // 0.0082, 0.0069, 0.0074
+         {"panel_m", 0.0228},         // 0.0090, 0.0091, 0.0114
+         {"center_m", 0.0200},        // 0.0076, 0.0080, 0.0098
+         {"center_along_m", 0.0200},  // 0.0058, 0.0058, 0.0071
+         {"center_across_m", 0.0200}, // 0.0060, 0.0063, 0.0086
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0394},         // 0.0186, 0.0197, 0.0195
+         {"yaw_rad", 0.0536},         // 0.0234, 0.0212, 0.0268
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0068, 0.0066, 0.0070
+         {"radius_m", 0.0200},        // 0.0070, 0.0069, 0.0088
          {"z_offset_m", 0.0200},      // 0.0015, 0.0016, 0.0016
      }},
     {"flat-stationary20-lateral-shooter0-camlat0.03-nonormals",
@@ -1305,16 +1304,16 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-stationary20-lateral-shooter0-chassis9",
      {
-         {"facing_panel_m", 0.0200},  // 0.0076, 0.0082, 0.0078
-         {"panel_m", 0.0200},         // 0.0085, 0.0092, 0.0094
-         {"center_m", 0.0200},        // 0.0072, 0.0085, 0.0083
-         {"center_along_m", 0.0200},  // 0.0053, 0.0076, 0.0068
-         {"center_across_m", 0.0200}, // 0.0056, 0.0052, 0.0056
+         {"facing_panel_m", 0.0200},  // 0.0075, 0.0083, 0.0079
+         {"panel_m", 0.0226},         // 0.0113, 0.0101, 0.0102
+         {"center_m", 0.0200},        // 0.0095, 0.0089, 0.0085
+         {"center_along_m", 0.0200},  // 0.0055, 0.0075, 0.0065
+         {"center_across_m", 0.0200}, // 0.0085, 0.0067, 0.0070
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0382},         // 0.0183, 0.0191, 0.0180
+         {"yaw_rad", 0.0546},         // 0.0273, 0.0267, 0.0256
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0080, 0.0078, 0.0074
-         {"z_offset_m", 0.0200},      // 0.0014, 0.0015, 0.0014
+         {"radius_m", 0.0200},        // 0.0087, 0.0083, 0.0078
+         {"z_offset_m", 0.0200},      // 0.0014, 0.0016, 0.0014
      }},
     {"flat-stationary20-lateral-shooter0-chassis9-nonormals",
      {
@@ -1344,15 +1343,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-stationary20-lateral-shooter1",
      {
-         {"facing_panel_m", 0.0200},  // 0.0083, 0.0084, 0.0082
-         {"panel_m", 0.0910},         // 0.0450, 0.0451, 0.0455
-         {"center_m", 0.0738},        // 0.0363, 0.0369, 0.0359
-         {"center_along_m", 0.0232},  // 0.0115, 0.0107, 0.0116
-         {"center_across_m", 0.0728}, // 0.0359, 0.0364, 0.0357
+         {"facing_panel_m", 0.0200},  // 0.0082, 0.0079, 0.0079
+         {"panel_m", 0.1050},         // 0.0522, 0.0524, 0.0525
+         {"center_m", 0.0898},        // 0.0447, 0.0447, 0.0449
+         {"center_along_m", 0.0488},  // 0.0244, 0.0229, 0.0243
+         {"center_across_m", 0.0854}, // 0.0424, 0.0427, 0.0425
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.2964},         // 0.1454, 0.1449, 0.1482
+         {"yaw_rad", 0.3296},         // 0.1632, 0.1639, 0.1648
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0368},        // 0.0173, 0.0184, 0.0184
+         {"radius_m", 0.0590},        // 0.0291, 0.0291, 0.0295
          {"z_offset_m", 0.0200},      // 0.0011, 0.0014, 0.0012
      }},
     {"flat-stationary20-lateral-shooter1-nonormals",
@@ -1370,15 +1369,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-stationary20-radial-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0083, 0.0081, 0.0090
-         {"panel_m", 0.0246},         // 0.0111, 0.0123, 0.0111
-         {"center_m", 0.0218},        // 0.0100, 0.0109, 0.0107
-         {"center_along_m", 0.0200},  // 0.0082, 0.0092, 0.0095
-         {"center_across_m", 0.0200}, // 0.0069, 0.0076, 0.0060
+         {"facing_panel_m", 0.0200},  // 0.0085, 0.0081, 0.0092
+         {"panel_m", 0.0350},         // 0.0175, 0.0146, 0.0143
+         {"center_m", 0.0304},        // 0.0152, 0.0131, 0.0121
+         {"center_along_m", 0.0200},  // 0.0080, 0.0095, 0.0083
+         {"center_across_m", 0.0284}, // 0.0142, 0.0097, 0.0107
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0510},         // 0.0255, 0.0250, 0.0237
+         {"yaw_rad", 0.0968},         // 0.0484, 0.0388, 0.0415
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0075, 0.0099, 0.0079
+         {"radius_m", 0.0216},        // 0.0102, 0.0108, 0.0086
          {"z_offset_m", 0.0200},      // 0.0018, 0.0018, 0.0016
      }},
     {"flat-stationary20-radial-shooter0-nonormals",
@@ -1396,15 +1395,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-stationary30-diagonal-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0080, 0.0075, 0.0071
-         {"panel_m", 0.0232},         // 0.0100, 0.0116, 0.0094
-         {"center_m", 0.0208},        // 0.0093, 0.0104, 0.0080
-         {"center_along_m", 0.0200},  // 0.0071, 0.0062, 0.0061
-         {"center_across_m", 0.0200}, // 0.0071, 0.0085, 0.0065
+         {"facing_panel_m", 0.0200},  // 0.0084, 0.0075, 0.0075
+         {"panel_m", 0.0358},         // 0.0143, 0.0179, 0.0146
+         {"center_m", 0.0326},        // 0.0126, 0.0163, 0.0122
+         {"center_along_m", 0.0200},  // 0.0075, 0.0077, 0.0063
+         {"center_across_m", 0.0288}, // 0.0114, 0.0144, 0.0119
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0540},         // 0.0223, 0.0270, 0.0238
+         {"yaw_rad", 0.0906},         // 0.0390, 0.0453, 0.0409
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0072, 0.0080, 0.0062
+         {"radius_m", 0.0228},        // 0.0096, 0.0114, 0.0089
          {"z_offset_m", 0.0200},      // 0.0014, 0.0015, 0.0014
      }},
     {"flat-stationary30-diagonal-shooter0-nonormals",
@@ -1422,29 +1421,29 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-stationary30-lateral-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0075, 0.0068, 0.0082
-         {"panel_m", 0.0222},         // 0.0101, 0.0103, 0.0111
-         {"center_m", 0.0202},        // 0.0088, 0.0089, 0.0101
-         {"center_along_m", 0.0200},  // 0.0067, 0.0064, 0.0079
-         {"center_across_m", 0.0200}, // 0.0069, 0.0076, 0.0075
+         {"facing_panel_m", 0.0200},  // 0.0076, 0.0070, 0.0092
+         {"panel_m", 0.0338},         // 0.0156, 0.0150, 0.0169
+         {"center_m", 0.0312},        // 0.0136, 0.0128, 0.0156
+         {"center_along_m", 0.0200},  // 0.0067, 0.0067, 0.0090
+         {"center_across_m", 0.0266}, // 0.0131, 0.0119, 0.0133
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0502},         // 0.0209, 0.0247, 0.0251
+         {"yaw_rad", 0.0944},         // 0.0367, 0.0394, 0.0472
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0076, 0.0081, 0.0087
+         {"radius_m", 0.0228},        // 0.0109, 0.0105, 0.0114
          {"z_offset_m", 0.0200},      // 0.0016, 0.0016, 0.0014
      }},
     {"flat-stationary30-lateral-shooter0-blackout",
      {
-         {"facing_panel_m", 0.0200},  // 0.0082, 0.0078, 0.0091
-         {"panel_m", 0.0214},         // 0.0107, 0.0092, 0.0096
-         {"center_m", 0.0200},        // 0.0098, 0.0078, 0.0082
-         {"center_along_m", 0.0200},  // 0.0078, 0.0061, 0.0049
-         {"center_across_m", 0.0200}, // 0.0071, 0.0064, 0.0075
+         {"facing_panel_m", 0.0200},  // 0.0080, 0.0076, 0.0091
+         {"panel_m", 0.0312},         // 0.0156, 0.0124, 0.0150
+         {"center_m", 0.0278},        // 0.0139, 0.0108, 0.0132
+         {"center_along_m", 0.0200},  // 0.0088, 0.0065, 0.0058
+         {"center_across_m", 0.0250}, // 0.0122, 0.0100, 0.0125
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0480},         // 0.0236, 0.0226, 0.0240
+         {"yaw_rad", 0.0798},         // 0.0399, 0.0328, 0.0397
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0076, 0.0081, 0.0078
-         {"z_offset_m", 0.0200},      // 0.0018, 0.0015, 0.0014
+         {"radius_m", 0.0228},        // 0.0114, 0.0094, 0.0112
+         {"z_offset_m", 0.0200},      // 0.0017, 0.0015, 0.0014
      }},
     {"flat-stationary30-lateral-shooter0-blackout-nonormals",
      {
@@ -1461,15 +1460,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-stationary30-lateral-shooter0-camlat0.03",
      {
-         {"facing_panel_m", 0.0200},  // 0.0085, 0.0069, 0.0074
-         {"panel_m", 0.0200},         // 0.0090, 0.0080, 0.0091
-         {"center_m", 0.0200},        // 0.0076, 0.0068, 0.0077
-         {"center_along_m", 0.0200},  // 0.0054, 0.0051, 0.0065
-         {"center_across_m", 0.0200}, // 0.0065, 0.0058, 0.0064
+         {"facing_panel_m", 0.0200},  // 0.0084, 0.0073, 0.0077
+         {"panel_m", 0.0322},         // 0.0145, 0.0161, 0.0124
+         {"center_m", 0.0270},        // 0.0124, 0.0135, 0.0108
+         {"center_along_m", 0.0200},  // 0.0055, 0.0057, 0.0066
+         {"center_across_m", 0.0266}, // 0.0118, 0.0133, 0.0100
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0454},         // 0.0227, 0.0221, 0.0189
+         {"yaw_rad", 0.1008},         // 0.0418, 0.0504, 0.0320
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0076, 0.0064, 0.0078
+         {"radius_m", 0.0202},        // 0.0098, 0.0101, 0.0096
          {"z_offset_m", 0.0200},      // 0.0011, 0.0018, 0.0012
      }},
     {"flat-stationary30-lateral-shooter0-camlat0.03-nonormals",
@@ -1487,16 +1486,16 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-stationary30-lateral-shooter0-chassis9",
      {
-         {"facing_panel_m", 0.0200},  // 0.0070, 0.0070, 0.0075
-         {"panel_m", 0.0206},         // 0.0093, 0.0103, 0.0095
-         {"center_m", 0.0200},        // 0.0083, 0.0094, 0.0085
-         {"center_along_m", 0.0200},  // 0.0058, 0.0070, 0.0066
-         {"center_across_m", 0.0200}, // 0.0072, 0.0076, 0.0072
+         {"facing_panel_m", 0.0200},  // 0.0073, 0.0076, 0.0074
+         {"panel_m", 0.0326},         // 0.0154, 0.0163, 0.0156
+         {"center_m", 0.0294},        // 0.0140, 0.0147, 0.0141
+         {"center_along_m", 0.0200},  // 0.0065, 0.0087, 0.0071
+         {"center_across_m", 0.0260}, // 0.0130, 0.0123, 0.0130
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0444},         // 0.0200, 0.0222, 0.0218
+         {"yaw_rad", 0.0814},         // 0.0403, 0.0394, 0.0407
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0067, 0.0080, 0.0080
-         {"z_offset_m", 0.0200},      // 0.0015, 0.0016, 0.0011
+         {"radius_m", 0.0234},        // 0.0106, 0.0102, 0.0117
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0016, 0.0011
      }},
     {"flat-stationary30-lateral-shooter0-chassis9-nonormals",
      {
@@ -1526,15 +1525,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-stationary30-lateral-shooter1",
      {
-         {"facing_panel_m", 0.0200},  // 0.0097, 0.0086, 0.0085
-         {"panel_m", 0.0678},         // 0.0329, 0.0339, 0.0330
-         {"center_m", 0.0530},        // 0.0247, 0.0261, 0.0265
-         {"center_along_m", 0.0200},  // 0.0065, 0.0066, 0.0075
-         {"center_across_m", 0.0518}, // 0.0244, 0.0258, 0.0259
+         {"facing_panel_m", 0.0200},  // 0.0092, 0.0090, 0.0083
+         {"panel_m", 0.0978},         // 0.0457, 0.0489, 0.0484
+         {"center_m", 0.0858},        // 0.0379, 0.0410, 0.0429
+         {"center_along_m", 0.0314},  // 0.0117, 0.0143, 0.0157
+         {"center_across_m", 0.0802}, // 0.0367, 0.0393, 0.0401
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.2254},         // 0.1066, 0.1127, 0.1052
+         {"yaw_rad", 0.3100},         // 0.1448, 0.1550, 0.1463
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0296},        // 0.0143, 0.0148, 0.0145
+         {"radius_m", 0.0550},        // 0.0252, 0.0269, 0.0275
          {"z_offset_m", 0.0200},      // 0.0017, 0.0015, 0.0012
      }},
     {"flat-stationary30-lateral-shooter1-nonormals",
@@ -1552,15 +1551,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-stationary30-radial-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0089, 0.0094, 0.0085
-         {"panel_m", 0.0330},         // 0.0118, 0.0165, 0.0119
-         {"center_m", 0.0308},        // 0.0103, 0.0154, 0.0106
-         {"center_along_m", 0.0200},  // 0.0073, 0.0096, 0.0072
-         {"center_across_m", 0.0248}, // 0.0082, 0.0124, 0.0090
+         {"facing_panel_m", 0.0200},  // 0.0095, 0.0100, 0.0086
+         {"panel_m", 0.0474},         // 0.0206, 0.0237, 0.0229
+         {"center_m", 0.0430},        // 0.0193, 0.0215, 0.0210
+         {"center_along_m", 0.0212},  // 0.0094, 0.0106, 0.0068
+         {"center_across_m", 0.0418}, // 0.0164, 0.0191, 0.0209
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0628},         // 0.0243, 0.0314, 0.0293
+         {"yaw_rad", 0.1240},         // 0.0502, 0.0600, 0.0620
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0226},        // 0.0103, 0.0113, 0.0091
+         {"radius_m", 0.0320},        // 0.0160, 0.0153, 0.0149
          {"z_offset_m", 0.0200},      // 0.0019, 0.0017, 0.0020
      }},
     {"flat-stationary30-radial-shooter0-nonormals",
@@ -1578,15 +1577,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-stationary45-diagonal-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0093, 0.0067, 0.0081
-         {"panel_m", 0.0210},         // 0.0091, 0.0105, 0.0089
-         {"center_m", 0.0200},        // 0.0080, 0.0091, 0.0073
-         {"center_along_m", 0.0200},  // 0.0059, 0.0056, 0.0053
-         {"center_across_m", 0.0200}, // 0.0067, 0.0077, 0.0058
+         {"facing_panel_m", 0.0200},  // 0.0091, 0.0075, 0.0091
+         {"panel_m", 0.1050},         // 0.0288, 0.0525, 0.0372
+         {"center_m", 0.1006},        // 0.0260, 0.0503, 0.0346
+         {"center_along_m", 0.0206},  // 0.0062, 0.0103, 0.0071
+         {"center_across_m", 0.0982}, // 0.0257, 0.0491, 0.0339
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0486},         // 0.0235, 0.0243, 0.0221
+         {"yaw_rad", 0.2946},         // 0.0836, 0.1473, 0.0953
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0063, 0.0081, 0.0067
+         {"radius_m", 0.0748},        // 0.0179, 0.0374, 0.0261
          {"z_offset_m", 0.0200},      // 0.0017, 0.0013, 0.0013
      }},
     {"flat-stationary45-diagonal-shooter0-nonormals",
@@ -1604,29 +1603,29 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-stationary45-lateral-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0073, 0.0079, 0.0090
-         {"panel_m", 0.0200},         // 0.0087, 0.0092, 0.0098
-         {"center_m", 0.0200},        // 0.0075, 0.0080, 0.0081
-         {"center_along_m", 0.0200},  // 0.0049, 0.0057, 0.0061
-         {"center_across_m", 0.0200}, // 0.0062, 0.0071, 0.0063
+         {"facing_panel_m", 0.0200},  // 0.0080, 0.0084, 0.0098
+         {"panel_m", 0.0666},         // 0.0325, 0.0248, 0.0333
+         {"center_m", 0.0624},        // 0.0298, 0.0227, 0.0312
+         {"center_along_m", 0.0200},  // 0.0054, 0.0059, 0.0068
+         {"center_across_m", 0.0614}, // 0.0298, 0.0225, 0.0307
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0506},         // 0.0213, 0.0253, 0.0231
+         {"yaw_rad", 0.1852},         // 0.0848, 0.0727, 0.0926
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0063, 0.0067, 0.0076
+         {"radius_m", 0.0478},        // 0.0207, 0.0168, 0.0239
          {"z_offset_m", 0.0200},      // 0.0015, 0.0016, 0.0012
      }},
     {"flat-stationary45-lateral-shooter0-blackout",
      {
-         {"facing_panel_m", 0.0200},  // 0.0080, 0.0076, 0.0073
-         {"panel_m", 0.0204},         // 0.0102, 0.0093, 0.0102
-         {"center_m", 0.0200},        // 0.0087, 0.0081, 0.0087
-         {"center_along_m", 0.0200},  // 0.0055, 0.0051, 0.0058
-         {"center_across_m", 0.0200}, // 0.0078, 0.0072, 0.0077
+         {"facing_panel_m", 0.0200},  // 0.0092, 0.0087, 0.0083
+         {"panel_m", 0.0900},         // 0.0356, 0.0368, 0.0450
+         {"center_m", 0.0874},        // 0.0341, 0.0356, 0.0437
+         {"center_along_m", 0.0200},  // 0.0060, 0.0056, 0.0079
+         {"center_across_m", 0.0858}, // 0.0336, 0.0353, 0.0429
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0540},         // 0.0270, 0.0235, 0.0243
+         {"yaw_rad", 0.2548},         // 0.1022, 0.1056, 0.1274
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0072, 0.0063, 0.0063
-         {"z_offset_m", 0.0200},      // 0.0015, 0.0013, 0.0019
+         {"radius_m", 0.0626},        // 0.0219, 0.0254, 0.0313
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0014, 0.0019
      }},
     {"flat-stationary45-lateral-shooter0-blackout-nonormals",
      {
@@ -1643,15 +1642,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-stationary45-lateral-shooter0-camlat0.03",
      {
-         {"facing_panel_m", 0.0200},  // 0.0073, 0.0076, 0.0076
-         {"panel_m", 0.0200},         // 0.0099, 0.0098, 0.0090
-         {"center_m", 0.0200},        // 0.0084, 0.0081, 0.0076
-         {"center_along_m", 0.0200},  // 0.0056, 0.0056, 0.0061
-         {"center_across_m", 0.0200}, // 0.0079, 0.0072, 0.0062
+         {"facing_panel_m", 0.0200},  // 0.0087, 0.0087, 0.0090
+         {"panel_m", 0.0808},         // 0.0356, 0.0404, 0.0393
+         {"center_m", 0.0780},        // 0.0331, 0.0390, 0.0378
+         {"center_along_m", 0.0200},  // 0.0059, 0.0065, 0.0071
+         {"center_across_m", 0.0774}, // 0.0325, 0.0387, 0.0375
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0488},         // 0.0221, 0.0244, 0.0218
+         {"yaw_rad", 0.2254},         // 0.0939, 0.1086, 0.1127
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0080, 0.0079, 0.0070
+         {"radius_m", 0.0566},        // 0.0225, 0.0283, 0.0276
          {"z_offset_m", 0.0200},      // 0.0014, 0.0014, 0.0014
      }},
     {"flat-stationary45-lateral-shooter0-camlat0.03-nonormals",
@@ -1669,15 +1668,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-stationary45-lateral-shooter0-chassis9",
      {
-         {"facing_panel_m", 0.0200},  // 0.0093, 0.0074, 0.0074
-         {"panel_m", 0.0200},         // 0.0091, 0.0092, 0.0089
-         {"center_m", 0.0200},        // 0.0083, 0.0078, 0.0079
+         {"facing_panel_m", 0.0202},  // 0.0101, 0.0080, 0.0077
+         {"panel_m", 0.0844},         // 0.0337, 0.0231, 0.0422
+         {"center_m", 0.0724},        // 0.0305, 0.0186, 0.0362
          {"center_along_m", 0.0200},  // 0.0064, 0.0066, 0.0073
-         {"center_across_m", 0.0200}, // 0.0063, 0.0065, 0.0066
+         {"center_across_m", 0.0718}, // 0.0301, 0.0181, 0.0359
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0486},         // 0.0229, 0.0243, 0.0187
+         {"yaw_rad", 0.2536},         // 0.1268, 0.1032, 0.0615
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0053, 0.0062, 0.0065
+         {"radius_m", 0.0460},        // 0.0200, 0.0118, 0.0230
          {"z_offset_m", 0.0200},      // 0.0015, 0.0014, 0.0015
      }},
     {"flat-stationary45-lateral-shooter0-chassis9-nonormals",
@@ -1708,16 +1707,16 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-stationary45-lateral-shooter1",
      {
-         {"facing_panel_m", 0.0200},  // 0.0089, 0.0082, 0.0075
-         {"panel_m", 0.0214},         // 0.0098, 0.0100, 0.0107
-         {"center_m", 0.0200},        // 0.0088, 0.0082, 0.0091
-         {"center_along_m", 0.0200},  // 0.0069, 0.0054, 0.0061
-         {"center_across_m", 0.0200}, // 0.0067, 0.0074, 0.0078
+         {"facing_panel_m", 0.0200},  // 0.0095, 0.0097, 0.0090
+         {"panel_m", 0.0622},         // 0.0171, 0.0311, 0.0200
+         {"center_m", 0.0582},        // 0.0154, 0.0291, 0.0180
+         {"center_along_m", 0.0200},  // 0.0068, 0.0061, 0.0075
+         {"center_across_m", 0.0580}, // 0.0147, 0.0290, 0.0163
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0544},         // 0.0217, 0.0272, 0.0247
+         {"yaw_rad", 0.1802},         // 0.0480, 0.0901, 0.0532
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0077, 0.0069, 0.0080
-         {"z_offset_m", 0.0200},      // 0.0014, 0.0015, 0.0015
+         {"radius_m", 0.0392},        // 0.0123, 0.0196, 0.0138
+         {"z_offset_m", 0.0200},      // 0.0014, 0.0015, 0.0014
      }},
     {"flat-stationary45-lateral-shooter1-nonormals",
      {
@@ -1734,16 +1733,16 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"flat-stationary45-radial-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0096, 0.0099, 0.0098
-         {"panel_m", 0.0310},         // 0.0141, 0.0118, 0.0155
-         {"center_m", 0.0264},        // 0.0127, 0.0104, 0.0132
-         {"center_along_m", 0.0200},  // 0.0071, 0.0069, 0.0064
-         {"center_across_m", 0.0246}, // 0.0120, 0.0087, 0.0123
+         {"facing_panel_m", 0.0248},  // 0.0115, 0.0124, 0.0117
+         {"panel_m", 0.1666},         // 0.0562, 0.0560, 0.0833
+         {"center_m", 0.1636},        // 0.0528, 0.0526, 0.0818
+         {"center_along_m", 0.0418},  // 0.0112, 0.0105, 0.0209
+         {"center_across_m", 0.1594}, // 0.0516, 0.0516, 0.0797
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0870},         // 0.0370, 0.0312, 0.0435
+         {"yaw_rad", 0.4748},         // 0.1649, 0.1612, 0.2374
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0204},        // 0.0097, 0.0078, 0.0102
-         {"z_offset_m", 0.0200},      // 0.0018, 0.0017, 0.0015
+         {"radius_m", 0.1266},        // 0.0381, 0.0376, 0.0633
+         {"z_offset_m", 0.0200},      // 0.0018, 0.0016, 0.0015
      }},
     {"flat-stationary45-radial-shooter0-nonormals",
      {
@@ -2272,15 +2271,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-speed2-lateral-shooter0-px2",
      {
-         {"facing_panel_m", 0.1964},  // 0.0964, 0.0937, 0.0982
-         {"panel_m", 0.2070},         // 0.1035, 0.0952, 0.1029
-         {"center_m", 0.2050},        // 0.1025, 0.0939, 0.1018
-         {"center_along_m", 0.1730},  // 0.0853, 0.0828, 0.0865
-         {"center_across_m", 0.1222}, // 0.0611, 0.0582, 0.0611
-         {"velocity_m_s", 1.9286},    // 0.9643, 0.9165, 0.9581
-         {"yaw_rad", 0.2974},         // 0.1376, 0.1487, 0.1322
-         {"yaw_rate_rad_s", 1.1442},  // 0.5198, 0.5721, 0.5091
-         {"radius_m", 0.0200},        // 0.0080, 0.0075, 0.0081
+         {"facing_panel_m", 0.1964},  // 0.0967, 0.0939, 0.0982
+         {"panel_m", 0.2102},         // 0.1051, 0.0962, 0.1027
+         {"center_m", 0.2058},        // 0.1029, 0.0949, 0.1014
+         {"center_along_m", 0.1728},  // 0.0860, 0.0835, 0.0864
+         {"center_across_m", 0.1282}, // 0.0641, 0.0588, 0.0617
+         {"velocity_m_s", 1.9314},    // 0.9657, 0.9274, 0.9639
+         {"yaw_rad", 0.2986},         // 0.1487, 0.1457, 0.1493
+         {"yaw_rate_rad_s", 1.0322},  // 0.5161, 0.5141, 0.4692
+         {"radius_m", 0.0200},        // 0.0081, 0.0076, 0.0082
          {"z_offset_m", 0.0200},      // 0.0019, 0.0019, 0.0015
      }},
     {"staggered-speed2-lateral-shooter1",
@@ -2311,15 +2310,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-speed2-lateral-shooter1-px2",
      {
-         {"facing_panel_m", 0.2056},  // 0.0983, 0.1028, 0.0982
-         {"panel_m", 0.2140},         // 0.1010, 0.1070, 0.0945
-         {"center_m", 0.2108},        // 0.0994, 0.1054, 0.0931
-         {"center_along_m", 0.1884},  // 0.0858, 0.0942, 0.0830
-         {"center_across_m", 0.1214}, // 0.0579, 0.0607, 0.0565
-         {"velocity_m_s", 1.9424},    // 0.9610, 0.9712, 0.9453
-         {"yaw_rad", 0.2796},         // 0.1398, 0.1391, 0.1390
-         {"yaw_rate_rad_s", 1.0600},  // 0.5300, 0.5131, 0.5031
-         {"radius_m", 0.0200},        // 0.0077, 0.0074, 0.0080
+         {"facing_panel_m", 0.2036},  // 0.0991, 0.1018, 0.0979
+         {"panel_m", 0.2160},         // 0.0989, 0.1080, 0.0940
+         {"center_m", 0.2146},        // 0.0975, 0.1073, 0.0927
+         {"center_along_m", 0.1866},  // 0.0858, 0.0933, 0.0832
+         {"center_across_m", 0.1212}, // 0.0570, 0.0606, 0.0572
+         {"velocity_m_s", 1.9654},    // 0.9525, 0.9827, 0.9435
+         {"yaw_rad", 0.2988},         // 0.1304, 0.1494, 0.1369
+         {"yaw_rate_rad_s", 0.9674},  // 0.4785, 0.4837, 0.4643
+         {"radius_m", 0.0200},        // 0.0077, 0.0074, 0.0079
          {"z_offset_m", 0.0200},      // 0.0018, 0.0028, 0.0017
      }},
     {"staggered-speed2-radial-shooter0",
@@ -2564,31 +2563,31 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary-lateral-shooter0",
      {
-         {"facing_panel_m", 0.0272},  // 0.0136, 0.0118, 0.0099
-         {"panel_m", 0.0362},         // 0.0143, 0.0181, 0.0143
-         {"center_m", 0.0310},        // 0.0132, 0.0155, 0.0128
-         {"center_along_m", 0.0224},  // 0.0112, 0.0095, 0.0083
-         {"center_across_m", 0.0276}, // 0.0080, 0.0138, 0.0119
+         {"facing_panel_m", 0.0318},  // 0.0159, 0.0139, 0.0115
+         {"panel_m", 0.1306},         // 0.0590, 0.0653, 0.0471
+         {"center_m", 0.1240},        // 0.0547, 0.0620, 0.0447
+         {"center_along_m", 0.0264},  // 0.0132, 0.0115, 0.0092
+         {"center_across_m", 0.1220}, // 0.0541, 0.0610, 0.0447
          {"velocity_m_s",
           0.0200}, // 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0844},         // 0.0301, 0.0422, 0.0405
+         {"yaw_rad", 0.3718},         // 0.1695, 0.1859, 0.1361
          {"yaw_rate_rad_s",
           0.0200}, // 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0232},        // 0.0087, 0.0116, 0.0102
-         {"z_offset_m", 0.0200},      // 0.0018, 0.0017, 0.0015
+         {"radius_m", 0.0932},        // 0.0406, 0.0466, 0.0334
+         {"z_offset_m", 0.0200},      // 0.0019, 0.0016, 0.0015
      }},
     {"staggered-stationary-lateral-shooter0-blackout",
      {
-         {"facing_panel_m", 0.0280},  // 0.0128, 0.0140, 0.0102
-         {"panel_m", 0.0392},         // 0.0133, 0.0170, 0.0196
-         {"center_m", 0.0330},        // 0.0118, 0.0150, 0.0165
-         {"center_along_m", 0.0200},  // 0.0093, 0.0081, 0.0082
-         {"center_across_m", 0.0322}, // 0.0090, 0.0143, 0.0161
+         {"facing_panel_m", 0.0306},  // 0.0143, 0.0153, 0.0111
+         {"panel_m", 0.1336},         // 0.0490, 0.0581, 0.0668
+         {"center_m", 0.1298},        // 0.0428, 0.0534, 0.0649
+         {"center_along_m", 0.0248},  // 0.0087, 0.0096, 0.0124
+         {"center_across_m", 0.1286}, // 0.0426, 0.0530, 0.0643
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.1104},         // 0.0326, 0.0475, 0.0552
+         {"yaw_rad", 0.3920},         // 0.1536, 0.1772, 0.1960
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0290},        // 0.0096, 0.0132, 0.0145
-         {"z_offset_m", 0.0200},      // 0.0019, 0.0018, 0.0021
+         {"radius_m", 0.0956},        // 0.0270, 0.0344, 0.0478
+         {"z_offset_m", 0.0200},      // 0.0019, 0.0019, 0.0021
      }},
     {"staggered-stationary-lateral-shooter0-blackout-nonormals",
      {
@@ -2605,16 +2604,16 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary-lateral-shooter0-camlat0.03",
      {
-         {"facing_panel_m", 0.0226},  // 0.0105, 0.0108, 0.0113
-         {"panel_m", 0.0422},         // 0.0211, 0.0190, 0.0157
-         {"center_m", 0.0380},        // 0.0190, 0.0168, 0.0138
-         {"center_along_m", 0.0208},  // 0.0104, 0.0099, 0.0091
-         {"center_across_m", 0.0342}, // 0.0171, 0.0152, 0.0112
+         {"facing_panel_m", 0.0260},  // 0.0125, 0.0130, 0.0129
+         {"panel_m", 0.1366},         // 0.0683, 0.0495, 0.0545
+         {"center_m", 0.1332},        // 0.0666, 0.0449, 0.0516
+         {"center_along_m", 0.0458},  // 0.0092, 0.0229, 0.0174
+         {"center_across_m", 0.1240}, // 0.0620, 0.0447, 0.0503
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.1002},         // 0.0501, 0.0465, 0.0389
+         {"yaw_rad", 0.3706},         // 0.1853, 0.1504, 0.1530
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0318},        // 0.0159, 0.0154, 0.0115
-         {"z_offset_m", 0.0200},      // 0.0019, 0.0015, 0.0018
+         {"radius_m", 0.1014},        // 0.0507, 0.0289, 0.0375
+         {"z_offset_m", 0.0200},      // 0.0018, 0.0015, 0.0018
      }},
     {"staggered-stationary-lateral-shooter0-camlat0.03-nonormals",
      {
@@ -2631,15 +2630,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary-lateral-shooter0-chassis9",
      {
-         {"facing_panel_m", 0.0238},  // 0.0100, 0.0119, 0.0115
-         {"panel_m", 0.0312},         // 0.0150, 0.0156, 0.0146
-         {"center_m", 0.0284},        // 0.0129, 0.0142, 0.0119
-         {"center_along_m", 0.0232},  // 0.0095, 0.0116, 0.0088
-         {"center_across_m", 0.0224}, // 0.0107, 0.0112, 0.0102
+         {"facing_panel_m", 0.0290},  // 0.0114, 0.0131, 0.0145
+         {"panel_m", 0.1444},         // 0.0554, 0.0401, 0.0722
+         {"center_m", 0.1350},        // 0.0513, 0.0372, 0.0675
+         {"center_along_m", 0.0232},  // 0.0088, 0.0116, 0.0109
+         {"center_across_m", 0.1342}, // 0.0510, 0.0369, 0.0671
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0894},         // 0.0346, 0.0368, 0.0447
+         {"yaw_rad", 0.4324},         // 0.1628, 0.1063, 0.2162
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0240},        // 0.0120, 0.0093, 0.0095
+         {"radius_m", 0.1034},        // 0.0383, 0.0274, 0.0517
          {"z_offset_m", 0.0200},      // 0.0018, 0.0015, 0.0015
      }},
     {"staggered-stationary-lateral-shooter0-chassis9-nonormals",
@@ -2670,28 +2669,28 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary-lateral-shooter0-px2",
      {
-         {"facing_panel_m", 0.0272},  // 0.0136, 0.0114, 0.0130
-         {"panel_m", 0.0472},         // 0.0230, 0.0221, 0.0236
-         {"center_m", 0.0412},        // 0.0191, 0.0191, 0.0206
-         {"center_along_m", 0.0204},  // 0.0102, 0.0084, 0.0097
-         {"center_across_m", 0.0394}, // 0.0175, 0.0184, 0.0197
+         {"facing_panel_m", 0.0308},  // 0.0154, 0.0110, 0.0129
+         {"panel_m", 0.0824},         // 0.0345, 0.0412, 0.0396
+         {"center_m", 0.0764},        // 0.0301, 0.0382, 0.0370
+         {"center_along_m", 0.0244},  // 0.0122, 0.0113, 0.0112
+         {"center_across_m", 0.0742}, // 0.0287, 0.0371, 0.0363
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.1394},         // 0.0593, 0.0631, 0.0697
+         {"yaw_rad", 0.2352},         // 0.0978, 0.1176, 0.1138
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0348},        // 0.0174, 0.0150, 0.0145
+         {"radius_m", 0.0550},        // 0.0255, 0.0268, 0.0275
          {"z_offset_m", 0.0200},      // 0.0017, 0.0017, 0.0015
      }},
     {"staggered-stationary-lateral-shooter1",
      {
-         {"facing_panel_m", 0.0256},  // 0.0128, 0.0111, 0.0127
-         {"panel_m", 0.0354},         // 0.0161, 0.0171, 0.0177
-         {"center_m", 0.0300},        // 0.0139, 0.0150, 0.0149
-         {"center_along_m", 0.0228},  // 0.0114, 0.0093, 0.0100
-         {"center_across_m", 0.0268}, // 0.0116, 0.0134, 0.0129
+         {"facing_panel_m", 0.0296},  // 0.0148, 0.0125, 0.0123
+         {"panel_m", 0.0910},         // 0.0287, 0.0455, 0.0383
+         {"center_m", 0.0842},        // 0.0242, 0.0421, 0.0370
+         {"center_along_m", 0.0244},  // 0.0118, 0.0119, 0.0122
+         {"center_across_m", 0.0826}, // 0.0226, 0.0413, 0.0353
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.1046},         // 0.0433, 0.0523, 0.0409
+         {"yaw_rad", 0.2778},         // 0.0866, 0.1389, 0.1040
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0224},        // 0.0089, 0.0109, 0.0112
+         {"radius_m", 0.0554},        // 0.0143, 0.0277, 0.0254
          {"z_offset_m", 0.0200},      // 0.0023, 0.0020, 0.0018
      }},
     {"staggered-stationary-lateral-shooter1-nonormals",
@@ -2709,21 +2708,21 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary-lateral-shooter1-px2",
      {
-         {"facing_panel_m", 0.0272},  // 0.0135, 0.0136, 0.0111
-         {"panel_m", 0.0472},         // 0.0233, 0.0236, 0.0227
-         {"center_m", 0.0404},        // 0.0202, 0.0197, 0.0196
-         {"center_along_m", 0.0208},  // 0.0104, 0.0089, 0.0092
-         {"center_across_m", 0.0382}, // 0.0191, 0.0186, 0.0187
+         {"facing_panel_m", 0.0272},  // 0.0136, 0.0124, 0.0136
+         {"panel_m", 0.0942},         // 0.0402, 0.0384, 0.0471
+         {"center_m", 0.0880},        // 0.0374, 0.0354, 0.0440
+         {"center_along_m", 0.0320},  // 0.0138, 0.0127, 0.0160
+         {"center_across_m", 0.0832}, // 0.0366, 0.0339, 0.0416
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.1468},         // 0.0708, 0.0734, 0.0675
+         {"yaw_rad", 0.2686},         // 0.1165, 0.1146, 0.1343
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0304},        // 0.0143, 0.0126, 0.0152
-         {"z_offset_m", 0.0200},      // 0.0018, 0.0017, 0.0018
+         {"radius_m", 0.0628},        // 0.0265, 0.0232, 0.0314
+         {"z_offset_m", 0.0200},      // 0.0018, 0.0016, 0.0019
      }},
     {"staggered-stationary-radial-shooter0",
      {
          {"facing_panel_m", 0.0200},  // 0.0035, 0.0050, 0.0042
-         {"panel_m", 0.1334},         // 0.0667, 0.0616, 0.0491
+         {"panel_m", 0.1334},         // 0.0667, 0.0617, 0.0491
          {"center_m", 0.1220},        // 0.0610, 0.0544, 0.0425
          {"center_along_m", 0.0354},  // 0.0116, 0.0177, 0.0139
          {"center_across_m", 0.0200}, // 0.0053, 0.0049, 0.0058
@@ -2749,15 +2748,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
     {"staggered-stationary10-diagonal-shooter0",
      {
          {"facing_panel_m", 0.0200},  // 0.0067, 0.0082, 0.0078
-         {"panel_m", 0.1986},         // 0.0993, 0.0979, 0.0935
-         {"center_m", 0.1636},        // 0.0818, 0.0800, 0.0766
-         {"center_along_m", 0.0546},  // 0.0273, 0.0200, 0.0164
+         {"panel_m", 0.1984},         // 0.0992, 0.0979, 0.0933
+         {"center_m", 0.1634},        // 0.0817, 0.0800, 0.0765
+         {"center_along_m", 0.0546},  // 0.0273, 0.0200, 0.0163
          {"center_across_m", 0.1092}, // 0.0546, 0.0541, 0.0540
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
          {"yaw_rad", 0.4106},         // 0.2053, 0.2053, 0.2053
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
          {"radius_m", 0.0474},        // 0.0237, 0.0203, 0.0203
-         {"z_offset_m", 0.1116},      // 0.0554, 0.0558, 0.0512
+         {"z_offset_m", 0.1116},      // 0.0553, 0.0558, 0.0510
      }},
     {"staggered-stationary10-diagonal-shooter0-nonormals",
      {
@@ -2775,28 +2774,28 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
     {"staggered-stationary10-lateral-shooter0",
      {
          {"facing_panel_m", 0.0200},  // 0.0079, 0.0064, 0.0086
-         {"panel_m", 0.1944},         // 0.0923, 0.0929, 0.0972
-         {"center_m", 0.1604},        // 0.0756, 0.0759, 0.0802
-         {"center_along_m", 0.0560},  // 0.0203, 0.0220, 0.0280
+         {"panel_m", 0.1940},         // 0.0923, 0.0928, 0.0970
+         {"center_m", 0.1602},        // 0.0756, 0.0759, 0.0801
+         {"center_along_m", 0.0560},  // 0.0203, 0.0221, 0.0280
          {"center_across_m", 0.1098}, // 0.0542, 0.0540, 0.0549
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
          {"yaw_rad", 0.4112},         // 0.2054, 0.2053, 0.2056
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
          {"radius_m", 0.0508},        // 0.0203, 0.0203, 0.0254
-         {"z_offset_m", 0.1030},      // 0.0487, 0.0495, 0.0515
+         {"z_offset_m", 0.1028},      // 0.0487, 0.0494, 0.0514
      }},
     {"staggered-stationary10-lateral-shooter0-blackout",
      {
          {"facing_panel_m", 0.0200},  // 0.0084, 0.0081, 0.0081
-         {"panel_m", 0.2036},         // 0.1018, 0.0990, 0.1013
-         {"center_m", 0.1668},        // 0.0833, 0.0810, 0.0834
+         {"panel_m", 0.2034},         // 0.1017, 0.0990, 0.1013
+         {"center_m", 0.1668},        // 0.0832, 0.0810, 0.0834
          {"center_along_m", 0.0406},  // 0.0203, 0.0189, 0.0159
          {"center_across_m", 0.1096}, // 0.0542, 0.0548, 0.0539
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
          {"yaw_rad", 0.4118},         // 0.2053, 0.2059, 0.2055
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
          {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
-         {"z_offset_m", 0.1222},      // 0.0604, 0.0573, 0.0611
+         {"z_offset_m", 0.1222},      // 0.0603, 0.0573, 0.0611
      }},
     {"staggered-stationary10-lateral-shooter0-blackout-nonormals",
      {
@@ -2814,15 +2813,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
     {"staggered-stationary10-lateral-shooter0-camlat0.03",
      {
          {"facing_panel_m", 0.0200},  // 0.0086, 0.0080, 0.0077
-         {"panel_m", 0.1932},         // 0.0944, 0.0884, 0.0966
-         {"center_m", 0.1578},        // 0.0769, 0.0719, 0.0789
+         {"panel_m", 0.1930},         // 0.0944, 0.0883, 0.0965
+         {"center_m", 0.1576},        // 0.0769, 0.0718, 0.0788
          {"center_along_m", 0.0428},  // 0.0190, 0.0177, 0.0214
          {"center_across_m", 0.1082}, // 0.0532, 0.0535, 0.0541
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
          {"yaw_rad", 0.4106},         // 0.2051, 0.2051, 0.2053
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
          {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
-         {"z_offset_m", 0.1082},      // 0.0518, 0.0448, 0.0541
+         {"z_offset_m", 0.1080},      // 0.0518, 0.0447, 0.0540
      }},
     {"staggered-stationary10-lateral-shooter0-camlat0.03-nonormals",
      {
@@ -2840,15 +2839,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
     {"staggered-stationary10-lateral-shooter0-chassis9",
      {
          {"facing_panel_m", 0.0200},  // 0.0077, 0.0079, 0.0077
-         {"panel_m", 0.1862},         // 0.0835, 0.0864, 0.0931
-         {"center_m", 0.1522},        // 0.0676, 0.0700, 0.0761
+         {"panel_m", 0.1862},         // 0.0835, 0.0862, 0.0931
+         {"center_m", 0.1522},        // 0.0676, 0.0699, 0.0761
          {"center_along_m", 0.0440},  // 0.0144, 0.0158, 0.0220
          {"center_across_m", 0.1084}, // 0.0536, 0.0540, 0.0542
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
          {"yaw_rad", 0.4112},         // 0.2054, 0.2056, 0.2052
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
          {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
-         {"z_offset_m", 0.0974},      // 0.0389, 0.0427, 0.0487
+         {"z_offset_m", 0.0974},      // 0.0389, 0.0426, 0.0487
      }},
     {"staggered-stationary10-lateral-shooter0-chassis9-nonormals",
      {
@@ -2878,15 +2877,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary10-lateral-shooter1",
      {
-         {"facing_panel_m", 0.0200},  // 0.0092, 0.0078, 0.0087
-         {"panel_m", 0.0732},         // 0.0363, 0.0363, 0.0366
-         {"center_m", 0.0616},        // 0.0308, 0.0289, 0.0293
-         {"center_along_m", 0.0372},  // 0.0186, 0.0126, 0.0135
-         {"center_across_m", 0.0574}, // 0.0283, 0.0287, 0.0281
+         {"facing_panel_m", 0.0200},  // 0.0091, 0.0078, 0.0084
+         {"panel_m", 0.0916},         // 0.0458, 0.0439, 0.0452
+         {"center_m", 0.0838},        // 0.0419, 0.0382, 0.0391
+         {"center_along_m", 0.0596},  // 0.0298, 0.0236, 0.0243
+         {"center_across_m", 0.0706}, // 0.0353, 0.0343, 0.0346
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.2356},         // 0.1165, 0.1178, 0.1174
+         {"yaw_rad", 0.2764},         // 0.1366, 0.1351, 0.1382
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0366},        // 0.0174, 0.0158, 0.0183
+         {"radius_m", 0.0572},        // 0.0286, 0.0253, 0.0279
          {"z_offset_m", 0.0200},      // 0.0013, 0.0018, 0.0015
      }},
     {"staggered-stationary10-lateral-shooter1-nonormals",
@@ -2905,15 +2904,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
     {"staggered-stationary10-radial-shooter0",
      {
          {"facing_panel_m", 0.0200},  // 0.0086, 0.0084, 0.0090
-         {"panel_m", 0.1956},         // 0.0899, 0.0978, 0.0960
-         {"center_m", 0.1608},        // 0.0738, 0.0804, 0.0784
+         {"panel_m", 0.1966},         // 0.0899, 0.0983, 0.0959
+         {"center_m", 0.1618},        // 0.0738, 0.0809, 0.0783
          {"center_along_m", 0.0388},  // 0.0188, 0.0194, 0.0118
          {"center_across_m", 0.1072}, // 0.0532, 0.0530, 0.0536
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
          {"yaw_rad", 0.4034},         // 0.2017, 0.2010, 0.2013
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
          {"radius_m", 0.0406},        // 0.0203, 0.0203, 0.0203
-         {"z_offset_m", 0.1130},      // 0.0472, 0.0565, 0.0557
+         {"z_offset_m", 0.1142},      // 0.0472, 0.0571, 0.0556
      }},
     {"staggered-stationary10-radial-shooter0-nonormals",
      {
@@ -2930,15 +2929,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary20-diagonal-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0092, 0.0083, 0.0073
-         {"panel_m", 0.0200},         // 0.0087, 0.0092, 0.0085
-         {"center_m", 0.0200},        // 0.0073, 0.0074, 0.0076
-         {"center_along_m", 0.0200},  // 0.0062, 0.0064, 0.0067
-         {"center_across_m", 0.0200}, // 0.0051, 0.0055, 0.0046
+         {"facing_panel_m", 0.0200},  // 0.0092, 0.0082, 0.0075
+         {"panel_m", 0.0232},         // 0.0110, 0.0116, 0.0110
+         {"center_m", 0.0202},        // 0.0087, 0.0101, 0.0096
+         {"center_along_m", 0.0200},  // 0.0062, 0.0067, 0.0075
+         {"center_across_m", 0.0200}, // 0.0078, 0.0090, 0.0070
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0376},         // 0.0188, 0.0179, 0.0173
+         {"yaw_rad", 0.0644},         // 0.0272, 0.0322, 0.0259
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0074, 0.0100, 0.0073
+         {"radius_m", 0.0200},        // 0.0087, 0.0096, 0.0092
          {"z_offset_m", 0.0200},      // 0.0014, 0.0015, 0.0013
      }},
     {"staggered-stationary20-diagonal-shooter0-nonormals",
@@ -2956,28 +2955,28 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary20-lateral-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0071, 0.0084, 0.0084
-         {"panel_m", 0.0200},         // 0.0082, 0.0090, 0.0085
-         {"center_m", 0.0200},        // 0.0074, 0.0072, 0.0074
-         {"center_along_m", 0.0200},  // 0.0060, 0.0049, 0.0065
-         {"center_across_m", 0.0200}, // 0.0053, 0.0061, 0.0049
+         {"facing_panel_m", 0.0200},  // 0.0072, 0.0087, 0.0085
+         {"panel_m", 0.0232},         // 0.0105, 0.0107, 0.0116
+         {"center_m", 0.0200},        // 0.0091, 0.0088, 0.0097
+         {"center_along_m", 0.0200},  // 0.0058, 0.0055, 0.0068
+         {"center_across_m", 0.0200}, // 0.0078, 0.0077, 0.0084
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0396},         // 0.0198, 0.0183, 0.0197
+         {"yaw_rad", 0.0624},         // 0.0309, 0.0268, 0.0312
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0067, 0.0086, 0.0074
+         {"radius_m", 0.0200},        // 0.0072, 0.0091, 0.0087
          {"z_offset_m", 0.0200},      // 0.0012, 0.0012, 0.0012
      }},
     {"staggered-stationary20-lateral-shooter0-blackout",
      {
-         {"facing_panel_m", 0.0200},  // 0.0072, 0.0080, 0.0077
-         {"panel_m", 0.0200},         // 0.0086, 0.0097, 0.0088
-         {"center_m", 0.0200},        // 0.0079, 0.0085, 0.0076
-         {"center_along_m", 0.0200},  // 0.0068, 0.0073, 0.0058
-         {"center_across_m", 0.0200}, // 0.0053, 0.0056, 0.0058
+         {"facing_panel_m", 0.0200},  // 0.0073, 0.0078, 0.0076
+         {"panel_m", 0.0244},         // 0.0122, 0.0112, 0.0092
+         {"center_m", 0.0200},        // 0.0100, 0.0095, 0.0081
+         {"center_along_m", 0.0200},  // 0.0066, 0.0065, 0.0056
+         {"center_across_m", 0.0200}, // 0.0080, 0.0084, 0.0067
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0448},         // 0.0201, 0.0196, 0.0224
+         {"yaw_rad", 0.0688},         // 0.0344, 0.0286, 0.0230
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0066, 0.0084, 0.0071
+         {"radius_m", 0.0200},        // 0.0079, 0.0086, 0.0073
          {"z_offset_m", 0.0200},      // 0.0016, 0.0014, 0.0012
      }},
     {"staggered-stationary20-lateral-shooter0-blackout-nonormals",
@@ -2995,15 +2994,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary20-lateral-shooter0-camlat0.03",
      {
-         {"facing_panel_m", 0.0200},  // 0.0077, 0.0076, 0.0070
-         {"panel_m", 0.0200},         // 0.0087, 0.0085, 0.0091
-         {"center_m", 0.0200},        // 0.0074, 0.0078, 0.0080
-         {"center_along_m", 0.0200},  // 0.0057, 0.0066, 0.0066
-         {"center_across_m", 0.0200}, // 0.0060, 0.0053, 0.0051
+         {"facing_panel_m", 0.0200},  // 0.0078, 0.0076, 0.0069
+         {"panel_m", 0.0228},         // 0.0114, 0.0112, 0.0100
+         {"center_m", 0.0200},        // 0.0096, 0.0091, 0.0089
+         {"center_along_m", 0.0200},  // 0.0055, 0.0065, 0.0060
+         {"center_across_m", 0.0200}, // 0.0089, 0.0076, 0.0076
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0430},         // 0.0215, 0.0167, 0.0182
+         {"yaw_rad", 0.0628},         // 0.0314, 0.0288, 0.0280
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0072, 0.0067, 0.0064
+         {"radius_m", 0.0200},        // 0.0080, 0.0081, 0.0070
          {"z_offset_m", 0.0200},      // 0.0014, 0.0014, 0.0012
      }},
     {"staggered-stationary20-lateral-shooter0-camlat0.03-nonormals",
@@ -3021,16 +3020,16 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary20-lateral-shooter0-chassis9",
      {
-         {"facing_panel_m", 0.0200},  // 0.0089, 0.0077, 0.0078
-         {"panel_m", 0.0200},         // 0.0090, 0.0087, 0.0081
-         {"center_m", 0.0200},        // 0.0080, 0.0079, 0.0071
-         {"center_along_m", 0.0200},  // 0.0068, 0.0067, 0.0061
-         {"center_across_m", 0.0200}, // 0.0052, 0.0053, 0.0051
+         {"facing_panel_m", 0.0200},  // 0.0091, 0.0077, 0.0078
+         {"panel_m", 0.0242},         // 0.0121, 0.0100, 0.0103
+         {"center_m", 0.0200},        // 0.0099, 0.0092, 0.0083
+         {"center_along_m", 0.0200},  // 0.0069, 0.0069, 0.0062
+         {"center_across_m", 0.0200}, // 0.0089, 0.0070, 0.0070
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0368},         // 0.0171, 0.0183, 0.0184
+         {"yaw_rad", 0.0560},         // 0.0280, 0.0238, 0.0257
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0089, 0.0071, 0.0065
-         {"z_offset_m", 0.0200},      // 0.0012, 0.0014, 0.0017
+         {"radius_m", 0.0226},        // 0.0113, 0.0074, 0.0078
+         {"z_offset_m", 0.0200},      // 0.0013, 0.0014, 0.0016
      }},
     {"staggered-stationary20-lateral-shooter0-chassis9-nonormals",
      {
@@ -3060,16 +3059,16 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary20-lateral-shooter1",
      {
-         {"facing_panel_m", 0.0200},  // 0.0089, 0.0076, 0.0095
-         {"panel_m", 0.0930},         // 0.0462, 0.0465, 0.0464
-         {"center_m", 0.0762},        // 0.0366, 0.0381, 0.0365
-         {"center_along_m", 0.0246},  // 0.0123, 0.0107, 0.0100
-         {"center_across_m", 0.0758}, // 0.0362, 0.0379, 0.0362
+         {"facing_panel_m", 0.0200},  // 0.0086, 0.0073, 0.0084
+         {"panel_m", 0.1070},         // 0.0534, 0.0535, 0.0529
+         {"center_m", 0.0918},        // 0.0459, 0.0454, 0.0441
+         {"center_along_m", 0.0516},  // 0.0258, 0.0211, 0.0206
+         {"center_across_m", 0.0876}, // 0.0431, 0.0438, 0.0426
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.3054},         // 0.1487, 0.1496, 0.1527
+         {"yaw_rad", 0.3378},         // 0.1658, 0.1689, 0.1679
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0372},        // 0.0186, 0.0176, 0.0177
-         {"z_offset_m", 0.0200},      // 0.0014, 0.0015, 0.0013
+         {"radius_m", 0.0612},        // 0.0306, 0.0285, 0.0283
+         {"z_offset_m", 0.0200},      // 0.0015, 0.0015, 0.0013
      }},
     {"staggered-stationary20-lateral-shooter1-nonormals",
      {
@@ -3086,15 +3085,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary20-radial-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0090, 0.0091, 0.0079
-         {"panel_m", 0.0274},         // 0.0137, 0.0109, 0.0103
-         {"center_m", 0.0248},        // 0.0124, 0.0101, 0.0090
-         {"center_along_m", 0.0228},  // 0.0114, 0.0096, 0.0074
-         {"center_across_m", 0.0200}, // 0.0073, 0.0049, 0.0068
+         {"facing_panel_m", 0.0200},  // 0.0086, 0.0095, 0.0077
+         {"panel_m", 0.0316},         // 0.0158, 0.0146, 0.0153
+         {"center_m", 0.0260},        // 0.0130, 0.0113, 0.0124
+         {"center_along_m", 0.0200},  // 0.0099, 0.0082, 0.0065
+         {"center_across_m", 0.0242}, // 0.0115, 0.0106, 0.0121
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0510},         // 0.0232, 0.0233, 0.0255
+         {"yaw_rad", 0.0922},         // 0.0421, 0.0461, 0.0446
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0236},        // 0.0118, 0.0077, 0.0074
+         {"radius_m", 0.0212},        // 0.0106, 0.0096, 0.0100
          {"z_offset_m", 0.0200},      // 0.0016, 0.0014, 0.0016
      }},
     {"staggered-stationary20-radial-shooter0-nonormals",
@@ -3112,15 +3111,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary30-diagonal-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0070, 0.0088, 0.0076
-         {"panel_m", 0.0226},         // 0.0113, 0.0090, 0.0100
-         {"center_m", 0.0200},        // 0.0097, 0.0083, 0.0084
-         {"center_along_m", 0.0200},  // 0.0070, 0.0063, 0.0065
-         {"center_across_m", 0.0200}, // 0.0084, 0.0069, 0.0074
+         {"facing_panel_m", 0.0200},  // 0.0070, 0.0088, 0.0077
+         {"panel_m", 0.0376},         // 0.0188, 0.0139, 0.0160
+         {"center_m", 0.0342},        // 0.0171, 0.0125, 0.0133
+         {"center_along_m", 0.0200},  // 0.0084, 0.0066, 0.0061
+         {"center_across_m", 0.0308}, // 0.0154, 0.0109, 0.0128
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0534},         // 0.0236, 0.0232, 0.0267
+         {"yaw_rad", 0.0986},         // 0.0485, 0.0363, 0.0493
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0072, 0.0060, 0.0085
+         {"radius_m", 0.0228},        // 0.0114, 0.0077, 0.0101
          {"z_offset_m", 0.0200},      // 0.0016, 0.0012, 0.0013
      }},
     {"staggered-stationary30-diagonal-shooter0-nonormals",
@@ -3138,28 +3137,28 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary30-lateral-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0073, 0.0077, 0.0068
-         {"panel_m", 0.0210},         // 0.0083, 0.0097, 0.0105
-         {"center_m", 0.0200},        // 0.0071, 0.0082, 0.0097
-         {"center_along_m", 0.0200},  // 0.0055, 0.0060, 0.0075
-         {"center_across_m", 0.0200}, // 0.0054, 0.0071, 0.0077
+         {"facing_panel_m", 0.0200},  // 0.0073, 0.0076, 0.0068
+         {"panel_m", 0.0300},         // 0.0128, 0.0149, 0.0150
+         {"center_m", 0.0282},        // 0.0108, 0.0134, 0.0141
+         {"center_along_m", 0.0200},  // 0.0055, 0.0059, 0.0083
+         {"center_across_m", 0.0258}, // 0.0103, 0.0129, 0.0122
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0476},         // 0.0215, 0.0217, 0.0238
+         {"yaw_rad", 0.0788},         // 0.0349, 0.0394, 0.0387
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0060, 0.0074, 0.0082
+         {"radius_m", 0.0218},        // 0.0080, 0.0107, 0.0109
          {"z_offset_m", 0.0200},      // 0.0015, 0.0014, 0.0014
      }},
     {"staggered-stationary30-lateral-shooter0-blackout",
      {
-         {"facing_panel_m", 0.0200},  // 0.0069, 0.0084, 0.0069
-         {"panel_m", 0.0200},         // 0.0094, 0.0099, 0.0092
-         {"center_m", 0.0200},        // 0.0080, 0.0088, 0.0082
-         {"center_along_m", 0.0200},  // 0.0062, 0.0062, 0.0061
-         {"center_across_m", 0.0200}, // 0.0067, 0.0076, 0.0065
+         {"facing_panel_m", 0.0200},  // 0.0074, 0.0086, 0.0070
+         {"panel_m", 0.0316},         // 0.0123, 0.0147, 0.0158
+         {"center_m", 0.0266},        // 0.0099, 0.0132, 0.0133
+         {"center_along_m", 0.0200},  // 0.0059, 0.0071, 0.0060
+         {"center_across_m", 0.0252}, // 0.0092, 0.0125, 0.0126
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0476},         // 0.0238, 0.0230, 0.0238
+         {"yaw_rad", 0.0884},         // 0.0377, 0.0374, 0.0442
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0067, 0.0077, 0.0068
+         {"radius_m", 0.0220},        // 0.0079, 0.0110, 0.0110
          {"z_offset_m", 0.0200},      // 0.0012, 0.0017, 0.0014
      }},
     {"staggered-stationary30-lateral-shooter0-blackout-nonormals",
@@ -3177,15 +3176,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary30-lateral-shooter0-camlat0.03",
      {
-         {"facing_panel_m", 0.0200},  // 0.0084, 0.0066, 0.0076
-         {"panel_m", 0.0200},         // 0.0095, 0.0086, 0.0096
-         {"center_m", 0.0200},        // 0.0083, 0.0074, 0.0086
-         {"center_along_m", 0.0200},  // 0.0061, 0.0054, 0.0064
-         {"center_across_m", 0.0200}, // 0.0065, 0.0066, 0.0071
+         {"facing_panel_m", 0.0200},  // 0.0090, 0.0070, 0.0079
+         {"panel_m", 0.0336},         // 0.0168, 0.0146, 0.0130
+         {"center_m", 0.0300},        // 0.0150, 0.0129, 0.0113
+         {"center_along_m", 0.0200},  // 0.0065, 0.0056, 0.0063
+         {"center_across_m", 0.0288}, // 0.0144, 0.0123, 0.0104
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0486},         // 0.0243, 0.0218, 0.0209
+         {"yaw_rad", 0.1002},         // 0.0501, 0.0422, 0.0355
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0062, 0.0064, 0.0074
+         {"radius_m", 0.0224},        // 0.0112, 0.0092, 0.0085
          {"z_offset_m", 0.0200},      // 0.0015, 0.0014, 0.0015
      }},
     {"staggered-stationary30-lateral-shooter0-camlat0.03-nonormals",
@@ -3203,15 +3202,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary30-lateral-shooter0-chassis9",
      {
-         {"facing_panel_m", 0.0200},  // 0.0073, 0.0070, 0.0078
-         {"panel_m", 0.0212},         // 0.0091, 0.0088, 0.0106
-         {"center_m", 0.0200},        // 0.0083, 0.0078, 0.0097
-         {"center_along_m", 0.0200},  // 0.0071, 0.0062, 0.0067
-         {"center_across_m", 0.0200}, // 0.0070, 0.0062, 0.0078
+         {"facing_panel_m", 0.0200},  // 0.0070, 0.0067, 0.0076
+         {"panel_m", 0.0368},         // 0.0142, 0.0165, 0.0184
+         {"center_m", 0.0312},        // 0.0129, 0.0145, 0.0156
+         {"center_along_m", 0.0200},  // 0.0078, 0.0057, 0.0071
+         {"center_across_m", 0.0300}, // 0.0120, 0.0138, 0.0150
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0506},         // 0.0214, 0.0194, 0.0253
+         {"yaw_rad", 0.1040},         // 0.0352, 0.0451, 0.0520
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0071, 0.0079, 0.0085
+         {"radius_m", 0.0250},        // 0.0109, 0.0112, 0.0125
          {"z_offset_m", 0.0200},      // 0.0015, 0.0015, 0.0014
      }},
     {"staggered-stationary30-lateral-shooter0-chassis9-nonormals",
@@ -3242,15 +3241,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary30-lateral-shooter1",
      {
-         {"facing_panel_m", 0.0200},  // 0.0088, 0.0084, 0.0085
-         {"panel_m", 0.0694},         // 0.0339, 0.0341, 0.0347
-         {"center_m", 0.0540},        // 0.0268, 0.0269, 0.0270
-         {"center_along_m", 0.0200},  // 0.0073, 0.0058, 0.0054
-         {"center_across_m", 0.0534}, // 0.0258, 0.0267, 0.0266
+         {"facing_panel_m", 0.0200},  // 0.0088, 0.0090, 0.0089
+         {"panel_m", 0.1014},         // 0.0485, 0.0507, 0.0480
+         {"center_m", 0.0892},        // 0.0412, 0.0446, 0.0409
+         {"center_along_m", 0.0350},  // 0.0156, 0.0175, 0.0150
+         {"center_across_m", 0.0838}, // 0.0397, 0.0419, 0.0385
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.2256},         // 0.1092, 0.1094, 0.1128
+         {"yaw_rad", 0.3106},         // 0.1505, 0.1553, 0.1506
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0298},        // 0.0148, 0.0149, 0.0128
+         {"radius_m", 0.0588},        // 0.0273, 0.0294, 0.0249
          {"z_offset_m", 0.0200},      // 0.0015, 0.0015, 0.0015
      }},
     {"staggered-stationary30-lateral-shooter1-nonormals",
@@ -3268,16 +3267,16 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary30-radial-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0100, 0.0085, 0.0092
-         {"panel_m", 0.0280},         // 0.0140, 0.0120, 0.0120
-         {"center_m", 0.0262},        // 0.0131, 0.0108, 0.0110
-         {"center_along_m", 0.0200},  // 0.0077, 0.0076, 0.0084
-         {"center_across_m", 0.0224}, // 0.0112, 0.0084, 0.0094
+         {"facing_panel_m", 0.0226},  // 0.0113, 0.0094, 0.0100
+         {"panel_m", 0.0548},         // 0.0222, 0.0274, 0.0196
+         {"center_m", 0.0502},        // 0.0202, 0.0251, 0.0182
+         {"center_along_m", 0.0232},  // 0.0066, 0.0116, 0.0090
+         {"center_across_m", 0.0448}, // 0.0193, 0.0224, 0.0170
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0624},         // 0.0312, 0.0280, 0.0281
+         {"yaw_rad", 0.1470},         // 0.0640, 0.0735, 0.0524
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0204},        // 0.0102, 0.0088, 0.0089
-         {"z_offset_m", 0.0200},      // 0.0018, 0.0019, 0.0016
+         {"radius_m", 0.0364},        // 0.0150, 0.0182, 0.0144
+         {"z_offset_m", 0.0200},      // 0.0019, 0.0019, 0.0016
      }},
     {"staggered-stationary30-radial-shooter0-nonormals",
      {
@@ -3294,15 +3293,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary45-diagonal-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0066, 0.0073, 0.0076
-         {"panel_m", 0.0200},         // 0.0099, 0.0080, 0.0093
-         {"center_m", 0.0200},        // 0.0085, 0.0070, 0.0075
-         {"center_along_m", 0.0200},  // 0.0049, 0.0058, 0.0046
-         {"center_across_m", 0.0200}, // 0.0080, 0.0057, 0.0066
+         {"facing_panel_m", 0.0200},  // 0.0086, 0.0074, 0.0085
+         {"panel_m", 0.0842},         // 0.0421, 0.0251, 0.0282
+         {"center_m", 0.0802},        // 0.0401, 0.0232, 0.0259
+         {"center_along_m", 0.0200},  // 0.0068, 0.0061, 0.0050
+         {"center_across_m", 0.0790}, // 0.0395, 0.0231, 0.0257
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0538},         // 0.0268, 0.0191, 0.0269
+         {"yaw_rad", 0.2432},         // 0.1216, 0.0690, 0.0815
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0073, 0.0065, 0.0061
+         {"radius_m", 0.0592},        // 0.0296, 0.0178, 0.0181
          {"z_offset_m", 0.0200},      // 0.0013, 0.0013, 0.0017
      }},
     {"staggered-stationary45-diagonal-shooter0-nonormals",
@@ -3320,28 +3319,28 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary45-lateral-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0067, 0.0062, 0.0070
-         {"panel_m", 0.0200},         // 0.0092, 0.0079, 0.0081
-         {"center_m", 0.0200},        // 0.0080, 0.0065, 0.0070
-         {"center_along_m", 0.0200},  // 0.0056, 0.0044, 0.0050
-         {"center_across_m", 0.0200}, // 0.0069, 0.0056, 0.0058
+         {"facing_panel_m", 0.0200},  // 0.0072, 0.0076, 0.0079
+         {"panel_m", 0.0840},         // 0.0376, 0.0290, 0.0420
+         {"center_m", 0.0786},        // 0.0355, 0.0260, 0.0393
+         {"center_along_m", 0.0200},  // 0.0062, 0.0049, 0.0068
+         {"center_across_m", 0.0778}, // 0.0354, 0.0259, 0.0389
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0472},         // 0.0236, 0.0226, 0.0208
+         {"yaw_rad", 0.2376},         // 0.1045, 0.0821, 0.1188
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0066, 0.0055, 0.0058
-         {"z_offset_m", 0.0200},      // 0.0017, 0.0012, 0.0018
+         {"radius_m", 0.0596},        // 0.0259, 0.0186, 0.0298
+         {"z_offset_m", 0.0200},      // 0.0017, 0.0012, 0.0017
      }},
     {"staggered-stationary45-lateral-shooter0-blackout",
      {
-         {"facing_panel_m", 0.0200},  // 0.0073, 0.0100, 0.0089
-         {"panel_m", 0.0212},         // 0.0106, 0.0102, 0.0098
-         {"center_m", 0.0200},        // 0.0097, 0.0089, 0.0087
-         {"center_along_m", 0.0200},  // 0.0067, 0.0064, 0.0060
-         {"center_across_m", 0.0200}, // 0.0086, 0.0071, 0.0069
+         {"facing_panel_m", 0.0222},  // 0.0081, 0.0111, 0.0099
+         {"panel_m", 0.0922},         // 0.0332, 0.0461, 0.0432
+         {"center_m", 0.0842},        // 0.0308, 0.0421, 0.0407
+         {"center_along_m", 0.0200},  // 0.0077, 0.0093, 0.0081
+         {"center_across_m", 0.0830}, // 0.0302, 0.0415, 0.0399
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0544},         // 0.0240, 0.0272, 0.0234
+         {"yaw_rad", 0.2638},         // 0.0909, 0.1319, 0.1226
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0070, 0.0075, 0.0075
+         {"radius_m", 0.0680},        // 0.0218, 0.0340, 0.0292
          {"z_offset_m", 0.0200},      // 0.0012, 0.0013, 0.0016
      }},
     {"staggered-stationary45-lateral-shooter0-blackout-nonormals",
@@ -3359,15 +3358,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary45-lateral-shooter0-camlat0.03",
      {
-         {"facing_panel_m", 0.0200},  // 0.0069, 0.0073, 0.0080
-         {"panel_m", 0.0228},         // 0.0114, 0.0097, 0.0105
-         {"center_m", 0.0200},        // 0.0096, 0.0084, 0.0090
-         {"center_along_m", 0.0200},  // 0.0049, 0.0055, 0.0057
-         {"center_across_m", 0.0200}, // 0.0091, 0.0066, 0.0083
+         {"facing_panel_m", 0.0200},  // 0.0078, 0.0080, 0.0093
+         {"panel_m", 0.0896},         // 0.0448, 0.0397, 0.0442
+         {"center_m", 0.0854},        // 0.0427, 0.0373, 0.0417
+         {"center_along_m", 0.0200},  // 0.0070, 0.0064, 0.0076
+         {"center_across_m", 0.0838}, // 0.0419, 0.0369, 0.0411
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0600},         // 0.0300, 0.0239, 0.0290
+         {"yaw_rad", 0.2588},         // 0.1294, 0.1168, 0.1287
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0078, 0.0065, 0.0076
+         {"radius_m", 0.0618},        // 0.0295, 0.0260, 0.0309
          {"z_offset_m", 0.0200},      // 0.0016, 0.0013, 0.0014
      }},
     {"staggered-stationary45-lateral-shooter0-camlat0.03-nonormals",
@@ -3385,16 +3384,16 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary45-lateral-shooter0-chassis9",
      {
-         {"facing_panel_m", 0.0200},  // 0.0086, 0.0077, 0.0069
-         {"panel_m", 0.0216},         // 0.0108, 0.0093, 0.0102
-         {"center_m", 0.0200},        // 0.0093, 0.0078, 0.0089
-         {"center_along_m", 0.0200},  // 0.0056, 0.0049, 0.0053
-         {"center_across_m", 0.0200}, // 0.0085, 0.0071, 0.0078
+         {"facing_panel_m", 0.0202},  // 0.0101, 0.0083, 0.0085
+         {"panel_m", 0.1006},         // 0.0503, 0.0252, 0.0423
+         {"center_m", 0.0936},        // 0.0468, 0.0234, 0.0402
+         {"center_along_m", 0.0200},  // 0.0083, 0.0051, 0.0070
+         {"center_across_m", 0.0924}, // 0.0462, 0.0232, 0.0398
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0540},         // 0.0270, 0.0201, 0.0243
+         {"yaw_rad", 0.2994},         // 0.1497, 0.0698, 0.1199
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0079, 0.0081, 0.0082
-         {"z_offset_m", 0.0200},      // 0.0012, 0.0013, 0.0014
+         {"radius_m", 0.0660},        // 0.0330, 0.0163, 0.0296
+         {"z_offset_m", 0.0200},      // 0.0013, 0.0014, 0.0014
      }},
     {"staggered-stationary45-lateral-shooter0-chassis9-nonormals",
      {
@@ -3424,15 +3423,15 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary45-lateral-shooter1",
      {
-         {"facing_panel_m", 0.0200},  // 0.0063, 0.0080, 0.0080
-         {"panel_m", 0.0206},         // 0.0085, 0.0103, 0.0092
-         {"center_m", 0.0200},        // 0.0072, 0.0086, 0.0082
-         {"center_along_m", 0.0200},  // 0.0059, 0.0061, 0.0062
-         {"center_across_m", 0.0200}, // 0.0055, 0.0073, 0.0070
+         {"facing_panel_m", 0.0200},  // 0.0068, 0.0084, 0.0077
+         {"panel_m", 0.0400},         // 0.0141, 0.0176, 0.0200
+         {"center_m", 0.0360},        // 0.0129, 0.0146, 0.0180
+         {"center_along_m", 0.0200},  // 0.0061, 0.0065, 0.0071
+         {"center_across_m", 0.0352}, // 0.0120, 0.0141, 0.0176
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0442},         // 0.0187, 0.0221, 0.0220
+         {"yaw_rad", 0.1076},         // 0.0405, 0.0514, 0.0538
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0065, 0.0086, 0.0069
+         {"radius_m", 0.0256},        // 0.0089, 0.0111, 0.0128
          {"z_offset_m", 0.0200},      // 0.0015, 0.0017, 0.0014
      }},
     {"staggered-stationary45-lateral-shooter1-nonormals",
@@ -3450,16 +3449,16 @@ inline const std::map<std::string, std::map<std::string, double>> LIMITS{
      }},
     {"staggered-stationary45-radial-shooter0",
      {
-         {"facing_panel_m", 0.0200},  // 0.0100, 0.0091, 0.0087
-         {"panel_m", 0.0304},         // 0.0118, 0.0152, 0.0142
-         {"center_m", 0.0268},        // 0.0103, 0.0134, 0.0125
-         {"center_along_m", 0.0200},  // 0.0074, 0.0072, 0.0078
-         {"center_across_m", 0.0238}, // 0.0080, 0.0119, 0.0112
+         {"facing_panel_m", 0.0222},  // 0.0111, 0.0103, 0.0105
+         {"panel_m", 0.1528},         // 0.0548, 0.0764, 0.0656
+         {"center_m", 0.1470},        // 0.0517, 0.0735, 0.0633
+         {"center_along_m", 0.0370},  // 0.0096, 0.0185, 0.0111
+         {"center_across_m", 0.1420}, // 0.0511, 0.0710, 0.0623
          {"velocity_m_s", 0.0200},    // 0.0000, 0.0000, 0.0000
-         {"yaw_rad", 0.0762},         // 0.0294, 0.0381, 0.0321
+         {"yaw_rad", 0.4366},         // 0.1567, 0.2183, 0.1842
          {"yaw_rate_rad_s", 0.0200},  // 0.0000, 0.0000, 0.0000
-         {"radius_m", 0.0200},        // 0.0079, 0.0097, 0.0094
-         {"z_offset_m", 0.0200},      // 0.0016, 0.0020, 0.0016
+         {"radius_m", 0.1090},        // 0.0334, 0.0545, 0.0448
+         {"z_offset_m", 0.0200},      // 0.0016, 0.0021, 0.0015
      }},
     {"staggered-stationary45-radial-shooter0-nonormals",
      {

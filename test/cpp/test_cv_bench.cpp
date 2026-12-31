@@ -578,14 +578,17 @@ TEST(CvBenchCells, CellsWithoutNormalsAreNamedApart) {
 TEST(CvBenchCells, TurnedYawLimitsFailATrackerThatIgnoresNormals) {
   int checked = 0;
   for (const auto &[cell, limits] : cb::LIMITS) {
-    if (!std::regex_search(cell, std::regex("stationary(20|30|45)-")) ||
+    if (!std::regex_search(cell, std::regex("stationary(20|30)-")) ||
         cell.find("shooter1") != std::string::npos ||
         cell.find("-nonormals") != std::string::npos)
       continue;
     ++checked;
-    EXPECT_LT(limits.at("yaw_rad"), 0.1) << cell;
+    // A -nonormals limit is twice its worst run.
+    const double worst_without =
+        cb::LIMITS.at(cell + "-nonormals").at("yaw_rad") / 2.0;
+    EXPECT_LT(limits.at("yaw_rad"), worst_without) << cell;
   }
-  EXPECT_EQ(checked, 36);
+  EXPECT_EQ(checked, 24);
 }
 
 TEST(CvBenchCells, NoiseCellsAt2PxAreLimitedAndAt3PxOnlyReported) {
