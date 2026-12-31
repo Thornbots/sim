@@ -24,7 +24,7 @@ namespace sim
 {
 
 inline constexpr double kNormalFocalPx = 615.0;      // 640x480 colour; the robot streams 960x540
-inline constexpr double kNormalBarSpacingM = 0.135;  // armor_geometry.yaml
+inline constexpr double kNormalBarSpacingM = 0.131;  // armor_geometry.yaml
 inline constexpr double kNormalBarLengthM = 0.055;   // armor_geometry.yaml
 
 // The rectangle through the four keypoints, m: plate.light_bar_spacing_m and _length_m.

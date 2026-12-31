@@ -126,10 +126,10 @@ def test_the_panel_size_comes_from_the_depth_nodes_config(monkeypatch):
     world = _bench_world(monkeypatch)
     assert (world['normal_bar_spacing_m'], world['normal_bar_length_m']) == (
         params['plate.light_bar_spacing_m'], params['plate.light_bar_length_m'])
-    world = _bench_world(monkeypatch, plate_bar_spacing_m='0.135', plate_bar_length_m='0.055')
-    assert (world['normal_bar_spacing_m'], world['normal_bar_length_m']) == (0.135, 0.055)
+    world = _bench_world(monkeypatch, plate_bar_spacing_m='0.1', plate_bar_length_m='0.05')
+    assert (world['normal_bar_spacing_m'], world['normal_bar_length_m']) == (0.1, 0.05)
     with pytest.raises(RuntimeError, match='both'):
-        _bench_world(monkeypatch, plate_bar_spacing_m='0.135')
+        _bench_world(monkeypatch, plate_bar_spacing_m='0.1')
 
 
 def test_the_real_panel_can_differ_from_the_one_the_node_assumes(monkeypatch):

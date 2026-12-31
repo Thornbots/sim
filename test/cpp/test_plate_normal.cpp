@@ -99,7 +99,7 @@ TEST(PlateNormal, TurnedNormalsArePublishedAndCoveredUpToTheirMirror)
 
 TEST(PlateNormal, TheSolverUsesTheGivenPanelSize)
 {
-  const sim::PlateBars sticker{0.135, 0.055}, led{0.10931, 0.08359};
+  const sim::PlateBars sticker{0.131, 0.055}, led{0.10931, 0.08359};
   const auto p = plate_at(3.0, M_PI / 4.0);
   const auto old_panel = sim::measure_plate_normal(p.center, p.right, p.up, {}, 1.0, 0.0, sticker);
   const auto new_panel = sim::measure_plate_normal(p.center, p.right, p.up, {}, 1.0, 0.0, led);
