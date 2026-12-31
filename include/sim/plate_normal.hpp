@@ -20,6 +20,8 @@
 
 #include <Eigen/Core>
 
+#include "sim/normal_noise_model.hpp"
+
 namespace sim
 {
 
@@ -30,10 +32,19 @@ struct PlateNormal
 };
 
 // right and up: unit vectors as seen from the camera. pixel_noise: x, y of the TL, TR, BR, BL
-// bar ends. Empty when roi_depth_node would withhold the normal.
+// bar ends. Empty when roi_depth_node would publish no normal.
 std::optional<PlateNormal> measure_plate_normal(
   const Eigen::Vector3d & center, const Eigen::Vector3d & right, const Eigen::Vector3d & up,
-  const std::array<double, 8> & pixel_noise, double px_std, double floor_rad);
+  const std::array<double, 8> & pixel_noise, double px_std, double floor_rad,
+  const PlateBars & assumed, const PlateBars & real);
+
+inline std::optional<PlateNormal> measure_plate_normal(
+  const Eigen::Vector3d & center, const Eigen::Vector3d & right, const Eigen::Vector3d & up,
+  const std::array<double, 8> & pixel_noise, double px_std, double floor_rad,
+  const PlateBars & bars)
+{
+  return measure_plate_normal(center, right, up, pixel_noise, px_std, floor_rad, bars, bars);
+}
 
 }
 

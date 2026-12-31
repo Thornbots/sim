@@ -25,7 +25,7 @@ double std_at(double theta, double range, double px = 1.0, double floor = 0.03)
 {
   const Eigen::Vector3d to_cam(1.0, 0.0, 0.0);
   const Eigen::Vector3d n(std::cos(theta), std::sin(theta), 0.0);
-  return sim::plate_normal_yaw_std(n, to_cam, range, px, floor);
+  return sim::plate_normal_yaw_std(n, to_cam, range, px, floor, sim::PlateBars{});
 }
 
 }  // namespace
@@ -37,11 +37,11 @@ TEST(NormalNoiseModel, HeadOnYawIsUnmeasuredAt3m)
 
 TEST(NormalNoiseModel, ObliquePlateMatchesRoiDepthNodesModel)
 {
-  const double t = M_PI / 4.0, f = 615.0, W = 0.135, H = 0.055, z = 3.0;
+  const double t = M_PI / 4.0, f = 615.0, W = sim::kNormalBarSpacingM, H = sim::kNormalBarLengthM, z = 3.0;
   const double persp = f * H * W * std::cos(t) / (z * z), width = f * W * std::sin(t) / z;
   const double expected = 1.0 / std::sqrt(persp * persp / 4.0 + width * width);
   EXPECT_NEAR(std_at(t, z), expected, 1e-12);
-  EXPECT_NEAR(std_at(t, z), 0.051, 0.001);
+  EXPECT_NEAR(std_at(t, z), 0.053, 0.001);
   EXPECT_DOUBLE_EQ(std_at(-t, z), std_at(t, z));
 }
 

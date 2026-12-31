@@ -258,7 +258,7 @@ TEST_P(EstimationSuite, Estimation) {
   double duration = cb::options.duration ? cb::options.duration : 30;
   std::cout << "\n=== " << c.name << ", spin=" << std::fixed
             << std::setprecision(2) << c.spin << " Hz ===\n";
-  int64_t seed = crc32(c.name);
+  int64_t seed = crc32(c.noise_key);
   auto params = cb::path_params(cb::options.path);
   params.insert(
       params.end(),
@@ -273,7 +273,8 @@ TEST_P(EstimationSuite, Estimation) {
        rclcpp::Parameter("shooter_speed", cb::options.shooter),
        rclcpp::Parameter("shooter_half_width", 1.),
        rclcpp::Parameter("case_hold_s", 1.),
-       rclcpp::Parameter("case_seed", seed)});
+       rclcpp::Parameter("case_seed", seed),
+       rclcpp::Parameter("normal_keypoint_px_std", c.px)});
   if (cb::options.blackout)
     params.push_back(rclcpp::Parameter("blackout_s", .3));
   {
@@ -338,10 +339,6 @@ TEST_P(EstimationSuite, Estimation) {
   ASSERT_GT(summary["states"].get<int>(), 0)
       << "no TargetState scored in " << c.name;
   EXPECT_GE(summary["valid_fraction"].get<double>(), .5);
-  if (c.measured_only) {
-    std::cout << c.name << ": measurement only, no limits\n";
-    return;
-  }
   auto limits = cb::LIMITS.find(c.name);
   if (limits == cb::LIMITS.end()) {
     std::cout << c.name << ": no limits yet, reporting only\n";

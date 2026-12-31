@@ -24,17 +24,24 @@ namespace sim
 {
 
 inline constexpr double kNormalFocalPx = 615.0;      // 640x480 colour; the robot streams 960x540
-inline constexpr double kNormalBarSpacingM = 0.135;  // armor_geometry.yaml
+inline constexpr double kNormalBarSpacingM = 0.131;  // armor_geometry.yaml
 inline constexpr double kNormalBarLengthM = 0.055;   // armor_geometry.yaml
+
+// The rectangle through the four keypoints, m: plate.light_bar_spacing_m and _length_m.
+struct PlateBars
+{
+  double spacing_m = kNormalBarSpacingM;
+  double length_m = kNormalBarLengthM;
+};
 
 // normal and to_cam (plate -> camera) in one frame with z up; range in m.
 inline double plate_normal_yaw_std(
   const Eigen::Vector3d & normal, const Eigen::Vector3d & to_cam, double range_m,
-  double px_std, double floor_rad)
+  double px_std, double floor_rad, const PlateBars & bars)
 {
   if (px_std <= 0.0) {return floor_rad;}
   const double theta = std::atan2(normal.y(), normal.x()) - std::atan2(to_cam.y(), to_cam.x());
-  const double W = kNormalBarSpacingM, H = kNormalBarLengthM;
+  const double W = bars.spacing_m, H = bars.length_m;
   const double d_persp = kNormalFocalPx * H * W * std::cos(theta) / (range_m * range_m);
   const double d_width = kNormalFocalPx * W * std::sin(theta) / range_m;
   const double s2 = px_std * px_std;
