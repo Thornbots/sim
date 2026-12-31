@@ -288,6 +288,41 @@ public:
       {"from_fixed_route_m", route}};
   }
 
+  void expect_holds_clear(const std::string & name, const std::vector<Point> & via)
+  {
+    phase(name);
+    push(via);
+    const Point start = position_;
+    const int touched = contacts_;
+    EXPECT_GT(last_clearance_, sim::field::kContactMargin) << name << " started in contact";
+    const double begin = scorer_->tick_s();
+    double nearest = INFINITY, fastest_spin = 0;
+    drive("simple");
+    const auto watch = [&] {
+        nearest = std::min(nearest, last_clearance_);
+        fastest_spin = std::max(fastest_spin, yaw_rate_);
+      };
+    const bool stopped = run_until(
+      [&] {
+        watch();
+        return speed_ < 0.1 && (position_ - goal_xy_).norm() < kHoldRadius &&
+               scorer_->tick_s() - begin > 1.0;
+      }, kStopTime);
+    const Point hold = goal_xy_;
+    EXPECT_TRUE(stopped) << team << " " << name << ": still moving after " << kStopTime << " s";
+    for (int i = 0; i < 200; ++i) {
+      sample();
+      watch();
+      EXPECT_LT((goal_xy_ - hold).norm(), 1e-6) << "the hold moved";
+      EXPECT_LT((position_ - hold).norm(), kHoldRadius) << "it left the hold";
+    }
+    EXPECT_EQ(contacts_, touched) << team << " " << name << ": it touched the field";
+    EXPECT_GT(fastest_spin, 1.5) << "it never spun, so this shows nothing about spin room";
+    report_["holds"][name] = {
+      {"start_xy", {start.x(), start.y()}}, {"hold_xy", {hold.x(), hold.y()}},
+      {"nearest_wall_m", nearest}, {"contact_samples", contacts_ - touched}};
+  }
+
   void push(const std::vector<Point> & via)
   {
     drive("stop");
@@ -421,10 +456,12 @@ private:
     const Point xy = pose->root.block<2, 1>(0, 3);
     const Point velocity = (xy - Point(before->root.block<2, 1>(0, 3))) / 0.1;
     speed_ = velocity.norm();
+    yaw_rate_ = std::abs(std::remainder(yaw_of(pose->root) - yaw_of(before->root), 2 * M_PI)) / 0.1;
     if (armed_at_ && !carried_) {travelled_ += (xy - position_).norm();}
     position_ = xy;
     if (armed_at_ && !four_m_ && travelled_ >= 4.0) {four_m_ = scorer_->tick_s() - *armed_at_;}
     const auto clear = field_.clearance(pose->root);
+    last_clearance_ = clear.distance;
     cb::Json row = {
       {"t", scorer_->tick_s()}, {"phase", phase_}, {"goal", goal_},
       {"xy", {xy.x(), xy.y()}}, {"yaw", yaw_of(pose->root)}, {"speed", speed_},
@@ -470,9 +507,7 @@ private:
     }
     if (field_.in_zone(pose->root)) {++zone_samples_;}
     if (nav2 && armed_at_ && (goal_ == 1 || goal_ == 2)) {++fixed_goals_;}
-    const double yaw_rate = std::abs(
-      std::remainder(yaw_of(pose->root) - yaw_of(before->root), 2 * M_PI)) / 0.1;
-    record_leg(xy, clear.distance, yaw_rate, row);
+    record_leg(xy, clear.distance, yaw_rate_, row);
     if (!nav2) {record_arrival(xy);}
   }
 
@@ -536,7 +571,8 @@ private:
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_;
   std::deque<std::pair<double, Point>> estimates_;
   Point position_ = Point::Zero(), estimate_ = Point::Zero();
-  double speed_ = 0, travelled_ = 0, closest_truth_ = 0, closest_estimate_ = 0;
+  double speed_ = 0, yaw_rate_ = 0, last_clearance_ = INFINITY;
+  double travelled_ = 0, closest_truth_ = 0, closest_estimate_ = 0;
   bool carried_ = false;
   int goal_ = -1, last_goal_ = -1, contacts_ = 0, samples_ = 0, missing_ = 0, route_breaks_ = 0,
     zone_samples_ = 0, fixed_goals_ = 0, holds_before_kill_ = 0;
@@ -623,6 +659,14 @@ TEST(FieldRoute, TwoGamesWithRetreats)
     run.kill_planner();
     run.referee("current_hp", 200);
     run.expect_stops();
+
+    // 0.36 m from the wall: clear, but too near to spin. The opponent's side, because near our
+    // own doorway the fixed route takes over from the hold.
+    run.expect_holds_clear(
+      "hold-beside-wall", {{side * -3.0, 3.0}, {side * -3.0, 3.63}, {side * -3.9, 3.63}});
+    run.expect_holds_clear(
+      "hold-in-doorway", {{side * -3.0, 3.0}, {side * -3.0, 0.8}, {side * -3.6, 0.1},
+        {side * -3.66, -0.45}, {side * -4.8, -0.45}});
   }
 
   run.report();
