@@ -18,7 +18,7 @@
     <visual><geometry><mesh filename="package://sim/urdf/sentry_v2/meshes/head_pitch.stl"/></geometry></visual>
     <collision><geometry><mesh filename="package://sim/urdf/sentry_v2/meshes/collision/head_pitch.stl"/></geometry></collision>
   </link>
-  <joint name="headpitch" type="revolute"><parent link="head"/><child link="head_pitch"/><origin xyz="0 0 0.136" rpy="0 0 0"/><axis xyz="0 1 0"/><limit lower="-0.6" upper="0.6" effort="200" velocity="10"/></joint>
+  <joint name="headpitch" type="revolute"><parent link="head"/><child link="head_pitch"/><origin xyz="0 0 0.136" rpy="0 0 0"/><axis xyz="0 1 0"/><limit lower="-0.087266463" upper="0.349065850" effort="200" velocity="10"/></joint>
   <link name="carrier_0">
     <inertial><origin xyz="0.00230416 0.0422971 -0.00518912"/><mass value="0.202003"/><inertia ixx="0.000255949" ixy="-2.49331e-05" ixz="-8.04149e-06" iyy="0.000364038" iyz="-4.56818e-05" izz="0.000411985"/></inertial>
     <visual><geometry><mesh filename="package://sim/urdf/sentry_v2/meshes/carrier_0.stl"/></geometry></visual>

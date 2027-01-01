@@ -13,9 +13,12 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <gtest/gtest.h>
+#include <cmath>
 #include <fstream>
 #include <regex>
 #include <sstream>
+#include <string>
+#include "sim/cv_head_aim_core.hpp"
 #include "sim/mcb_motor.hpp"
 #include "sim/field.hpp"
 #include "sim/mcb_sensors.hpp"
@@ -233,7 +236,7 @@ TEST(BootTranslation, BothTeamsStartAtZeroAndKeepFieldDisplacementAxes) {
 }
 
 #ifdef SIM_FIRMWARE_GIMBAL_CONSTANTS
-TEST(McbMotor, PitchEncoderZeroMatchesTheFirmwareSentryOffset) {
+TEST(McbMotor, PitchZeroAndLimitsMatchTheFirmwareSentry) {
   std::ifstream in(SIM_FIRMWARE_GIMBAL_CONSTANTS);
   ASSERT_TRUE(in) << SIM_FIRMWARE_GIMBAL_CONSTANTS;
   std::stringstream text;
@@ -247,5 +250,13 @@ TEST(McbMotor, PitchEncoderZeroMatchesTheFirmwareSentryOffset) {
   ASSERT_TRUE(std::regex_search(
       block, match, std::regex(R"(PITCH_OFFSET\s*=\s*(-?[0-9.]+)f?\s*;)")));
   EXPECT_NEAR(motor::kPitchOffset, std::stod(match[1]), 1e-9);
+  const auto degrees = [&](const std::string &name) {
+    std::smatch m;
+    EXPECT_TRUE(std::regex_search(
+        block, m, std::regex(name + R"(\s*=\s*PI_CONST\s*/\s*180\s*\*\s*([0-9.]+)\s*;)"))) << name;
+    return m.size() > 1 ? std::stod(m[1]) : NAN;
+  };
+  EXPECT_NEAR(sim::cv_head_aim::kPitchUpper, degrees("MAX_PITCH_UP") * M_PI / 180, 1e-6);
+  EXPECT_NEAR(sim::cv_head_aim::kPitchLower, -degrees("MAX_PITCH_DOWN") * M_PI / 180, 1e-6);
 }
 #endif

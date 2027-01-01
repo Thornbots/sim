@@ -76,7 +76,8 @@ const Vector3d kCameraOrigin(0.095699877, 0.0325, 0.055000043);
 const Vector3d kMuzzleOrigin(
   sim::cv_head_aim::kMuzzlelinkOriginX, sim::cv_head_aim::kMuzzlelinkOriginY,
   sim::cv_head_aim::kMuzzlelinkOriginZ);
-constexpr double kPitchLimit = 0.6;  // rad
+using sim::cv_head_aim::kPitchLower;
+using sim::cv_head_aim::kPitchUpper;
 constexpr double kPanelWidth = 0.141;
 constexpr double kPanelHeight = 0.125;
 const double kPanelNormalFromUp = 75.0 * M_PI / 180.0;
@@ -267,7 +268,7 @@ public:
     yaw_ = Joint{declare_parameter("yaw_p", 75.0), declare_parameter("yaw_d", 2.1),
       declare_parameter("yaw_inertia", 0.031), 50.0, -1e9, 1e9, 1e9};
     pitch_ = Joint{declare_parameter("pitch_p", 75.0), declare_parameter("pitch_d", 1.2),
-      declare_parameter("pitch_inertia", 0.009), 50.0, -kPitchLimit, kPitchLimit, 10.0};
+      declare_parameter("pitch_inertia", 0.009), 50.0, kPitchLower, kPitchUpper, 10.0};
     pose_rate_hz_ = declare_parameter("pose_rate_hz", 100.0);
     truth_rate_hz_ = declare_parameter("truth_rate_hz", 60.0);
     markers_rate_hz_ = declare_parameter("markers_rate_hz", 30.0);
@@ -782,7 +783,7 @@ private:
     shooter_dir_ = 1.0;
     const auto [yaw, pitch] = solve_head_angles(target_pos());
     yaw_.q = yaw_.cmd = yaw;
-    pitch_.q = pitch_.cmd = clamp(pitch, -kPitchLimit, kPitchLimit);
+    pitch_.q = pitch_.cmd = clamp(pitch, kPitchLower, kPitchUpper);
     yaw_.qd = pitch_.qd = 0.0;
     aim_.reset();
     detected_.reset();
@@ -847,13 +848,13 @@ private:
     const std::optional<Vector3d> aim = holding() ? std::optional(target_pos()) : aim_;
     if (!aim) {return;}
     auto [yaw, pitch] = solve_head_angles(*aim - Vector3d(xy_.x(), xy_.y(), 0.0));
-    pitch = clamp(pitch, -kPitchLimit, kPitchLimit);
+    pitch = clamp(pitch, kPitchLower, kPitchUpper);
     const double yaw_step = max_yaw_rate_ / head_rate_hz_;
     const double pitch_step = max_pitch_rate_ / head_rate_hz_;
     yaw_.cmd = yaw_.q + clamp(head_gain_ * wrap_pi(yaw - yaw_.q), -yaw_step, yaw_step);
     pitch_.cmd = clamp(
       pitch_.q + clamp(head_gain_ * (pitch - pitch_.q), -pitch_step, pitch_step),
-      -kPitchLimit, kPitchLimit);
+      kPitchLower, kPitchUpper);
   }
 
   void publish_pose()
