@@ -75,31 +75,29 @@
         </visual>
       </gazebo>
     </xacro:macro>
-    <xacro:macro name="strip" params="i side y">
-      <link name="light_strip_${i}_${side}">
+    <xacro:macro name="team_armor" params="i">
+      <xacro:body_visual link="armor_${i}" rgb="0.06 0.06 0.065" specular="0 0 0"/>
+      <link name="led_face_${i}">
         <visual>
-          <origin xyz="0 ${y} 0"/>
-          <geometry><box size="0.008 0.01 0.11"/></geometry>
+          <origin xyz="0.0003 0 0"/>
+          <geometry><box size="0.0006 0.1153 0.1002"/></geometry>
         </visual>
       </link>
-      <joint name="light_strip_${i}_${side}_link" type="fixed">
+      <joint name="led_face_${i}_link" type="fixed">
         <parent link="armor_${i}"/>
-        <child link="light_strip_${i}_${side}"/>
+        <child link="led_face_${i}"/>
       </joint>
-      <xacro:lamp link="light_strip_${i}_${side}" rgb="${team_rgb}"/>
-    </xacro:macro>
-    <xacro:macro name="team_armor" params="i">
-      <gazebo reference="armor_${i}">
+      <gazebo reference="led_face_${i}">
         <visual>
           <material>
-            <ambient>0.9 0.9 0.9 1</ambient>
-            <diffuse>0.9 0.9 0.9 1</diffuse>
+            <ambient>1 1 1 1</ambient>
+            <diffuse>1 1 1 1</diffuse>
             <specular>0 0 0 1</specular>
-            <emissive>0.55 0.55 0.55 1</emissive>
+            <emissive>1 1 1 1</emissive>
             <pbr>
               <metal>
-                <albedo_map>model://sim/urdf/sentry_v2/textures/armor_face_$(arg role).png</albedo_map>
-                <emissive_map>model://sim/urdf/sentry_v2/textures/armor_face_$(arg role).png</emissive_map>
+                <albedo_map>model://sim/urdf/sentry_v2/textures/armor_face_${team}_$(arg role).png</albedo_map>
+                <emissive_map>model://sim/urdf/sentry_v2/textures/armor_face_${team}_$(arg role).png</emissive_map>
                 <metalness>0</metalness>
                 <roughness>1</roughness>
               </metal>
@@ -108,8 +106,6 @@
           <visibility_flags>${lidar_visibility}</visibility_flags>
         </visual>
       </gazebo>
-      <xacro:strip i="${i}" side="l" y="0.0735"/>
-      <xacro:strip i="${i}" side="r" y="-0.0735"/>
     </xacro:macro>
     <xacro:team_armor i="0"/>
     <xacro:team_armor i="1"/>

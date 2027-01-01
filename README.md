@@ -109,8 +109,8 @@ The gz world is the field frame (REP 105, origin at field centre, x toward blue)
 
 ### Team look
 
-`team:=red|blue` and `role:=sentry|standard` dress `sentry_v2` like ARCC robots (stickers, team
-strips, HP light bar); all are visual only.
+`team:=red|blue` and `role:=sentry|standard` dress `sentry_v2` like ARCC robots (2027 LED panel
+faces, HP light bar); all are visual only. Detections come from panel poses, never from these faces.
 
 ### MCB aim stand-in
 

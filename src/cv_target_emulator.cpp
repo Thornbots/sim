@@ -35,7 +35,7 @@ namespace
 {
 
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kPanelWidth = 0.135;
+constexpr double kPanelWidth = 0.141;
 constexpr double kPanelHeight = 0.125;
 constexpr double kPanelNormalAngleFromUp = 75.0 * kPi / 180.0;
 constexpr std::array<double, 4> kPanelOffsets{0.0, kPi / 2.0, kPi, -kPi / 2.0};

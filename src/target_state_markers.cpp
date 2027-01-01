@@ -21,7 +21,7 @@ namespace
 {
 
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kPanelWidth = 0.135;
+constexpr double kPanelWidth = 0.141;
 constexpr double kPanelHeight = 0.125;
 constexpr double kPanelPitch = -kPi / 12.0;
 constexpr uint32_t kLifetimeNs = 500000000;
