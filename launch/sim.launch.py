@@ -1,16 +1,17 @@
 # Copyright 2026 Thornbots
 #
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
 #
-#     http://www.apache.org/licenses/LICENSE-2.0
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
 #
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import os
 import re
@@ -247,6 +248,15 @@ def generate_launch_description():
         'cv_dropout_probability', default_value='0.03',
         description='Per-sample probability (0-1) cv_target_emulator drops an '
                     'otherwise-valid detection'
+    )
+    cv_detector_stats_arg = DeclareLaunchArgument(
+        'cv_detector_stats', default_value='',
+        description="cv_target_emulator's detector_stats: a name in detectors/ or a path; "
+                    'replaces cv_dropout_probability'
+    )
+    cv_detector_confidence_arg = DeclareLaunchArgument(
+        'cv_detector_confidence', default_value='0.35',
+        description='which threshold of cv_detector_stats to use'
     )
     cv_publish_latency_s_arg = DeclareLaunchArgument(
         'cv_publish_latency_s', default_value='0.06',
@@ -608,6 +618,12 @@ def generate_launch_description():
             'dropout_probability': ParameterValue(
                 LaunchConfiguration('cv_dropout_probability'), value_type=float
             ),
+            'detector_stats': ParameterValue(
+                LaunchConfiguration('cv_detector_stats'), value_type=str
+            ),
+            'detector_confidence': ParameterValue(
+                LaunchConfiguration('cv_detector_confidence'), value_type=float
+            ),
             'publish_latency_s': ParameterValue(
                 LaunchConfiguration('cv_publish_latency_s'), value_type=float
             ),
@@ -715,6 +731,8 @@ def generate_launch_description():
         target_spin_hz_arg,
         cv_noise_pos_stddev_arg,
         cv_dropout_probability_arg,
+        cv_detector_stats_arg,
+        cv_detector_confidence_arg,
         cv_panel_stagger_m_arg,
         cv_publish_latency_s_arg,
         cv_camera_latency_s_arg,

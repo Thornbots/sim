@@ -81,7 +81,11 @@ Never loosen these to pass.
 - `aim`: per-cell `FLOORS` in `include/sim/shot_floors_data.hpp` (lowest of three runs minus 10
   points, from `ros2 run sim shot_floors`). Cells without a floor use placeholders and say so.
 - `tracking`: `LIMITS` in `include/sim/estimation_limits_data.hpp` (from `estimation_limits`). A cell
-  without limits passes on liveness only; this includes the two default `stationary45` cells.
+  without limits passes on liveness only, as the `-px3` noise cells do. The bench runs the tracker with
+  plate normals; still targets turned 20 and 30° are limited tightly enough that a tracker ignoring them
+  fails, except with the shooter moving. At 45° most are; at 10° normals carry no yaw. `use_measured_normal:=false` runs the
+  tracker without normals, the robot's fallback, in `-nonormals` cells with their own limits and the same
+  noise draws. Run both.
 - `localization_drift`: bounds in `include/sim/drift_score.hpp` and
   `test/localization/localization_suite.cpp`. `odom_stuck` checks liveness only, not recovered
   localization. Thresholds are unvalidated at a `speed:=` other than 4.0.
@@ -105,8 +109,8 @@ The gz world is the field frame (REP 105, origin at field centre, x toward blue)
 
 ### Team look
 
-`team:=red|blue` and `role:=sentry|standard` dress `sentry_v2` like ARCC robots (stickers, team
-strips, HP light bar); all are visual only.
+`team:=red|blue` and `role:=sentry|standard` dress `sentry_v2` like ARCC robots (2027 LED panel
+faces, HP light bar); all are visual only. Detections come from panel poses, never from these faces.
 
 ### MCB aim stand-in
 
@@ -135,8 +139,20 @@ With a gz window, launcher exits draw balls and credited hits blink the panel
   model on the CPU, run `scripts/image_bench_deps.sh`, then `tools/run_suite.sh tracking cv_source:=images
   model_onnx:=<absolute path>`; it doesn't measure robot latency. They use a 640x480 image; the robot
   streams 960x540. The analytic normal noise uses the 640x480 focal length.
-- The tracking bench sends no plate normals by default, so a pass says nothing about how the tracker
-  uses them (`normal_model:=node` adds them).
+- `detector_stats:=<name or path>` makes the stand-ins imitate a model's measured scores without running
+  it: missed panels and misread numbers by distance, corner error, and false detections. It works in
+  `tracking` and the `mcb_*` suites (in `sim.launch.py`, the arguments are
+  `cv_detector_stats` and `cv_detector_confidence`). Names are files in `detectors/`; for another model, pass the JSON from model-training's `score_v6.py set --json`.
+  `detector_confidence` picks the threshold. It replaces the dropout and, in `tracking`, the corner
+  noise; camera noise stays as set. The suites' limits were measured without it. Each frame is drawn on
+  its own, so it can't show a panel staying missed for many frames, and blur, lighting and view angle
+  have no effect.
+- The tracking bench's plate normals come from `roi_depth_node`'s solver, for the panel in its
+  `armor_geometry.yaml` (`plate_bar_spacing_m`, `plate_bar_length_m` override it), and the node's yaw
+  std assumes its `normal_yaw_px_std` (`normal_assumed_px_std` overrides it). Corners get 1 px of noise
+  (`normal_keypoint_px_std`); the `-px2` and `-px3` cells use 2 and 3 px. The real noise and panel size
+  are unmeasured. `plate_real_bar_spacing_m` and `plate_real_bar_length_m` draw a panel of another size
+  than the node assumes.
 - D435 noise, dropout, latency and `yaw_bearing_damping` are estimates, not measurements.
 - Hosted firmware timing is not board timing. Renode is not cycle-accurate.
 - The motor plant (traction, inertia, gearbox, indexer) is estimated, and its current drive is
@@ -157,3 +173,7 @@ With a gz window, launcher exits draw balls and credited hits blink the panel
 - Lockstep stages read TF 0.05 s before the tick; 0.1 s breaks the parked p95 bound.
 - Keep the lidar's symmetric ±π endpoints; rf2o refuses a 0-2π grid.
 - Keep approach firing off until every route reaches centre. Never add an old UART-format fallback.
+
+## Licence
+
+[GPL 3.0](LICENSE) or later. `renode/TypeCI2C.cs` is under [MIT](renode/licenses/MIT.txt).

@@ -1,16 +1,17 @@
 // Copyright 2026 Thornbots
 //
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
 //
-//     http://www.apache.org/licenses/LICENSE-2.0
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
 //
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include "sim/panel_renderer.hpp"
 
@@ -19,7 +20,6 @@
 #include <cstdint>
 #include <fstream>
 #include <string>
-#include <tuple>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -79,24 +79,19 @@ void write_png(const std::string & path, const sim::PanelImage & image)
 TEST(PanelRenderer, ProjectionColourAndDepth)
 {
   const sim::PanelCamera camera;
-  for (const auto & [id, face, w, h] : {
-      std::tuple{0, sim::PanelFace::Sticker, 0.0629, 0.030},
-      std::tuple{4, sim::PanelFace::Sticker, 0.0629, 0.030},
-      std::tuple{0, sim::PanelFace::DotMatrix, 0.054655, 0.041795},
-      std::tuple{4, sim::PanelFace::DotMatrix, 0.054655, 0.041795}})
-  {
-    auto p = panel(id, 1.0, 0.2);
-    p.face = face;
+  for (int id : {0, 4}) {
+    const auto p = panel(id, 1.0, 0.2);
     const auto image = sim::render_panels(camera, {p}, 7);
     ASSERT_TRUE(image.panels[0].visible);
     const std::array<Eigen::Vector3d, 4> corners{{
-      {-w, h, 0.008}, {w, h, 0.008}, {w, -h, 0.008}, {-w, -h, 0.008}}};
+      {-0.0629, 0.030, 0.008}, {0.0629, 0.030, 0.008},
+      {0.0629, -0.030, 0.008}, {-0.0629, -0.030, 0.008}}};
     for (std::size_t i = 0; i < corners.size(); ++i) {
       const Eigen::Vector3d q = p.T_cam_panel * corners[i];
       EXPECT_NEAR(image.panels[0].keypoints[i].x(), camera.fx * q.x() / q.z() + camera.cx, 1e-6);
       EXPECT_NEAR(image.panels[0].keypoints[i].y(), camera.fy * q.y() / q.z() + camera.cy, 1e-6);
     }
-    const Eigen::Vector3d bar = p.T_cam_panel * Eigen::Vector3d(w, 0, 0.008);
+    const Eigen::Vector3d bar = p.T_cam_panel * Eigen::Vector3d(0.0629, 0, 0.008);
     const int u = static_cast<int>(camera.fx * bar.x() / bar.z() + camera.cx);
     const int v = static_cast<int>(camera.fy * bar.y() / bar.z() + camera.cy);
     const auto pixel = (v * image.width + u) * 3;

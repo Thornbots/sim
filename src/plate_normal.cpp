@@ -1,16 +1,17 @@
 // Copyright 2026 Thornbots
 //
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
 //
-//     http://www.apache.org/licenses/LICENSE-2.0
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
 //
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include "sim/plate_normal.hpp"
 
@@ -33,10 +34,11 @@ constexpr double kMaxReprojErrPx = 3.0;  // copy of roi_depth_node's max_reproj_
 
 std::optional<PlateNormal> measure_plate_normal(
   const Eigen::Vector3d & center, const Eigen::Vector3d & right, const Eigen::Vector3d & up,
-  const std::array<double, 8> & pixel_noise, double px_std, double floor_rad)
+  const std::array<double, 8> & pixel_noise, double px_std, double floor_rad,
+  const PlateBars & assumed, const PlateBars & real)
 {
-  const Eigen::Vector3d across = kNormalBarSpacingM / 2.0 * right;
-  const Eigen::Vector3d along = kNormalBarLengthM / 2.0 * up;
+  const Eigen::Vector3d across = real.spacing_m / 2.0 * right;
+  const Eigen::Vector3d along = real.length_m / 2.0 * up;
   const std::array<Eigen::Vector3d, 4> ends{
     center - across + along, center + across + along,
     center + across - along, center - across - along};
@@ -50,14 +52,12 @@ std::optional<PlateNormal> measure_plate_normal(
       return std::nullopt;
     }
   }
-  const roi_depth_query::PlateGeometry plate{kNormalBarSpacingM, kNormalBarLengthM};
+  const roi_depth_query::PlateGeometry plate{assumed.spacing_m, assumed.length_m};
   const cv::Matx33d K(
     kFocalPx, 0.0, kWidthPx / 2.0, 0.0, kFocalPx, kHeightPx / 2.0, 0.0, 0.0, 1.0);
   const auto pose = roi_depth_query::solvePlatePose(
     px, plate, K, cv::Mat::zeros(1, 5, CV_64F), kMaxReprojErrPx);
-  if (!pose.ok || roi_depth_query::plateYawAmbiguous(
-      pose, plate, kFocalPx, px_std, floor_rad, kMaxReprojErrPx))
-  {
+  if (!pose.ok) {
     return std::nullopt;
   }
   const cv::Vec3d n = roi_depth_query::opticalToBody(pose.outwardNormalOptical());

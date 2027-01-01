@@ -1,16 +1,17 @@
 // Copyright 2026 Thornbots
 //
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
 //
-//     http://www.apache.org/licenses/LICENSE-2.0
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
 //
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include "sim/cv_bench.hpp"
 #include "sim/cv_head_aim_core.hpp"
@@ -20,6 +21,7 @@
 #include "sim/estimation_limits_data.hpp"
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <gtest/gtest.h>
 #include <map>
 #include <optional>
@@ -140,8 +142,8 @@ double shot(double right = 0, double up = 0) {
 }
 TEST(ShotFace, Center) { EXPECT_DOUBLE_EQ(shot(), 0); }
 TEST(ShotFace, WidthNotCircle) {
-  EXPECT_DOUBLE_EQ(shot(.066), 0);
-  EXPECT_NEAR(shot(.070), .070 - cb::kPanelWidth / 2, 1e-12);
+  EXPECT_DOUBLE_EQ(shot(.069), 0);
+  EXPECT_NEAR(shot(.073), .073 - cb::kPanelWidth / 2, 1e-12);
 }
 TEST(ShotFace, CantHeight) {
   double top = cb::kPanelHeight / 2 * std::cos(15 * cb::kPi / 180);
@@ -494,16 +496,15 @@ TEST(CvBenchCells, ShotOverridesKeepTheirMeaningUnderFilters) {
   }
 }
 
-TEST(CvBenchCells, TurnedTargetsAreExtraAndNeverLimited) {
+TEST(CvBenchCells, TurnedTargetsAreExtraAndLimited) {
   OptionsGuard guard;
   const auto standard = by_name(cb::cells(true));
-  for (const auto &c : cb::cells(true)) EXPECT_FALSE(c.measured_only) << c.name;
   cb::options.stationary_yaws = {10, 20, 30};
   std::map<std::string, CellInputs> turned;
   for (const auto &c : cb::cells(true)) {
-    if (!c.measured_only) continue;
+    if (standard.count(c.name)) continue;
     turned.emplace(c.name, inputs(c));
-    EXPECT_EQ(cb::LIMITS.count(c.name), 0u) << c.name;
+    EXPECT_EQ(cb::LIMITS.count(c.name), 1u) << c.name;
   }
   std::map<std::string, CellInputs> want;
   for (const std::string layout : {"flat", "staggered"})
@@ -518,6 +519,104 @@ TEST(CvBenchCells, TurnedTargetsAreExtraAndNeverLimited) {
     cb::options.stationary_yaws = bad;
     EXPECT_THROW(cb::cells(true), std::runtime_error);
   }
+}
+
+TEST(CvBenchCells, NoiseCellsAreExtraStillAnd2MsCellsWithTheirOwnNoise) {
+  OptionsGuard guard;
+  cb::options.normal_px = 1.5;
+  const auto standard = by_name(cb::cells(true));
+  for (const auto &c : cb::cells(true)) EXPECT_EQ(c.px, 1.5) << c.name;
+  cb::options.noise_px = {2, 3};
+  std::map<std::string, double> noisy;
+  for (const auto &c : cb::cells(true))
+    if (!standard.count(c.name)) {
+      noisy.emplace(c.name, c.px);
+      const std::string base = c.name.substr(0, c.name.rfind("-px"));
+      ASSERT_EQ(standard.count(base), 1u) << c.name;
+      EXPECT_EQ(inputs(c), standard.at(base)) << c.name;
+    }
+  std::map<std::string, double> want;
+  for (const std::string layout : {"flat", "staggered"})
+    for (const int px : {2, 3})
+      for (const std::string speed : {"stationary", "speed2"})
+        want.emplace(layout + "-" + speed + "-lateral-shooter0-px" + std::to_string(px), px);
+  EXPECT_EQ(noisy, want);
+  EXPECT_EQ(cb::cells(false).size(), 10u);
+  cb::options.speeds = {1};
+  cb::options.skip_stationary = true;
+  EXPECT_EQ(cb::cells(true).size(), 2u);
+  cb::options = guard.saved;
+  cb::options.noise_px = {2};
+  for (auto change : std::vector<std::function<void()>>{
+           [] { cb::options.measured_normals = false; }, [] { cb::options.path = "radial"; },
+           [] { cb::options.blackout = true; }, [] { cb::options.latency = .03; },
+           [] { cb::options.chassis = 9; }}) {
+    change();
+    for (const auto &c : cb::cells(true))
+      EXPECT_EQ(c.name.find("-px"), std::string::npos) << c.name;
+    cb::options = guard.saved;
+    cb::options.noise_px = {2};
+  }
+  cb::options.noise_px = {0};
+  EXPECT_THROW(cb::cells(true), std::runtime_error);
+}
+
+TEST(CvBenchCells, CellsWithoutNormalsAreNamedApart) {
+  OptionsGuard guard;
+  cb::options.stationary_yaws = {10, 20, 30};
+  const auto with = cb::cells(true);
+  const auto shots = by_name(cb::cells(false));
+  cb::options.measured_normals = false;
+  const auto without = cb::cells(true);
+  ASSERT_EQ(without.size(), with.size());
+  for (size_t i = 0; i < with.size(); ++i) {
+    EXPECT_EQ(without[i].name, with[i].name + "-nonormals");
+    EXPECT_EQ(without[i].noise_key, with[i].name);
+    EXPECT_EQ(inputs(without[i]), inputs(with[i])) << with[i].name;
+  }
+  EXPECT_EQ(by_name(cb::cells(false)), shots);
+}
+
+TEST(CvBenchCells, TurnedYawLimitsFailATrackerThatIgnoresNormals) {
+  int checked = 0;
+  for (const auto &[cell, limits] : cb::LIMITS) {
+    if (!std::regex_search(cell, std::regex("stationary(20|30)-")) ||
+        cell.find("shooter1") != std::string::npos ||
+        cell.find("-nonormals") != std::string::npos)
+      continue;
+    ++checked;
+    // A -nonormals limit is twice its worst run.
+    const double worst_without =
+        cb::LIMITS.at(cell + "-nonormals").at("yaw_rad") / 2.0;
+    EXPECT_LT(limits.at("yaw_rad"), worst_without) << cell;
+  }
+  EXPECT_EQ(checked, 24);
+}
+
+TEST(CvBenchCells, NoiseCellsAt2PxAreLimitedAndAt3PxOnlyReported) {
+  for (const std::string layout : {"flat", "staggered"})
+    for (const std::string speed : {"stationary", "speed2"})
+      for (const std::string shooter : {"0", "1"}) {
+        const auto cell = layout + "-" + speed + "-lateral-shooter" + shooter;
+        EXPECT_EQ(cb::LIMITS.count(cell + "-px2"), 1u) << cell;
+        EXPECT_EQ(cb::LIMITS.count(cell + "-px3"), 0u) << cell;
+      }
+}
+
+TEST(CvBenchCells, CellsWithAndWithoutNormalsAreLimitedInPairs) {
+  int without = 0;
+  for (const auto &[cell, limits] : cb::LIMITS) {
+    const auto at = cell.find("-nonormals");
+    if (at == std::string::npos) {
+      if (cell.find("-px") == std::string::npos)
+        EXPECT_EQ(cb::LIMITS.count(cell + "-nonormals"), 1u) << cell;
+      continue;
+    }
+    ++without;
+    EXPECT_EQ(at + 10, cell.size()) << cell;
+    EXPECT_EQ(cb::LIMITS.count(cell.substr(0, at)), 1u) << cell;
+  }
+  EXPECT_EQ(without, 126);
 }
 
 TEST(CvBenchCells, SpeedsThatWouldShareANameAreRejected) {

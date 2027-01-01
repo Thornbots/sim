@@ -1,5 +1,5 @@
 // Copyright 2026 Thornbots
-// Licensed under the Apache License, Version 2.0.
+// Licensed under the GNU General Public License, version 3 or later.
 
 #include <algorithm>
 #include <array>
@@ -29,13 +29,14 @@
 #include "sensor_msgs/msg/joint_state.hpp"
 #include "visualization_msgs/msg/marker.hpp"
 #include "visualization_msgs/msg/marker_array.hpp"
+#include "sim/detector_stats.hpp"
 #include "sim/normal_noise_model.hpp"
 
 namespace
 {
 
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kPanelWidth = 0.135;
+constexpr double kPanelWidth = 0.141;
 constexpr double kPanelHeight = 0.125;
 constexpr double kPanelNormalAngleFromUp = 75.0 * kPi / 180.0;
 constexpr std::array<double, 4> kPanelOffsets{0.0, kPi / 2.0, kPi, -kPi / 2.0};
@@ -188,6 +189,9 @@ public:
     declare_parameter("noise_depth_range_coeff", 0.0036);
     declare_parameter("noise_lateral_rad", 0.003);
     declare_parameter("dropout_probability", 0.03);
+    const auto stats = declare_parameter("detector_stats", std::string());
+    const double confidence = declare_parameter("detector_confidence", 0.35);
+    if (!stats.empty()) stats_ = sim::load_detector_stats(stats, confidence);
     declare_parameter("publish_latency_s", 0.06);
     declare_parameter("camera_latency_s", 0.0);
     declare_parameter("detections_enabled", true);
@@ -202,6 +206,8 @@ public:
     declare_parameter("class_id", 2);
     declare_parameter("emit_normal", false);
     declare_parameter("normal_keypoint_px_std", 1.0);
+    declare_parameter("normal_bar_spacing_m", sim::kNormalBarSpacingM);
+    declare_parameter("normal_bar_length_m", sim::kNormalBarLengthM);
     declare_parameter("normal_yaw_std_floor_rad", 0.03);
     declare_parameter("normal_flip_probability", 0.0);
 
@@ -354,10 +360,15 @@ private:
     const Candidate & candidate, const Eigen::Vector3d & cam_pos,
     const Eigen::Matrix3d & cam_rot)
   {
-    if (uniform_(random_) < get_parameter("dropout_probability").as_double()) {
+    const Eigen::Vector3d rel = candidate.rel_cam;
+    sim::DetectorDraw draw;
+    draw.class_id = static_cast<int>(get_parameter("class_id").as_int());
+    if (stats_) {
+      draw = sim::draw_detection(*stats_, rel.norm(), draw.class_id, random_);
+      if (!draw.found) return std::nullopt;
+    } else if (uniform_(random_) < get_parameter("dropout_probability").as_double()) {
       return std::nullopt;
     }
-    const Eigen::Vector3d rel = candidate.rel_cam;
     const double range_m = rel.norm();
     const Eigen::Vector3d ray = rel / range_m;
     const double lateral_std = get_parameter("noise_lateral_rad").as_double() * range_m;
@@ -367,8 +378,9 @@ private:
     const double depth = gaussian(
       get_parameter("noise_depth_range_coeff").as_double() * range_m * range_m);
     const double pos_std = get_parameter("noise_pos_stddev").as_double();
-    const Eigen::Vector3d noisy = rel + Eigen::Vector3d(
+    Eigen::Vector3d noisy = rel + Eigen::Vector3d(
       gaussian(pos_std), gaussian(pos_std), gaussian(pos_std)) + lateral + depth * ray;
+    if (stats_) noisy += sim::shift_bearing(rel, draw.centre_rad()) - rel;
     const Eigen::Vector3d noise = noisy - rel;
     const auto & panel = candidate.panel;
     const double hw = kPanelWidth / 2.0;
@@ -386,12 +398,14 @@ private:
     detection.center = point32_from_vector(noisy);
     detection.depth_m = static_cast<float>(noisy.x());
     detection.confidence = 1.0F;
-    detection.class_id = get_parameter("class_id").as_int();
+    detection.class_id = draw.class_id;
     if (get_parameter("emit_normal").as_bool()) {
       const Eigen::Vector3d u = -rel_world_unit(candidate, cam_rot);
       const double yaw_std = sim::plate_normal_yaw_std(panel.normal, u, range_m,
         get_parameter("normal_keypoint_px_std").as_double(),
-        get_parameter("normal_yaw_std_floor_rad").as_double());
+        get_parameter("normal_yaw_std_floor_rad").as_double(),
+        sim::PlateBars{get_parameter("normal_bar_spacing_m").as_double(),
+          get_parameter("normal_bar_length_m").as_double()});
       Eigen::Vector3d n = panel.normal;
       if (uniform_(random_) < get_parameter("normal_flip_probability").as_double()) {
         n = 2.0 * n.dot(u) * u - n;
@@ -474,28 +488,38 @@ private:
       }
       dwell_count_ = 0;
       publish_markers(world_frame, panels, cam_pos, cam_rot, std::nullopt, nullptr);
-      return;
-    }
-
-    const auto best = std::min_element(qualifying.begin(), qualifying.end(),
-      [](const Candidate & a, const Candidate & b) {
-        return a.view_angle < b.view_angle;
-      });
-    const auto single = make_detection(*best, cam_pos, cam_rot);
-    if (!single) {
-      dwell_count_ = 0;
-      publish_markers(world_frame, panels, cam_pos, cam_rot, std::nullopt, nullptr);
+      if (!stats_) return;
     } else {
-      ++dwell_count_;
-      const Eigen::Vector3d center(single->center.x, single->center.y, single->center.z);
-      publish_markers(world_frame, panels, cam_pos, cam_rot,
-        cam_pos + cam_rot * center, &best->panel);
+      const auto best = std::min_element(qualifying.begin(), qualifying.end(),
+        [](const Candidate & a, const Candidate & b) {
+          return a.view_angle < b.view_angle;
+        });
+      const auto single = make_detection(*best, cam_pos, cam_rot);
+      if (!single) {
+        dwell_count_ = 0;
+        publish_markers(world_frame, panels, cam_pos, cam_rot, std::nullopt, nullptr);
+      } else {
+        ++dwell_count_;
+        const Eigen::Vector3d center(single->center.x, single->center.y, single->center.z);
+        publish_markers(world_frame, panels, cam_pos, cam_rot,
+          cam_pos + cam_rot * center, &best->panel);
+      }
     }
 
     std::vector<dji_serial_bridge::msg::PanelDetection> detections;
     for (const auto & candidate : qualifying) {
       auto detection = make_detection(candidate, cam_pos, cam_rot);
       if (detection) detections.push_back(std::move(*detection));
+    }
+    if (stats_) {
+      for (const auto & wrong : sim::draw_false_detections(*stats_, random_)) {
+        dji_serial_bridge::msg::PanelDetection detection;
+        sim::fill_false_detection(
+          detection, sim::false_position(wrong, hfov_, vfov_), kPanelWidth, kPanelHeight);
+        detection.confidence = 1.0F;
+        detection.class_id = wrong.class_id;
+        detections.push_back(detection);
+      }
     }
     const double camera_latency = get_parameter("camera_latency_s").as_double();
     const double latency = std::max(get_parameter("publish_latency_s").as_double(),
@@ -610,6 +634,7 @@ private:
     pending_ = std::move(still_pending);
   }
 
+  std::optional<sim::DetectorStats> stats_;
   double hfov_{0.0};
   double vfov_{0.0};
   double min_frame_gap_s_{0.0};

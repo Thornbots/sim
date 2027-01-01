@@ -1,16 +1,17 @@
 # Copyright 2026 Thornbots
 #
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
 #
-#     http://www.apache.org/licenses/LICENSE-2.0
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
 #
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import atexit
 import json
@@ -243,7 +244,8 @@ SUITE_OPTIONS = {
     'duration', 'log_dir', 'headless', 'projectile_balls', 'armor_hit_blinks', 'firmware_fixes',
     'lockstep', 'pytest_args', 'route_team', 'nav_planner'}
 STACK_ARGS = {
-    'amcl_seed', 'red_delay_s', 'detector_seed', 'detector_noise', 'enable_lidar_tracker',
+    'amcl_seed', 'red_delay_s', 'detector_seed', 'detector_noise', 'detector_stats',
+    'detector_confidence', 'enable_lidar_tracker',
     'lidar_looks', 'firmware_binary', 'foxglove',
     'referee_hud', 'mcb_device_link', 'producer_chains', 'epoch_startup_timeout_s'}
 REFUSED_ARGS = {
@@ -327,6 +329,10 @@ def generate_launch_description():
                     PythonExpression([detector_noise, ' * 0.0036']), value_type=float),
                 'noise_lateral_rad': ParameterValue(
                     PythonExpression([detector_noise, ' * 0.003']), value_type=float),
+                'detector_stats': ParameterValue(
+                    LaunchConfiguration('detector_stats'), value_type=str),
+                'detector_confidence': ParameterValue(
+                    LaunchConfiguration('detector_confidence'), value_type=float),
                 'match_referee': match_referee,
                 'class_ids': [2 if name.startswith('ally') else OPPONENT_CLASS
                               for name in opponents],
@@ -701,6 +707,12 @@ def generate_launch_description():
                               description="detector_standin's detection-noise seed"),
         DeclareLaunchArgument('detector_noise', default_value='false',
                               description='Add the D435-shaped ray noise to detections'),
+        DeclareLaunchArgument('detector_stats', default_value='',
+                              description="imitate this model's measured misses, misread "
+                                          'numbers, corner error and false detections: a name '
+                                          'in detectors/ or a path to score_v6.py --json output'),
+        DeclareLaunchArgument('detector_confidence', default_value='0.35',
+                              description='which threshold of detector_stats to use'),
         DeclareLaunchArgument('enable_lidar_tracker', default_value='false',
                               choices=['true', 'false'],
                               description='Publish lidar robot tracks; they do not hold '

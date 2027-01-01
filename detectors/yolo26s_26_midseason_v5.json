@@ -1,0 +1,18 @@
+{
+  "source": "https://github.com/Thornbots/trained-models/blob/main/pose/yolo26s_26_midseason/v5/README.md",
+  "notes": "yolo26s_26_midseason v5 at confidence 0.35, 960x960 letterboxed input, corner error in px of a 960x540 picture. Rendered gate set, duplicates removed. Recall by distance is from the model card. Estimated from it: class accuracy below 8 m is the overall score, labels per band are 1 (not published), and false is found * (1 / 0.999 - 1), which ignores real panels that had no label.",
+  "0.35": {
+    "recall": 0.953,
+    "klass": 0.961,
+    "images": 1433,
+    "false": 3,
+    "corner_px_mean": 0.81,
+    "by_metres": [
+      {"metres": [0, 2], "labels": 1, "recall": 0.977, "klass": 0.961},
+      {"metres": [2, 4], "labels": 1, "recall": 0.974, "klass": 0.961},
+      {"metres": [4, 6], "labels": 1, "recall": 0.922, "klass": 0.961},
+      {"metres": [6, 8], "labels": 1, "recall": 0.934, "klass": 0.961},
+      {"metres": [8, 1000000000.0], "labels": 1, "recall": 0.891, "klass": 0.81}
+    ]
+  }
+}

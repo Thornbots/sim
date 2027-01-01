@@ -1,17 +1,24 @@
 // Copyright 2026 Thornbots
 //
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
 //
-//     http://www.apache.org/licenses/LICENSE-2.0
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
 //
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <string>
+#include <unistd.h>
 #include <chrono>
 #include <functional>
 #include <thread>
@@ -82,14 +89,16 @@ protected:
     executor.reset();
     rclcpp::shutdown();
   }
-  void start(bool deterministic, double hidden_from = -1.0, bool match_referee = false)
+  void start(bool deterministic, double hidden_from = -1.0, bool match_referee = false,
+    const std::string & stats = "")
   {
     rclcpp::NodeOptions options;
     std::vector<rclcpp::Parameter> params{rclcpp::Parameter("use_sim_time", true),
       rclcpp::Parameter("robot_description", std::string(kRobot)),
       rclcpp::Parameter("hidden_from_s", hidden_from),
       rclcpp::Parameter("deterministic_epoch_zero", deterministic),
-      rclcpp::Parameter("match_referee", match_referee)};
+      rclcpp::Parameter("match_referee", match_referee),
+      rclcpp::Parameter("detector_stats", stats)};
     if (match_referee) {
       params.emplace_back("opponents", std::vector<std::string>{"opponent_0", "opponent_1"});
       params.emplace_back("class_ids", std::vector<int64_t>{6, 7});
@@ -207,6 +216,31 @@ TEST_F(DetectorTest, DisappearanceUsesCaptureTimeAndStillAcknowledgesEmptyFrames
   time(50000000);
   ASSERT_TRUE(wait([this] {return outputs.size() == 3 && acks.size() == 3;}));
   EXPECT_EQ(detection_counts.back(), 0u);
+}
+
+TEST_F(DetectorTest, StatsDropPanelsAndStillAcknowledgeEveryFrame)
+{
+  const std::string path = "/tmp/detector_stats_" + std::to_string(getpid()) + ".json";
+  std::ofstream(path) << R"({"recall": 0.5, "klass": 0.5, "images": 1, "false": 0})";
+  start(true, -1.0, false, path);
+  std::remove(path.c_str());
+  time(0);
+  ASSERT_TRUE(wait([this] {return ready == 1;}));
+  ASSERT_TRUE(wait([this] {return ours.HasConnections() && theirs.HasConnections();}));
+  pose(ours, "sentry", 0);
+  pose(theirs, "opponent_0", 0, true);
+  pose(ours, "sentry", 900000000);
+  pose(theirs, "opponent_0", 900000000, true);
+  for (size_t frame = 1; frame <= 50; ++frame) {
+    time(static_cast<uint32_t>(std::ceil(frame * 1000.0 / 60.0)) * 1000000u);
+    ASSERT_TRUE(wait([&] {return outputs.size() == frame && acks.size() == frame;}));
+  }
+  EXPECT_GT(classes.size(), 10u);
+  EXPECT_LT(classes.size(), 40u);
+  const auto right = std::count(classes.begin(), classes.end(), 6);
+  EXPECT_GT(right, 0);
+  EXPECT_LT(right, static_cast<int64_t>(classes.size()));
+  EXPECT_TRUE(std::all_of(classes.begin(), classes.end(), [](int c) {return c >= 4 && c <= 7;}));
 }
 
 TEST_F(DetectorTest, DefeatStopsOnlyThatRobotsDetectionsEvenWithoutMoreTruth)

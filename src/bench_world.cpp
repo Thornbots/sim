@@ -1,16 +1,17 @@
 // Copyright 2026 Thornbots
 //
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
 //
-//     http://www.apache.org/licenses/LICENSE-2.0
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
 //
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <algorithm>
 #include <array>
@@ -47,6 +48,7 @@
 #include "sensor_msgs/msg/image.hpp"
 #include "sensor_msgs/msg/camera_info.hpp"
 #include "realsense2_camera_msgs/msg/extrinsics.hpp"
+#include "sim/detector_stats.hpp"
 #include "sim/panel_renderer.hpp"
 #include "std_msgs/msg/float64.hpp"
 #include "std_msgs/msg/header.hpp"
@@ -72,10 +74,11 @@ const Vector3d kHeadpitchOrigin(0, 0, 0.136);
 const Vector3d kCameraOrigin(0.095699877, 0.0325, 0.055000043);
 const Vector3d kMuzzleOrigin(0.1729764, 0.00190269, 0);
 constexpr double kPitchLimit = 0.6;  // rad
-constexpr double kPanelWidth = 0.135;
+constexpr double kPanelWidth = 0.141;
 constexpr double kPanelHeight = 0.125;
 const double kPanelNormalFromUp = 75.0 * M_PI / 180.0;
 constexpr double kShooterCmdHz = 20.0;
+constexpr uint64_t kStatsSalt = 0x5d1f00d5ULL;
 constexpr int64_t kManagerTickNs = 5000000;  // must match target_manager's 5 ms timer
 
 double wrap_pi(double a) {return std::atan2(std::sin(a), std::cos(a));}
@@ -179,7 +182,12 @@ public:
         {"publish_latency_s", 0.06}, {"camera_latency_s", 0.0},
         {"blackout_period_s", 0.0}, {"blackout_s", 0.0},
         {"panel_radius_x", 0.253729}, {"panel_radius_y", 0.249716}, {"panel_stagger_m", 0.0},
-        {"normal_keypoint_px_std", 1.0}, {"normal_yaw_std_floor_rad", 0.03},
+        {"normal_keypoint_px_std", 1.0}, {"normal_assumed_px_std", 2.0},
+        {"normal_bar_spacing_m", sim::kNormalBarSpacingM},
+        {"normal_bar_length_m", sim::kNormalBarLengthM},
+        // The panel's true bars when they differ from what the node assumes; 0 means the same.
+        {"normal_real_bar_spacing_m", 0.0}, {"normal_real_bar_length_m", 0.0},
+        {"normal_yaw_std_floor_rad", 0.03},
         {"normal_flip_probability", 0.0},
         {"case_hold_s", 0.0}, {"shooter_speed", 0.0}, {"shooter_half_width", 1.0},
         // rad/s CCW, and N m s/rad.
@@ -201,9 +209,19 @@ public:
       throw std::runtime_error("normal_model node needs sim built beside "
               "Realsense_ROI_Depth_Rectifier");
 #endif
-      if (!(live_["normal_keypoint_px_std"] > 0.0)) {
-        throw std::invalid_argument("normal_model node needs normal_keypoint_px_std > 0");
+      if (!(live_["normal_keypoint_px_std"] > 0.0 && live_["normal_assumed_px_std"] > 0.0)) {
+        throw std::invalid_argument(
+          "normal_model node needs normal_keypoint_px_std and normal_assumed_px_std > 0");
       }
+    }
+    if (normal_model_ != NormalModel::kNone &&
+      !(live_["normal_bar_spacing_m"] > 0.0 && live_["normal_bar_length_m"] > 0.0))
+    {
+      throw std::invalid_argument("normal_bar_spacing_m and normal_bar_length_m must be > 0");
+    }
+    if ((live_["normal_real_bar_spacing_m"] > 0.0) != (live_["normal_real_bar_length_m"] > 0.0)) {
+      throw std::invalid_argument(
+              "give both normal_real_bar_spacing_m and normal_real_bar_length_m, or neither");
     }
     declare_parameter("target_yaw", 0.0);
     frame_rate_hz_ = declare_parameter("frame_rate_hz", 60.0);
@@ -219,6 +237,14 @@ public:
     if ((cv_source_ != "emulator" && cv_source_ != "images") ||
       (face != "sticker" && face != "dotmatrix")) {
       throw std::invalid_argument("invalid cv_source or face_variant");
+    }
+    const auto stats = declare_parameter("detector_stats", std::string());
+    const double confidence = declare_parameter("detector_confidence", 0.35);
+    if (!stats.empty()) {
+      if (cv_source_ != "emulator") {
+        throw std::invalid_argument("detector_stats needs cv_source emulator");
+      }
+      stats_ = sim::load_detector_stats(stats, confidence);
     }
     face_ = face == "sticker" ? sim::PanelFace::Sticker : sim::PanelFace::DotMatrix;
     if (cv_source_ == "images" && (rate_ > 0.0 ||
@@ -766,6 +792,14 @@ private:
   }
 
   bool holding() {return t_ - case_t0_ < live_["case_hold_s"];}
+  sim::PlateBars bars() {return {live_["normal_bar_spacing_m"], live_["normal_bar_length_m"]};}
+  sim::PlateBars real_bars()
+  {
+    if (live_["normal_real_bar_spacing_m"] > 0.0) {
+      return {live_["normal_real_bar_spacing_m"], live_["normal_real_bar_length_m"]};
+    }
+    return bars();
+  }
 
   // At speed 0, /cmd_vel is in charge.
   void drive_shooter()
@@ -1003,9 +1037,18 @@ private:
       const Vector3d to_cam = -(p.pos - cam).normalized();
       const double view = std::acos(clamp(p.normal.dot(to_cam), -1.0, 1.0));
       if (view > view_half_angle_) {continue;}
-      if (uniform(rng) < live_["dropout_probability"]) {continue;}
-
       const double range = rel.norm();
+      sim::DetectorDraw draw;
+      draw.class_id = static_cast<int>(class_id_);
+      if (stats_) {
+        std::mt19937_64 stats_rng(
+          mix(mix(mix(noise_key_, kStatsSalt), static_cast<uint64_t>(last_frame_)), k));
+        draw = sim::draw_detection(*stats_, range, draw.class_id, stats_rng);
+        if (!draw.found) {continue;}
+      } else if (uniform(rng) < live_["dropout_probability"]) {
+        continue;
+      }
+
       const Vector3d ray = rel / range;
       Vector3d lateral;
       // Fixed order: constructor arguments are evaluated in any order, which would vary the draws.
@@ -1015,7 +1058,8 @@ private:
       const double depth = unit(rng) * live_["noise_depth_range_coeff"] * range * range;
       Vector3d position_noise;
       for (int axis = 0; axis < 3; ++axis) {position_noise[axis] = unit(rng);}
-      const Vector3d noise = live_["noise_pos_stddev"] * position_noise + lateral + depth * ray;
+      Vector3d noise = live_["noise_pos_stddev"] * position_noise + lateral + depth * ray;
+      if (stats_) {noise += sim::shift_bearing(rel, draw.centre_rad()) - rel;}
 
       PanelDetection d;
       d.header = arr.header;
@@ -1035,15 +1079,17 @@ private:
       d.center.z = c.z();
       d.depth_m = c.x();
       d.confidence = 1.0;
-      d.class_id = class_id_;
+      d.class_id = draw.class_id;
       if (normal_model_ == NormalModel::kNode) {
 #ifdef SIM_HAVE_PLATE_POSE
-        const double px_std = live_["normal_keypoint_px_std"];
         std::array<double, 8> pixel_noise;
-        for (double & px : pixel_noise) {px = px_std * unit(rng);}
+        for (size_t i = 0; i < pixel_noise.size(); ++i) {
+          pixel_noise[i] = stats_ ? draw.corner_px[i / 2][static_cast<int>(i % 2)] :
+            live_["normal_keypoint_px_std"] * unit(rng);
+        }
         const auto measured = sim::measure_plate_normal(
-          rel, rot.transpose() * p.right, rot.transpose() * p.up, pixel_noise, px_std,
-          live_["normal_yaw_std_floor_rad"]);
+          rel, rot.transpose() * p.right, rot.transpose() * p.up, pixel_noise,
+          live_["normal_assumed_px_std"], live_["normal_yaw_std_floor_rad"], bars(), real_bars());
         if (measured) {
           d.normal.x = measured->normal.x();
           d.normal.y = measured->normal.y();
@@ -1054,7 +1100,7 @@ private:
 #endif
       } else if (normal_model_ == NormalModel::kAnalytic) {
         const double yaw_std = sim::plate_normal_yaw_std(p.normal, to_cam, range,
-          live_["normal_keypoint_px_std"], live_["normal_yaw_std_floor_rad"]);
+          live_["normal_keypoint_px_std"], live_["normal_yaw_std_floor_rad"], bars());
         Vector3d n = p.normal;
         if (uniform(rng) < live_["normal_flip_probability"]) {
           n = 2.0 * n.dot(to_cam) * to_cam - n;
@@ -1073,6 +1119,19 @@ private:
       if (view < best_view) {
         best_view = view;
         detected_ = Panel{cam + rot * c, p.normal, p.right, p.up};
+      }
+    }
+    if (stats_) {
+      std::mt19937_64 rng(
+        mix(mix(mix(noise_key_, kStatsSalt), static_cast<uint64_t>(last_frame_)), 1000));
+      for (const auto & wrong : sim::draw_false_detections(*stats_, rng)) {
+        PanelDetection d;
+        d.header = arr.header;
+        sim::fill_false_detection(
+          d, sim::false_position(wrong, hfov_, vfov_), kPanelWidth, kPanelHeight);
+        d.confidence = 1.0;
+        d.class_id = wrong.class_id;
+        arr.detections.push_back(d);
       }
     }
     const double latency = std::max(live_["publish_latency_s"], camera_latency);
@@ -1202,6 +1261,7 @@ private:
   int64_t class_id_;
   int image_width_, image_height_;
   std::string cv_source_;
+  std::optional<sim::DetectorStats> stats_;
   sim::PanelFace face_;
   double head_rate_hz_, head_gain_, max_yaw_rate_, max_pitch_rate_;
   double pose_rate_hz_, truth_rate_hz_, markers_rate_hz_;

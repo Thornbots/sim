@@ -1,5 +1,5 @@
 // Copyright 2026 Thornbots
-// Licensed under the Apache License, Version 2.0.
+// Licensed under the GNU General Public License, version 3 or later.
 
 #include <array>
 #include <chrono>
@@ -21,7 +21,7 @@ namespace
 {
 
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kPanelWidth = 0.135;
+constexpr double kPanelWidth = 0.141;
 constexpr double kPanelHeight = 0.125;
 constexpr double kPanelPitch = -kPi / 12.0;
 constexpr uint32_t kLifetimeNs = 500000000;

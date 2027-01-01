@@ -1,8 +1,8 @@
 // Copyright 2026 Thornbots
-// Licensed under the Apache License, Version 2.0.
+// Licensed under the GNU General Public License, version 3 or later.
 
-#include <algorithm>
-#include <cstdint>
+#include <array>
+#include <cmath>
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -10,51 +10,48 @@
 
 #include <gz/common/Image.hh>
 
-#include "sim/icon_image.hpp"
-#include "sim/referee_hud.hpp"
+#include "sim/led_panel.hpp"
 
 int main(int argc, char ** argv)
 {
-  if (argc != 4 || std::string(argv[2]).size() != 1) {
-    std::cerr << "usage: armor_face_texture <icon.png> <fallback digit> <out.png>\n";
+  namespace led = sim::led_panel;
+  const std::string team = argc == 4 ? argv[1] : "", number = argc == 4 ? argv[2] : "";
+  if ((team != "red" && team != "blue") || number.size() != 1) {
+    std::cerr << "usage: armor_face_texture <red|blue> <1|3|4|7> <out.png>\n";
     return 2;
   }
-  const char fallback = argv[2][0];
-  constexpr int kWidth = 270, kHeight = 250;  // 2 px per mm
-  constexpr double kFace = 0.04;
-  std::vector<double> white(kWidth * kHeight, 0.0);
-  if (std::filesystem::exists(argv[1])) {
-    const auto icon = sim::icon_image::load(argv[1]);
-    const int w = icon.width, h = icon.height;
-    const double scale = 0.85 * kHeight / std::max(w, h);
-    const int x0 = static_cast<int>((kWidth - w * scale) / 2);
-    const int y0 = static_cast<int>((kHeight - h * scale) / 2);
-    for (int y = 0; y < kHeight; ++y) {
-      for (int x = 0; x < kWidth; ++x) {
-        const int sx = static_cast<int>((x - x0) / scale), sy = static_cast<int>((y - y0) / scale);
-        if (sx < 0 || sy < 0 || sx >= w || sy >= h) {continue;}
-        white[static_cast<size_t>(y * kWidth + x)] = icon.at(sx, sy);
-      }
-    }
-  } else {
-    std::cout << "armor_face_texture: no " << argv[1] << "; drawing robot number " << fallback <<
-      "\n";
-    const auto & number = sim::referee_hud::digit(fallback);
-    const int cell = kHeight * 6 / 10 / number.height;
-    const int x0 = (kWidth - number.width * cell) / 2, y0 = (kHeight - number.height * cell) / 2;
-    for (int y = 0; y < number.height * cell; ++y) {
-      for (int x = 0; x < number.width * cell; ++x) {
-        if (number.at(x / cell, y / cell)) {white[static_cast<size_t>((y0 + y) * kWidth + x0 + x)] = 1;}
-      }
-    }
-  }
+  constexpr double kPxPerMm = 4.0, kLedRadiusMm = 1.5;
+  constexpr std::array<unsigned char, 3> kUnlit{6, 6, 7};
+  const std::array<unsigned char, 3> lit = team == "red" ?
+    std::array<unsigned char, 3>{255, 48, 32} : std::array<unsigned char, 3>{40, 120, 255};
+  const int width = static_cast<int>(std::lround(led::kWindowWidthMm * kPxPerMm));
+  const int height = static_cast<int>(std::lround(led::kWindowHeightMm * kPxPerMm));
   std::vector<unsigned char> rgb;
-  for (double v : white) {
-    const auto level = static_cast<unsigned char>(255 * (kFace + (1 - kFace) * v));
-    rgb.insert(rgb.end(), {level, level, level});
+  for (int i = 0; i < width * height; ++i) {rgb.insert(rgb.end(), kUnlit.begin(), kUnlit.end());}
+  try {
+    const auto & pattern = led::pattern(number[0]);
+    for (int row = 0; row < led::kRows; ++row) {
+      for (int col = 0; col < led::kCols; ++col) {
+        if (!led::lit(pattern, col, row)) {continue;}
+        const auto at = led::position(col, row);
+        const double u = width / 2.0 + at.x_mm * kPxPerMm, v = height / 2.0 - at.y_mm * kPxPerMm;
+        const double r = kLedRadiusMm * kPxPerMm;
+        for (int y = static_cast<int>(v - r); y <= v + r; ++y) {
+          for (int x = static_cast<int>(u - r); x <= u + r; ++x) {
+            if (std::hypot(x + 0.5 - u, y + 0.5 - v) > r) {continue;}
+            for (size_t c = 0; c < 3; ++c) {
+              rgb.at(static_cast<size_t>(y * width + x) * 3 + c) = lit[c];
+            }
+          }
+        }
+      }
+    }
+  } catch (const std::invalid_argument & error) {
+    std::cerr << error.what() << "\n";
+    return 2;
   }
   gz::common::Image out;
-  out.SetFromData(rgb.data(), kWidth, kHeight, gz::common::Image::RGB_INT8);
+  out.SetFromData(rgb.data(), width, height, gz::common::Image::RGB_INT8);
   out.SavePNG(argv[3]);
   if (!std::filesystem::exists(argv[3])) {
     std::cerr << "could not write " << argv[3] << "\n";
