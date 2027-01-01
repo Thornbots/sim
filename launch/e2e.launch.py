@@ -146,7 +146,7 @@ PRODUCER_CHAINS = {
     # measurement and the relay's clock can trail the EKF's, so the ack is a count: one
     # relay frame or mark per tick. map_pose_publisher emits one result per EKF
     # input, including invalid poses when TF/backend covariance is unavailable;
-    # the relay answers those with a none-mark, so global-data loss cannot hold physics.
+    # the relay acknowledges invalid poses with a none-mark.
     'ekf': {'period_s': EKF_PERIOD_S, 'phase_s': 0.001, 'start_s': 0.002, 'lag_s': 0.0,
             'acks': ['~/dji_serial_bridge/tx_ack/relocalize|~/sim/e2e/relocalize_none']},
     # point_to_cv_target's 40 Hz idle look.
@@ -172,8 +172,8 @@ PRODUCER_MARKS = {
     'cv_target_none_topic': '/sim/e2e/cv_target_none',
     'target_state_none_topic': '/sim/e2e/target_state_none',
     # AMCL answers every scan; map_pose_publisher uses an answer AMCL_DELAY_S after its scan.
-    # AMCL starts from the spawn prior at the first scan from 5 s (bring-up ends at 10 s),
-    # whenever its wall-timed activation and /initialpose came; amcl_seed seeds it.
+    # AMCL starts from the spawn prior at the first scan from 5 s (bring-up ends at 10 s).
+    # The tick that needs that scan waits for lifecycle activation and the map.
     'scan_result_topic': '/amcl/scan_result',
     'refresh_after_s': 0.5,
     'start_at_s': 5.0,
@@ -232,6 +232,9 @@ def _barrier_nodes(stage):
 
 def _tests(context):
     config = context.launch_configurations
+    if config['amcl_seed'] != '1':
+        raise RuntimeError('Custom amcl_seed requires run_tests:=false; '
+                           'the E2E suite does not forward it')
     if (config['deterministic_epoch_zero'] not in ('', 'auto') or
             config['uart_deterministic'] not in ('', 'auto') or
             _is_true(context, 'uart_relay_fixture') or
@@ -604,7 +607,8 @@ def generate_launch_description():
                                           'every Jetson-to-MCB frame lands on a fixed step; '
                                           'auto follows epoch-zero startup'),
         DeclareLaunchArgument('amcl_seed', default_value='1',
-                              description="AMCL's particle-filter seed with producer chains"),
+                              description="AMCL's particle-filter seed with producer chains. "
+                                          'Custom seeds require run_tests:=false'),
         DeclareLaunchArgument('harness_chain', default_value='false',
                               description='The E2E harness acks a 50 ms tick that holds physics'),
         DeclareLaunchArgument('epoch_coordinator_delay_s', default_value='0',

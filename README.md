@@ -1808,16 +1808,13 @@ The other inputs that used to depend on message timing are keyed by stamp too:
   (`localization_*`, `navigation_*`, `map_navigation_*`) are only in `poses.jsonl`: AMCL is
   not run-to-run identical. Its absolute corrections now affect firmware
   navigation; parked aim continues in raw odometry. A per-EKF map result
-  (including invalid results) keeps lockstep live without making AMCL particles
-  deterministic. AMCL answers every scan, the `scan` chain waits until
-  `map_pose_publisher` has seen it, and that publisher answers an EKF tick only once
-  AMCL has answered every scan `AMCL_DELAY_S` (50 ms) or more before it, using only
-  those. AMCL starts from the spawn prior at the first scan from 5 s with
-  `amcl_seed` (default 1), whatever its wall-timed activation and `/initialpose`
-  did ([lockstep AMCL](../sentry_localization/README.md#configamclyaml)). Before this,
-  AMCL's compute time and start chose RELOCALIZE, so the route and the drive-phase
-  engagement followed host load
-  ([measurements](../docs/investigations/drive-wallclock-2026-11-27.md)).
+  (including invalid results) keeps lockstep live. The `scan` chain waits
+  for `map_pose_publisher` to see the scan. That publisher answers an EKF tick once
+  AMCL has answered every scan from 5 s through `AMCL_DELAY_S` (50 ms) before
+  the tick. AMCL starts from the spawn prior on the first scan from 5 s.
+  Stack-only launches (`run_tests:=false`) can override `amcl_seed` (default 1).
+  The scored suite uses the default seed.
+  [Lockstep AMCL](../sentry_localization/README.md#configamclyaml)
 
 Run-to-run differences are located with `MCB_UART_TRACE=<file>`, which makes the MCB
 plugin log `<sim ns> <bytes> <hex>` for every Jetson-to-MCB read; diff two runs' traces to see
