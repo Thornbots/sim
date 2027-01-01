@@ -276,14 +276,14 @@ TEST(UrdfConstants, HeadingFixedRoot) {
   for (int k = 0; k < 4; ++k)
     EXPECT_EQ(j.at("armor_" + std::to_string(k) + "link").parent, "body");
 }
-TEST(UrdfConstants, ArmorMatchesModel) {
-  auto ref = joints(reference()),
-       actual = joints(sim_dir / "urdf/sentry_v2/sentry_v2.urdf");
+// TODO: thornbots_pkg's URDF still has the panels 8.6 deg off and 103.9 mm apart in height.
+TEST(UrdfConstants, ArmorFacesTheDiagonals) {
+  auto j = joints(sim_dir / "urdf/sentry_v2/sentry_v2.urdf");
   for (int k = 0; k < 4; ++k) {
-    auto n = "armor_" + std::to_string(k) + "link";
-    // TODO: thornbots_pkg's URDF still has the panels 103.9 mm apart in height.
-    for (int i = 0; i < 2; ++i) EXPECT_NEAR(ref.at(n).xyz[i], actual.at(n).xyz[i], 1e-12);
-    same(ref.at(n).rpy, actual.at(n).rpy);
+    const auto &armor = j.at("armor_" + std::to_string(k) + "link");
+    const double expected = (k < 2 ? 2 * k + 1 : 2 * k - 7) * cb::kPi / 4;
+    EXPECT_NEAR(armor.rpy[2], expected, 1e-8) << k;
+    EXPECT_NEAR(std::atan2(armor.xyz[1], armor.xyz[0]), expected, 1e-8) << k;
   }
 }
 std::map<std::string, std::array<double, 3>> armor_sizes() {

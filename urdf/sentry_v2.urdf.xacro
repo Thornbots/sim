@@ -111,7 +111,7 @@
     <xacro:team_armor i="1"/>
     <xacro:team_armor i="2"/>
     <xacro:team_armor i="3"/>
-    <xacro:property name="li_yaw" value="-2.505724829"/>
+    <xacro:property name="li_yaw" value="-2.356194490"/>
     <link name="light_indicator">
       <visual>
         <geometry><box size="0.018 0.285 0.046"/></geometry>
