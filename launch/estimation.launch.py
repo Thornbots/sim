@@ -56,11 +56,15 @@ def _pair(cfg, spacing, length):
     return tuple(float(v) for v in given) if all(given) else None
 
 
-def plate_params(cfg):
+def armor_geometry():
     path = os.path.join(get_package_share_directory('roi_depth_query'), 'config',
                         'armor_geometry.yaml')
     with open(path) as f:
-        node = yaml.safe_load(f)['/**']['ros__parameters']
+        return yaml.safe_load(f)['/**']['ros__parameters']
+
+
+def plate_params(cfg):
+    node = armor_geometry()
     bars = _pair(cfg, 'plate_bar_spacing_m', 'plate_bar_length_m') or (
         node['plate.light_bar_spacing_m'], node['plate.light_bar_length_m'])
     real = _pair(cfg, 'plate_real_bar_spacing_m', 'plate_real_bar_length_m') or (0.0, 0.0)
@@ -70,12 +74,12 @@ def plate_params(cfg):
             'normal_assumed_px_std': float(assumed)}
 
 
-def roi_depth_params(cfg, network_size):
+def roi_depth_params(cfg, network_width, network_height):
     return {'input_mode': 'armor_keypoints', 'exact_stamp_sync': True,
             'depth_ns': '/depth', 'color_ns': '/color',
-            'network_width': network_size, 'network_height': network_size,
+            'network_width': network_width, 'network_height': network_height,
             'color_width': int(cfg['image_width']), 'color_height': int(cfg['image_height']),
-            'plate.light_bar_spacing_m': 0.1258, 'plate.light_bar_length_m': 0.060,
+            **armor_geometry(),
             'extrinsics.rotation': [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
             'extrinsics.translation': [0.0, 0.0, 0.0]}
 
@@ -98,10 +102,9 @@ def _stack(context):
             cfg['model_onnx'], providers=['CPUExecutionProvider']).get_inputs()
         if (len(inputs) != 1 or inputs[0].name != 'images' or
                 len(inputs[0].shape) != 4 or inputs[0].shape[:2] != [1, 3] or
-                not isinstance(inputs[0].shape[2], int) or inputs[0].shape[2] <= 0 or
-                inputs[0].shape[2] != inputs[0].shape[3]):
-            raise RuntimeError('model input images must have fixed shape [1,3,N,N]')
-        network_size = inputs[0].shape[2]
+                not all(isinstance(n, int) and n > 0 for n in inputs[0].shape[2:])):
+            raise RuntimeError('model input images must have fixed shape [1,3,height,width]')
+        network_height, network_width = inputs[0].shape[2:]
     if 'emit_normal' in cfg:
         raise RuntimeError('emit_normal is gone: use normal_model:=none|analytic|node')
     if float(cfg['normal_flip_probability']) > 0.0 and cfg['normal_model'] != 'analytic':
@@ -175,7 +178,7 @@ def _stack(context):
             cv_node('onnx_armor_inference.py', package='sim', model_onnx=cfg['model_onnx'],
                     confidence_threshold=float(cfg['image_confidence_threshold'])),
             cv_node('roi_depth_node_exe', package='roi_depth_query',
-                    **roi_depth_params(cfg, network_size)),
+                    **roi_depth_params(cfg, network_width, network_height)),
         ]
     if not headless:
         actions.append(cv_node('target_state_markers', package='sim'))

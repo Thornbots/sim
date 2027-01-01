@@ -36,8 +36,9 @@ spec.loader.exec_module(inference)
 
 
 def reference(image, size):
+    net_w, net_h = size
     height, width = image.shape[:2]
-    scale = min(size / width, size / height)
+    scale = min(net_w / width, net_h / height)
     w, h = int(width * scale), int(height * scale)
     x = np.clip((np.arange(w) + 0.5) * width / w - 0.5, 0, width - 1)
     y = np.clip((np.arange(h) + 0.5) * height / h - 0.5, 0, height - 1)
@@ -48,8 +49,8 @@ def reference(image, size):
     top = src[y0[:, None], x0] * (1 - dx) + src[y0[:, None], x1] * dx
     bottom = src[y1[:, None], x0] * (1 - dx) + src[y1[:, None], x1] * dx
     resized = np.rint(top * (1 - dy) + bottom * dy).clip(0, 255)
-    canvas = np.zeros((size, size, 3))
-    ox, oy = (size - w) // 2, (size - h) // 2
+    canvas = np.zeros((net_h, net_w, 3))
+    ox, oy = (net_w - w) // 2, (net_h - h) // 2
     canvas[oy:oy + h, ox:ox + w] = resized
     return canvas.transpose(2, 0, 1)[None] / 255
 
@@ -57,19 +58,20 @@ def reference(image, size):
 class LetterboxTest(unittest.TestCase):
     def test_reference(self):
         rng = np.random.default_rng(123)
-        for h, w, size in [(480, 640, 640), (540, 960, 960), (377, 613, 960)]:
-            with self.subTest(height=h, width=w):
+        for h, w, size in [(480, 640, (640, 640)), (540, 960, (960, 960)),
+                           (540, 960, (960, 544)), (377, 613, (960, 544))]:
+            with self.subTest(height=h, width=w, size=size):
                 image = rng.integers(0, 256, (h, w, 3), dtype=np.uint8)
                 result = inference.letterbox(image, size)
-                self.assertEqual(result.shape, (1, 3, size, size))
+                self.assertEqual(result.shape, (1, 3, size[1], size[0]))
                 self.assertEqual(result.dtype, np.float32)
                 np.testing.assert_allclose(result, reference(image, size), atol=1.01 / 255)
 
     def test_input_shape(self):
-        for size in (640, 960):
+        for width, height in ((640, 640), (960, 544)):
             self.assertEqual(inference.input_size([
-                SimpleNamespace(name='images', shape=[1, 3, size, size])]), size)
-        for shape in ([1, 3, 960, 640], [1, 3, 'dynamic', 'dynamic'], [1, 3, 0, 0]):
+                SimpleNamespace(name='images', shape=[1, 3, height, width])]), (width, height))
+        for shape in ([1, 3, 544, 0], [1, 3, 'dynamic', 'dynamic'], [1, 3, 0, 0]):
             with self.subTest(shape=shape), self.assertRaises(ValueError):
                 inference.input_size([SimpleNamespace(name='images', shape=shape)])
 
@@ -89,10 +91,10 @@ class LetterboxTest(unittest.TestCase):
                             str(BRIDGE / 'src/yolo26_decoder.cpp'),
                             str(BRIDGE / 'src/yolo26_c.cpp'), '-o', str(lib)], check=True)
             session = ort.InferenceSession(str(MODEL), providers=['CPUExecutionProvider'])
-            size = inference.input_size(session.get_inputs())
+            width, height = inference.input_size(session.get_inputs())
             self.assertEqual((session.get_outputs()[0].name, session.get_outputs()[0].shape),
                              ('output0', [1, 300, 18]))
-            tensor = session.run(['output0'], {'images': np.zeros((1, 3, size, size),
+            tensor = session.run(['output0'], {'images': np.zeros((1, 3, height, width),
                                                                   np.float32)})[0]
             decoded = inference.decode_output(ctypes.CDLL(str(lib)), tensor, 0.0)
             self.assertGreater(len(decoded), 0)
