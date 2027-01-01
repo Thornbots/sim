@@ -1,5 +1,5 @@
 // Copyright 2026 Thornbots
-// Licensed under the Apache License, Version 2.0.
+// Licensed under the GNU General Public License, version 3 or later.
 import QtQuick 2.9
 
 Item {

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright 2026 Thornbots
-# Licensed under the Apache License, Version 2.0.
+# Licensed under the GNU General Public License, version 3 or later.
 
 """Record a sim suite's X11 desktop and render it at one sim second per second."""
 import argparse
