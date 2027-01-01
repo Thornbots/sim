@@ -150,7 +150,7 @@ MANAGER_TICK_ACK = '/target_manager/tick_ack'
 AMCL_DELAY_S = 0.05
 MANAGER_FRAME_ACK_PARAMETER = 'state_ack_topic'
 PRODUCER_CHAINS = {
-    # The lag covers /odom and TF past the scan stamp: POSE skips every 100th slot.
+    # The lag covers /odom and TF past the scan stamp.
     'scan': {'period_s': LIDAR_PERIOD_S, 'phase_s': 0.0, 'start_s': SCAN_START_S, 'lag_s': 0.03,
              'follow_acks': True,
              'acks': ['/scan_odom/quality#diagnostic_msgs/msg/DiagnosticArray',
