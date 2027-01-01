@@ -64,13 +64,13 @@
   </link>
   <joint name="wheel_3_spin" type="continuous"><parent link="carrier_3"/><child link="wheel_3"/><origin xyz="0 0 0"/><axis xyz="-1 -2.67949e-08 0"/></joint>
   <link name="armor_0"><visual><origin xyz="-0.011 0 0"/><geometry><box size="0.022 0.141 0.125"/></geometry></visual><collision><origin xyz="-0.011 0 0"/><geometry><box size="0.022 0.141 0.125"/></geometry></collision></link>
-  <joint name="armor_0link" type="fixed"><parent link="root"/><child link="armor_0"/><origin xyz="0.204139959 0.150682952 0.148603392" rpy="0 -0.261799339 0.635864487"/></joint>
+  <joint name="armor_0link" type="fixed"><parent link="root"/><child link="armor_0"/><origin xyz="0.204139959 0.150682952 0.153045700" rpy="0 -0.261799339 0.635864487"/></joint>
   <link name="armor_1"><visual><origin xyz="-0.011 0 0"/><geometry><box size="0.022 0.141 0.125"/></geometry></visual><collision><origin xyz="-0.011 0 0"/><geometry><box size="0.022 0.141 0.125"/></geometry></collision></link>
-  <joint name="armor_1link" type="fixed"><parent link="root"/><child link="armor_1"/><origin xyz="-0.148299431 0.200910863 0.25248797" rpy="0 -0.261797504 2.206660314"/></joint>
+  <joint name="armor_1link" type="fixed"><parent link="root"/><child link="armor_1"/><origin xyz="-0.148299431 0.200910863 0.248045700" rpy="0 -0.261797504 2.206660314"/></joint>
   <link name="armor_2"><visual><origin xyz="-0.011 0 0"/><geometry><box size="0.022 0.141 0.125"/></geometry></visual><collision><origin xyz="-0.011 0 0"/><geometry><box size="0.022 0.141 0.125"/></geometry></collision></link>
-  <joint name="armor_2link" type="fixed"><parent link="root"/><child link="armor_2"/><origin xyz="-0.204139942 -0.150683009 0.148603318" rpy="0 -0.261796504 -2.505724829"/></joint>
+  <joint name="armor_2link" type="fixed"><parent link="root"/><child link="armor_2"/><origin xyz="-0.204139942 -0.150683009 0.153045700" rpy="0 -0.261796504 -2.505724829"/></joint>
   <link name="armor_3"><visual><origin xyz="-0.011 0 0"/><geometry><box size="0.022 0.141 0.125"/></geometry></visual><collision><origin xyz="-0.011 0 0"/><geometry><box size="0.022 0.141 0.125"/></geometry></collision></link>
-  <joint name="armor_3link" type="fixed"><parent link="root"/><child link="armor_3"/><origin xyz="0.148299403 -0.200910883 0.252487973" rpy="0 -0.261799535 -0.934934345"/></joint>
+  <joint name="armor_3link" type="fixed"><parent link="root"/><child link="armor_3"/><origin xyz="0.148299403 -0.200910883 0.248045700" rpy="0 -0.261799535 -0.934934345"/></joint>
   <link name="lidar"/>
   <joint name="lidarlink" type="fixed"><parent link="head"/><child link="lidar"/><origin xyz="-0.105 -0.193326 0.101293" rpy="0 0 0.5907"/></joint>
   <link name="camera"/>
