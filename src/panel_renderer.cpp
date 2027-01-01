@@ -23,10 +23,14 @@
 #include <random>
 #include <stdexcept>
 
+#include "sim/led_panel.hpp"
+#include "sim/normal_noise_model.hpp"
+
 namespace sim {
 namespace {
-constexpr double kHalfSpacing = 0.0629;
-constexpr double kHalfLength = 0.030;
+// yolo26s_26_midseason v6 labels both faces at the old bar ends.
+constexpr double kHalfSpacing = kNormalBarSpacingM / 2;
+constexpr double kHalfLength = kNormalBarLengthM / 2;
 constexpr double kHalfWidth = 0.005;
 constexpr double kFaceHalfWidth = (0.1258 - 0.012) / 2;
 constexpr double kFaceHalfHeight = 0.115 / 2;
@@ -38,19 +42,34 @@ constexpr std::array<std::array<unsigned char, 7>, 4> kGlyphs{{
   {{15, 16, 16, 14, 1, 1, 30}}
 }};
 
-bool glyph(double x, double y, int kind, bool dots)
+bool glyph(double x, double y, int kind)
 {
   const double gx = (x / (2 * kFaceHalfWidth) + 0.5) * 9 - 2;
   const double gy = (0.5 - y / (2 * kFaceHalfHeight)) * 11 - 2;
   const int col = static_cast<int>(std::floor(gx));
   const int row = static_cast<int>(std::floor(gy));
-  if (col < 0 || col >= 5 || row < 0 || row >= 7 ||
-    !(kGlyphs[kind][row] & (1 << (4 - col))))
-  {
-    return false;
+  return col >= 0 && col < 5 && row >= 0 && row < 7 &&
+         (kGlyphs[kind][row] & (1 << (4 - col)));
+}
+
+// 0 to 1 at x, y from the window's centre. pixel_m is a pixel's width on the panel: far LEDs blur together.
+double led_light(double x, double y, int kind, double pixel_m)
+{
+  const auto & pattern = led_panel::pattern("1437"[kind]);
+  const double x_mm = x * 1000, y_mm = y * 1000;
+  const double sigma = std::max(1.5, pixel_m * 500);
+  const int col = static_cast<int>(std::lround(x_mm / led_panel::kPitchMm + (led_panel::kCols - 1) / 2.0));
+  const int row = static_cast<int>(std::lround((led_panel::kRows - 1) / 2.0 - y_mm / led_panel::kPitchMm));
+  double light = 0.0;
+  for (int r = std::max(0, row - 2); r <= std::min(led_panel::kRows - 1, row + 2); ++r) {
+    for (int c = std::max(0, col - 2); c <= std::min(led_panel::kCols - 1, col + 2); ++c) {
+      if (!led_panel::lit(pattern, c, r)) {continue;}
+      const auto at = led_panel::position(c, r);
+      const double d = std::hypot(x_mm - at.x_mm, y_mm - at.y_mm) / sigma;
+      light += std::exp(-d * d / 2);
+    }
   }
-  if (!dots) {return true;}
-  return std::hypot(gx - col - 0.5, gy - row - 0.5) <= 0.34;
+  return std::min(light, 1.0);
 }
 
 std::uint8_t channel(double value)
@@ -106,11 +125,17 @@ PanelImage render_panels(const PanelCamera & camera, const std::vector<RenderPan
   std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
     return panels[a].T_cam_panel.translation().z() > panels[b].T_cam_panel.translation().z();
   });
-  const std::array<Eigen::Vector3d, 4> corners{{
-    {-kHalfSpacing, kHalfLength, 0.008}, {kHalfSpacing, kHalfLength, 0.008},
-    {kHalfSpacing, -kHalfLength, 0.008}, {-kHalfSpacing, -kHalfLength, 0.008}}};
   for (const auto index : order) {
     const auto & panel = panels[index];
+    const bool led = panel.face == PanelFace::DotMatrix;
+    const double corner_z = led ? 0.002 : 0.008;
+    const std::array<Eigen::Vector3d, 4> corners{{
+      {-kHalfSpacing, kHalfLength, corner_z}, {kHalfSpacing, kHalfLength, corner_z},
+      {kHalfSpacing, -kHalfLength, corner_z}, {-kHalfSpacing, -kHalfLength, corner_z}}};
+    const double face_half_width = led ? led_panel::kWindowWidthMm / 2000 : kFaceHalfWidth;
+    const double face_half_height = led ? led_panel::kWindowHeightMm / 2000 : kFaceHalfHeight;
+    const std::array<double, 3> color = panel.class_id < 4 ?
+      std::array<double, 3>{40, 120, 255} : std::array<double, 3>{255, 40, 40};
     if (panel.class_id < 0 || panel.class_id > 7 ||
       !panel.T_cam_panel.matrix().allFinite()) {continue;}
     const Eigen::Vector3d normal = panel.T_cam_panel.linear().col(2);
@@ -163,13 +188,13 @@ PanelImage render_panels(const PanelCamera & camera, const std::vector<RenderPan
         if (face_z <= 0 || bar_z <= 0) {continue;}
         const Eigen::Vector3d f = inverse * (face_z * ray);
         const Eigen::Vector3d b = inverse * (bar_z * ray);
-        const bool face = std::abs(f.x()) <= kFaceHalfWidth &&
-          std::abs(f.y()) <= kFaceHalfHeight;
+        const bool face = std::abs(f.x()) <= face_half_width &&
+          std::abs(f.y()) <= face_half_height;
         const double dx = std::max(0.0, std::abs(std::abs(b.x()) - kHalfSpacing) - kHalfWidth);
         const double dy = std::max(0.0, std::abs(b.y()) - kHalfLength);
         const double distance = std::hypot(dx, dy);
-        const bool bar = distance == 0;
-        const bool glow = distance < 0.014;
+        const bool bar = !led && distance == 0;
+        const bool glow = !led && distance < 0.014;
         const double body_z = (normal.dot(origin) - 0.04) / denom;
         const Eigen::Vector3d body_point = inverse * (body_z * ray);
         const bool body = body_z > 0 && std::abs(body_point.x()) <= 0.23 &&
@@ -186,9 +211,11 @@ PanelImage render_panels(const PanelCamera & camera, const std::vector<RenderPan
           image.rgb8[rgb + 1] = channel(value * 1.05);
           image.rgb8[rgb + 2] = channel(value * 1.15);
         }
-        if (face) {
-          const bool lit = glyph(f.x(), f.y(), panel.class_id % 4,
-            panel.face == PanelFace::DotMatrix);
+        if (face && led) {
+          const double light = led_light(f.x(), f.y(), panel.class_id % 4, face_z / camera.fx);
+          for (int c = 0; c < 3; ++c) {image.rgb8[rgb + c] = channel(6 + light * color[c]);}
+        } else if (face) {
+          const bool lit = glyph(f.x(), f.y(), panel.class_id % 4);
           const double value = lit ? 225 : 17;
           image.rgb8[rgb] = channel(value);
           image.rgb8[rgb + 1] = channel(value);
@@ -196,8 +223,6 @@ PanelImage render_panels(const PanelCamera & camera, const std::vector<RenderPan
         }
         if (glow) {
           const double strength = bar ? 1.0 : 0.65 * std::exp(-distance / 0.004);
-          const std::array<double, 3> color = panel.class_id < 4 ?
-            std::array<double, 3>{40, 120, 255} : std::array<double, 3>{255, 40, 40};
           for (int c = 0; c < 3; ++c) {
             image.rgb8[rgb + c] = channel((bar ? 0 : image.rgb8[rgb + c]) + strength * color[c]);
           }

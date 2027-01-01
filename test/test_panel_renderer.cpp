@@ -13,6 +13,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+#include "sim/led_panel.hpp"
+#include "sim/normal_noise_model.hpp"
 #include "sim/panel_renderer.hpp"
 
 #include <array>
@@ -20,6 +22,7 @@
 #include <cstdint>
 #include <fstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -79,19 +82,27 @@ void write_png(const std::string & path, const sim::PanelImage & image)
 TEST(PanelRenderer, ProjectionColourAndDepth)
 {
   const sim::PanelCamera camera;
-  for (int id : {0, 4}) {
-    const auto p = panel(id, 1.0, 0.2);
+  const double w = sim::kNormalBarSpacingM / 2, h = sim::kNormalBarLengthM / 2;
+  for (const auto & [id, face] : {
+      std::pair{0, sim::PanelFace::Sticker}, std::pair{4, sim::PanelFace::Sticker},
+      std::pair{0, sim::PanelFace::DotMatrix}, std::pair{4, sim::PanelFace::DotMatrix}})
+  {
+    const bool led = face == sim::PanelFace::DotMatrix;
+    const double z = led ? 0.002 : 0.008;
+    auto p = panel(id, 1.0, 0.2);
+    p.face = face;
     const auto image = sim::render_panels(camera, {p}, 7);
     ASSERT_TRUE(image.panels[0].visible);
     const std::array<Eigen::Vector3d, 4> corners{{
-      {-0.0629, 0.030, 0.008}, {0.0629, 0.030, 0.008},
-      {0.0629, -0.030, 0.008}, {-0.0629, -0.030, 0.008}}};
+      {-w, h, z}, {w, h, z}, {w, -h, z}, {-w, -h, z}}};
     for (std::size_t i = 0; i < corners.size(); ++i) {
       const Eigen::Vector3d q = p.T_cam_panel * corners[i];
       EXPECT_NEAR(image.panels[0].keypoints[i].x(), camera.fx * q.x() / q.z() + camera.cx, 1e-6);
       EXPECT_NEAR(image.panels[0].keypoints[i].y(), camera.fy * q.y() / q.z() + camera.cy, 1e-6);
     }
-    const Eigen::Vector3d bar = p.T_cam_panel * Eigen::Vector3d(0.0629, 0, 0.008);
+    const auto edge = sim::led_panel::position(sim::led_panel::kCols - 1, 7);
+    const Eigen::Vector3d bar = p.T_cam_panel *
+      (led ? Eigen::Vector3d(edge.x_mm / 1000, edge.y_mm / 1000, z) : Eigen::Vector3d(w, 0, z));
     const int u = static_cast<int>(camera.fx * bar.x() / bar.z() + camera.cx);
     const int v = static_cast<int>(camera.fy * bar.y() / bar.z() + camera.cy);
     const auto pixel = (v * image.width + u) * 3;
@@ -104,6 +115,32 @@ TEST(PanelRenderer, ProjectionColourAndDepth)
     const auto normal = p.T_cam_panel.linear().col(2).eval();
     const double depth = (normal.dot(p.T_cam_panel.translation()) + 0.002) / normal.dot(ray);
     EXPECT_NEAR(image.depth_mm[y * image.width + x], depth * 1000, 1.0);
+  }
+}
+
+TEST(PanelRenderer, LedFaceShowsTheModelsNumbers)
+{
+  namespace led = sim::led_panel;
+  const sim::PanelCamera camera;
+  for (int id = 0; id < 8; ++id) {
+    auto p = panel(id, 0.25);
+    p.face = sim::PanelFace::DotMatrix;
+    const auto image = sim::render_panels(camera, {p}, 7);
+    const auto & pattern = led::pattern("1437"[id % 4]);
+    for (int row = 0; row < led::kRows; ++row) {
+      for (int col = 0; col < led::kCols; ++col) {
+        const auto at = led::position(col, row);
+        const Eigen::Vector3d q = p.T_cam_panel * Eigen::Vector3d(at.x_mm / 1000, at.y_mm / 1000, 0.002);
+        const int u = static_cast<int>(camera.fx * q.x() / q.z() + camera.cx);
+        const int v = static_cast<int>(camera.fy * q.y() / q.z() + camera.cy);
+        const int value = image.rgb8.at((v * image.width + u) * 3 + (id < 4 ? 2 : 0));
+        if (led::lit(pattern, col, row)) {
+          EXPECT_GT(value, 200) << id << " at " << col << ", " << row;
+        } else {
+          EXPECT_LT(value, 40) << id << " at " << col << ", " << row;
+        }
+      }
+    }
   }
 }
 
