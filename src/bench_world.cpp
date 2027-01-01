@@ -54,6 +54,7 @@
 #include "std_msgs/msg/header.hpp"
 #include "std_srvs/srv/set_bool.hpp"
 #include "visualization_msgs/msg/marker_array.hpp"
+#include "sim/cv_head_aim_core.hpp"
 #include "sim/normal_noise_model.hpp"
 #ifdef SIM_HAVE_PLATE_POSE
 #include "sim/plate_normal.hpp"
@@ -72,7 +73,9 @@ using visualization_msgs::msg::MarkerArray;
 const Vector3d kHeadlinkOrigin(0, 0, 0.267503694);
 const Vector3d kHeadpitchOrigin(0, 0, 0.136);
 const Vector3d kCameraOrigin(0.095699877, 0.0325, 0.055000043);
-const Vector3d kMuzzleOrigin(0.1729764, 0.00190269, 0);
+const Vector3d kMuzzleOrigin(
+  sim::cv_head_aim::kMuzzlelinkOriginX, sim::cv_head_aim::kMuzzlelinkOriginY,
+  sim::cv_head_aim::kMuzzlelinkOriginZ);
 constexpr double kPitchLimit = 0.6;  // rad
 constexpr double kPanelWidth = 0.141;
 constexpr double kPanelHeight = 0.125;

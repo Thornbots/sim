@@ -221,7 +221,7 @@ TEST(UrdfConstants, HeadAimCore) {
        j.at("headpitch").xyz);
   same({core::kMuzzlelinkOriginX, core::kMuzzlelinkOriginY,
         core::kMuzzlelinkOriginZ},
-       j.at("muzzlelink").xyz);
+       joints(sim_dir / "urdf/sentry_v2.urdf.xacro").at("muzzlelink").xyz);
   for (const auto &n : {"headlink", "headpitch", "muzzlelink"})
     same(j.at(n).rpy, {0, 0, 0});
 }
@@ -240,18 +240,26 @@ TEST(UrdfConstants, EmulatorFK) {
 }
 TEST(UrdfConstants, SimModel) {
   auto ref = joints(reference()),
-       actual = joints(sim_dir / "urdf/sentry_v2/sentry_v2.urdf"),
-       wrapper = joints(sim_dir / "urdf/sentry_v2.urdf.xacro");
-  actual["muzzlelink"] = wrapper.at("muzzlelink");
+       actual = joints(sim_dir / "urdf/sentry_v2/sentry_v2.urdf");
   same(actual.at("fastened_2").xyz, {0, 0, 0});
   same(actual.at("fastened_2").rpy, {0, 0, 0});
-  for (const auto &n : {"headlink", "headpitch", "lidarlink", "cameralink", "muzzlelink"}) {
+  for (const auto &n : {"headlink", "headpitch", "lidarlink", "cameralink"}) {
     same(ref.at(n).xyz, actual.at(n).xyz);
     same(ref.at(n).rpy, actual.at(n).rpy);
     ASSERT_EQ(ref.at(n).axis.has_value(), actual.at(n).axis.has_value());
     if (ref.at(n).axis)
       same(*ref.at(n).axis, *actual.at(n).axis);
   }
+}
+// TODO: thornbots_pkg's URDF still puts the muzzle on the pitch axis.
+TEST(UrdfConstants, MuzzleMatchesTheFirmwareBore) {
+  std::ifstream in(sim_dir.parent_path() /
+                   "firmware/MCBV3/MCB-project/src/subsystems/jetson/Ballistics.hpp");
+  if (!in) GTEST_SKIP() << "no firmware checkout";
+  const std::string source((std::istreambuf_iterator<char>(in)), {});
+  std::smatch m;
+  ASSERT_TRUE(std::regex_search(source, m, std::regex("bore_forward = ([0-9.]+)f")));
+  EXPECT_NEAR(sim::cv_head_aim::kMuzzlelinkOriginX, std::stod(m[1]), 1e-3);
 }
 TEST(UrdfConstants, YawCounterclockwise) {
   auto j = joints(reference());

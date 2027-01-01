@@ -174,7 +174,7 @@
   <joint name="muzzlelink" type="fixed">
     <parent link="head_pitch"/>
     <child link="muzzle"/>
-    <origin xyz="0 0.00190269 0" rpy="0 0 0"/>
+    <origin xyz="0.1729764 0.00190269 0" rpy="0 0 0"/>
   </joint>
 
   <xacro:unless value="$(arg opponent)">
