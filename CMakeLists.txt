@@ -579,8 +579,16 @@ if(BUILD_TESTING)
   target_link_libraries(test_uart_relay mcb_protocol util)
   ament_add_gtest(test_uart_wire test/cpp/test_uart_wire.cpp)
   target_include_directories(test_uart_wire PRIVATE include)
+  ament_add_gtest(test_head_pitch_limits test/cpp/test_head_pitch_limits.cpp TIMEOUT 120)
+  add_dependencies(test_head_pitch_limits gz_server)
+  target_include_directories(test_head_pitch_limits PRIVATE include)
+  target_compile_definitions(test_head_pitch_limits PRIVATE
+    SIM_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}" SIM_GZ_SERVER="$<TARGET_FILE:gz_server>")
+  target_link_libraries(test_head_pitch_limits suite_support Eigen3::Eigen
+    gz-transport::core gz-msgs::core)
   ament_add_gtest(test_mcb_motor test/cpp/test_mcb_motor.cpp)
   target_include_directories(test_mcb_motor PRIVATE include)
+  target_link_libraries(test_mcb_motor Eigen3::Eigen)
   set(MCB_GIMBAL_CONSTANTS
     "${CMAKE_CURRENT_SOURCE_DIR}/../firmware/MCBV3/MCB-project/src/subsystems/gimbal/GimbalSubsystemConstants.hpp")
   if(EXISTS "${MCB_GIMBAL_CONSTANTS}")

@@ -24,8 +24,8 @@
 namespace
 {
 
-constexpr double kHeadpitchLower = -0.6;
-constexpr double kHeadpitchUpper = 0.6;
+using sim::cv_head_aim::kPitchLower;
+using sim::cv_head_aim::kPitchUpper;
 
 Eigen::Vector3d to_frame(
   const geometry_msgs::msg::Transform & transform, const Eigen::Vector3d & point)
@@ -137,7 +137,7 @@ private:
     const Eigen::Vector3d aim_root = to_frame(
       tf.transform, Eigen::Vector3d(target.point.x, target.point.y, target.point.z));
     auto [target_yaw, target_pitch] = sim::cv_head_aim::solve_head_angles(aim_root);
-    target_pitch = std::max(kHeadpitchLower, std::min(kHeadpitchUpper, target_pitch));
+    target_pitch = std::max(kPitchLower, std::min(kPitchUpper, target_pitch));
 
     const double error_yaw = sim::cv_head_aim::wrap_to_pi(
       target_yaw - root_yaw_ - head_yaw_);
@@ -148,7 +148,7 @@ private:
       -max_pitch_step_, std::min(max_pitch_step_, gain_ * error_pitch));
     const double new_yaw = head_yaw_ + step_yaw;
     const double new_pitch = std::max(
-      kHeadpitchLower, std::min(kHeadpitchUpper, head_pitch_ + step_pitch));
+      kPitchLower, std::min(kPitchUpper, head_pitch_ + step_pitch));
 
     std_msgs::msg::Float64 pan;
     pan.data = new_yaw;

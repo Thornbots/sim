@@ -35,7 +35,7 @@ std::pair<Vector3d, Vector3d> muzzle_pose(double theta_y, double theta_p)
   const Vector3d p_pitch = p_head + r_head * Vector3d(0, 0, 0.136);
   const Eigen::Matrix3d r_pitch = r_head *
     Eigen::AngleAxisd(theta_p, Vector3d::UnitY()).toRotationMatrix();
-  const Vector3d p_muzzle = p_pitch + r_pitch * Vector3d(0, 0.00190269, 0);
+  const Vector3d p_muzzle = p_pitch + r_pitch * Vector3d(0.1729764, 0.00190269, 0);
   return {p_muzzle, r_pitch * Vector3d::UnitX()};
 }
 
@@ -47,12 +47,15 @@ TEST(CvHeadAim, MuzzleConstantsMatchIndependentFk)
     for (double theta_p : {0.0, 0.5}) {
       const auto [pos, direction] = muzzle_pose(theta_y, theta_p);
       (void)direction;
-      EXPECT_NEAR(pos.z(), sim::cv_head_aim::kMuzzleZ, 1e-12);
+      EXPECT_NEAR(
+        pos.z(),
+        sim::cv_head_aim::kPivotZ - sim::cv_head_aim::kMuzzlelinkOriginX * std::sin(theta_p), 1e-12);
     }
   }
   const auto [pos, direction] = muzzle_pose(0.0, 0.0);
   (void)direction;
-  EXPECT_NEAR(pos.y(), sim::cv_head_aim::kMuzzleY, 1e-12);
+  EXPECT_NEAR(pos.x(), sim::cv_head_aim::kMuzzlelinkOriginX, 1e-12);
+  EXPECT_NEAR(pos.y(), sim::cv_head_aim::kBoreY, 1e-12);
 }
 
 TEST(CvHeadAim, RandomAnglesRoundTrip)
@@ -92,7 +95,7 @@ TEST(CvHeadAim, TargetLevelWithRootIsAimedDownward)
   const auto [yaw, pitch] = sim::cv_head_aim::solve_head_angles(Vector3d(5.0, 0.0, 0.0));
   (void)yaw;
   EXPECT_GT(pitch, 0.0);
-  EXPECT_NEAR(pitch, std::atan2(sim::cv_head_aim::kMuzzleZ, 5.0), 2e-3);
+  EXPECT_NEAR(pitch, std::atan2(sim::cv_head_aim::kPivotZ, 5.0), 2e-3);
 }
 
 TEST(CvHeadAim, LateralMuzzleOffsetShiftsAzimuth)
@@ -100,5 +103,5 @@ TEST(CvHeadAim, LateralMuzzleOffsetShiftsAzimuth)
   const auto [yaw, pitch] = sim::cv_head_aim::solve_head_angles(Vector3d(5.0, 0.0, 0.0));
   (void)pitch;
   EXPECT_GT(std::abs(yaw), 1e-4);
-  EXPECT_NEAR(yaw, -std::asin(sim::cv_head_aim::kMuzzleY / 5.0), 1e-4);
+  EXPECT_NEAR(yaw, -std::asin(sim::cv_head_aim::kBoreY / 5.0), 1e-4);
 }

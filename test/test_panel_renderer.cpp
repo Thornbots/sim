@@ -123,6 +123,32 @@ TEST(PanelRenderer, RuntimeDimensions)
   EXPECT_TRUE(image.panels[0].visible);
 }
 
+TEST(PanelRenderer, DotMatrixDrawsOneFourThreeSeven)
+{
+  const std::array<std::array<std::string, 7>, 4> digits{{
+    {"..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."},
+    {"...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."},
+    {"####.", "....#", "....#", ".###.", "....#", "....#", "####."},
+    {"#####", "....#", "...#.", "..#..", ".#...", ".#...", ".#..."}}};
+  const sim::PanelCamera camera;
+  for (int id = 0; id < 8; ++id) {
+    auto p = panel(id, 0.5);
+    p.face = sim::PanelFace::DotMatrix;
+    const auto image = sim::render_panels(camera, {p}, 7);
+    for (int row = 0; row < 7; ++row) {
+      std::string drawn;
+      for (int col = 0; col < 5; ++col) {
+        const Eigen::Vector3d q = p.T_cam_panel * Eigen::Vector3d(
+          ((col + 2.5) / 9 - 0.5) * 0.1138, (0.5 - (row + 2.5) / 11) * 0.115, -0.002);
+        const int u = static_cast<int>(camera.fx * q.x() / q.z() + camera.cx);
+        const int v = static_cast<int>(camera.fy * q.y() / q.z() + camera.cy);
+        drawn += image.rgb8[(v * image.width + u) * 3 + 1] > 120 ? '#' : '.';
+      }
+      EXPECT_EQ(drawn, digits[id % 4][row]) << "class " << id << " row " << row;
+    }
+  }
+}
+
 TEST(PanelRenderer, SeedAndExamples)
 {
   const sim::PanelCamera camera;
