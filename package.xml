@@ -5,7 +5,7 @@
   <version>0.1.0</version>
   <description>Launches gz sim (Gazebo Harmonic) with the default field world (ARCC Season 2 3v3) and spawns the sentry robot from URDF/xacro.</description>
   <maintainer email="baptisbc@RHIT.edu">Thornbots</maintainer>
-  <license>Apache-2.0</license>
+  <license>GPL-3.0-or-later</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
   <buildtool_depend>ament_cmake_python</buildtool_depend>
