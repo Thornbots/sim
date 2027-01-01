@@ -22,25 +22,27 @@ import numpy as np
 
 
 def letterbox(image, size):
+    net_w, net_h = size
     height, width = image.shape[:2]
-    scale = min(size / width, size / height)
+    scale = min(net_w / width, net_h / height)
     # Must match the encoder's truncation and centred padding (roi_depth_node.cpp).
     w, h = int(width * scale), int(height * scale)
     resized = cv2.resize(image, (w, h), interpolation=cv2.INTER_LINEAR)
-    padded = np.zeros((size, size, 3), dtype=np.uint8)
-    x, y = (size - w) // 2, (size - h) // 2
+    padded = np.zeros((net_h, net_w, 3), dtype=np.uint8)
+    x, y = (net_w - w) // 2, (net_h - h) // 2
     padded[y:y + h, x:x + w] = resized
     return np.ascontiguousarray(padded.transpose(2, 0, 1)[None], dtype=np.float32) / 255.0
 
 
 def input_size(inputs):
+    """Return the model's (width, height)."""
     if len(inputs) != 1 or inputs[0].name != 'images':
         raise ValueError('model must have one input named images')
     shape = inputs[0].shape
     if (len(shape) != 4 or shape[:2] != [1, 3] or
-            not isinstance(shape[2], int) or shape[2] <= 0 or shape[2] != shape[3]):
-        raise ValueError('model input images must have fixed shape [1,3,N,N]')
-    return shape[2]
+            not all(isinstance(n, int) and n > 0 for n in shape[2:])):
+        raise ValueError('model input images must have fixed shape [1,3,height,width]')
+    return shape[3], shape[2]
 
 
 def decode_output(library, tensor, threshold):

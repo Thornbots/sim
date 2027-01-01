@@ -13,6 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+#include "sim/normal_noise_model.hpp"
 #include "sim/panel_renderer.hpp"
 
 #include <algorithm>
@@ -25,8 +26,8 @@
 
 namespace sim {
 namespace {
-constexpr double kHalfSpacing = 0.0629;
-constexpr double kHalfLength = 0.030;
+constexpr double kHalfSpacing = kNormalBarSpacingM / 2;
+constexpr double kHalfLength = kNormalBarLengthM / 2;
 constexpr double kHalfWidth = 0.005;
 constexpr double kFaceHalfWidth = (0.1258 - 0.012) / 2;
 constexpr double kFaceHalfHeight = 0.115 / 2;

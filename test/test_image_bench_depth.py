@@ -23,7 +23,7 @@ import rclpy
 from sensor_msgs.msg import CameraInfo, Image
 import yaml
 
-WIDTH, HEIGHT, NETWORK = 960, 540, 960
+WIDTH, HEIGHT = 960, 540
 
 
 def _bench_params():
@@ -32,7 +32,7 @@ def _bench_params():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.roi_depth_params(
-        {'image_width': str(WIDTH), 'image_height': str(HEIGHT)}, NETWORK)
+        {'image_width': str(WIDTH), 'image_height': str(HEIGHT)}, 960, 544)
 
 
 def test_depth_node_answers_a_bench_frame(tmp_path):
