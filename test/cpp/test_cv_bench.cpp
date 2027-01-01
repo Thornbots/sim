@@ -142,8 +142,8 @@ double shot(double right = 0, double up = 0) {
 }
 TEST(ShotFace, Center) { EXPECT_DOUBLE_EQ(shot(), 0); }
 TEST(ShotFace, WidthNotCircle) {
-  EXPECT_DOUBLE_EQ(shot(.066), 0);
-  EXPECT_NEAR(shot(.070), .070 - cb::kPanelWidth / 2, 1e-12);
+  EXPECT_DOUBLE_EQ(shot(.069), 0);
+  EXPECT_NEAR(shot(.073), .073 - cb::kPanelWidth / 2, 1e-12);
 }
 TEST(ShotFace, CantHeight) {
   double top = cb::kPanelHeight / 2 * std::cos(15 * cb::kPi / 180);

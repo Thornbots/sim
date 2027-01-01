@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -25,6 +26,7 @@
 #include <string>
 #include <vector>
 
+#include "sim/led_panel.hpp"
 #include "sim/process.hpp"
 
 namespace
@@ -90,8 +92,8 @@ TEST(TeamLook, AddsOnlyVisualOnlyLinksOnFixedJoints)
     for (const std::string team : {"red", "blue"}) {
       const auto dressed = physics(xacro({"opponent:=" + opponent, "team:=" + team}));
       EXPECT_EQ(dressed.links, plain.links) << team << " opponent " << opponent;
-      // 8 armor strips, the indicator bar, 10 HP segments and 2 auxiliary lights
-      EXPECT_EQ(dressed.visual_only.size(), plain.visual_only.size() + 21u);
+      // 4 LED faces, the indicator bar, 10 HP segments and 2 auxiliary lights
+      EXPECT_EQ(dressed.visual_only.size(), plain.visual_only.size() + 17u);
       for (const auto & name : dressed.visual_only) {
         EXPECT_NE(name.rfind("armor_", 0), 0u) << name;
       }
@@ -106,16 +108,18 @@ TEST(TeamLook, AddsOnlyVisualOnlyLinksOnFixedJoints)
   }
 }
 
-TEST(TeamLook, ArmorFacesShowTheStickerAndLightsShowTheTeam)
+TEST(TeamLook, ArmorFacesShowTheNumberInTheTeamColour)
 {
   const auto red = xacro({"team:=red"});
-  EXPECT_NE(red.find("textures/armor_face_sentry.png"), std::string::npos);
-  EXPECT_NE(xacro({"team:=red", "role:=standard"}).find("textures/armor_face_standard.png"),
+  EXPECT_NE(red.find("textures/armor_face_red_sentry.png"), std::string::npos);
+  EXPECT_NE(xacro({"team:=red", "role:=standard"}).find("textures/armor_face_red_standard.png"),
     std::string::npos);
   EXPECT_THROW(xacro({"team:=red", "role:=hero"}), std::runtime_error);
   EXPECT_NE(red.find("0.92 0.16 0.16"), std::string::npos);
   EXPECT_EQ(red.find("0.16 0.47 1.0"), std::string::npos);
   const auto blue = xacro({"team:=blue"});
+  EXPECT_NE(blue.find("textures/armor_face_blue_sentry.png"), std::string::npos);
+  EXPECT_EQ(blue.find("armor_face_red"), std::string::npos);
   EXPECT_NE(blue.find("0.16 0.47 1.0"), std::string::npos);
   EXPECT_EQ(blue.find("0.92 0.16 0.16"), std::string::npos);
   EXPECT_EQ(xacro({}).find("armor_face"), std::string::npos);
@@ -124,7 +128,7 @@ TEST(TeamLook, ArmorFacesShowTheStickerAndLightsShowTheTeam)
 
 TEST(TeamLook, ArmorFaceTexturesAreBuilt)
 {
-  for (const std::string role : {"sentry", "standard"}) {
+  for (const std::string role : {"red_sentry", "red_standard", "blue_sentry", "blue_standard"}) {
     std::ifstream png(std::string(SIM_TEXTURE_DIR) + "/armor_face_" + role + ".png",
       std::ios::binary);
     std::string header(24, '\0');
@@ -136,8 +140,8 @@ TEST(TeamLook, ArmorFaceTexturesAreBuilt)
                (static_cast<unsigned>(static_cast<unsigned char>(header[at + 2])) << 8) |
                static_cast<unsigned>(static_cast<unsigned char>(header[at + 3]));
       };
-    EXPECT_EQ(be32(16), 270u);
-    EXPECT_EQ(be32(20), 250u);
+    EXPECT_EQ(be32(16), 461u);
+    EXPECT_EQ(be32(20), 401u);
   }
 }
 
@@ -171,24 +175,32 @@ TEST(TeamLook, LightIndicatorIsFixedToTheRearChassis)
   EXPECT_EQ(lights, 13);
 }
 
-TEST(TeamLook, ArmorFaceTextureFallsBackToDigitWhenIconIsMissing)
+TEST(TeamLook, ArmorFaceTextureRejectsANumberWithoutAPattern)
 {
-  const std::string out = "/tmp/test_armor_face_fallback.png";
+  const std::string out = "/tmp/test_armor_face_2.png";
   std::remove(out.c_str());
-  const std::string log = sim::capture(
-    {SIM_ARMOR_FACE_TEXTURE, "/nonexistent/armor_icon.png", "7", out}, 30.0);
-  EXPECT_NE(log.find("drawing robot number 7"), std::string::npos);
-  std::ifstream png(out, std::ios::binary);
-  std::string header(24, '\0');
-  ASSERT_TRUE(png.read(header.data(), 24));
-  std::remove(out.c_str());
-  EXPECT_EQ(header.substr(1, 3), "PNG");
-  const auto be32 = [&](size_t at) {
-      return (static_cast<unsigned>(static_cast<unsigned char>(header[at])) << 24) |
-             (static_cast<unsigned>(static_cast<unsigned char>(header[at + 1])) << 16) |
-             (static_cast<unsigned>(static_cast<unsigned char>(header[at + 2])) << 8) |
-             static_cast<unsigned>(static_cast<unsigned char>(header[at + 3]));
-    };
-  EXPECT_EQ(be32(16), 270u);
-  EXPECT_EQ(be32(20), 250u);
+  const std::string command = std::string(SIM_ARMOR_FACE_TEXTURE) + " red 2 " + out + " 2>/dev/null";
+  EXPECT_NE(std::system(command.c_str()), 0);
+  EXPECT_FALSE(std::ifstream(out).good());
+}
+
+TEST(LedPanel, TheKeypointLedsMatchTheModel)
+{
+  namespace led = sim::led_panel;
+  const auto top_left = led::position(0, 1), bottom_right = led::position(17, 14);
+  EXPECT_NEAR(bottom_right.x_mm - top_left.x_mm, 109.31, 1e-9);
+  EXPECT_NEAR(top_left.y_mm - bottom_right.y_mm, 83.59, 1e-9);
+}
+
+TEST(LedPanel, LitCountsPerNumber)
+{
+  namespace led = sim::led_panel;
+  for (const auto & [number, count] : std::map<char, int>{{'1', 108}, {'3', 118}, {'4', 124}, {'7', 115}}) {
+    int lit = 0;
+    for (int row = 0; row < led::kRows; ++row) {
+      for (int col = 0; col < led::kCols; ++col) {lit += led::lit(led::pattern(number), col, row);}
+    }
+    EXPECT_EQ(lit, count) << number;
+  }
+  EXPECT_THROW(led::pattern('2'), std::invalid_argument);
 }

@@ -43,7 +43,7 @@ constexpr double kShotPitchDownBias = 0.024;
 constexpr double kGhostHullScale = 0.65;
 constexpr double kStepS = 0.01;
 constexpr double kFlightS = 0.5;
-constexpr double kPanelWidth = 0.135;
+constexpr double kPanelWidth = 0.141;
 constexpr double kPanelHeight = 0.125;
 
 Eigen::Matrix4d pose_matrix(

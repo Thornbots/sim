@@ -73,7 +73,7 @@ const Vector3d kHeadpitchOrigin(0, 0, 0.136);
 const Vector3d kCameraOrigin(0.095699877, 0.0325, 0.055000043);
 const Vector3d kMuzzleOrigin(0.1729764, 0.00190269, 0);
 constexpr double kPitchLimit = 0.6;  // rad
-constexpr double kPanelWidth = 0.135;
+constexpr double kPanelWidth = 0.141;
 constexpr double kPanelHeight = 0.125;
 const double kPanelNormalFromUp = 75.0 * M_PI / 180.0;
 constexpr double kShooterCmdHz = 20.0;

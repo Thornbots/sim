@@ -89,8 +89,8 @@ std::optional<int> panel_index(std::string_view name, std::string_view prefix)
 
 std::optional<int> panel_index(const gz::msgs::Link & link, const gz::msgs::Visual & visual)
 {
-  // Fixed-joint reduction can put the strip's original name inside an armor visual name.
-  for (const auto prefix : {"light_strip_", "armor_"}) {
+  // Fixed-joint reduction can put the LED face's original name inside an armor visual name.
+  for (const auto prefix : {"led_face_", "armor_"}) {
     if (const auto index = panel_index(visual.name(), prefix)) {return index;}
     if (const auto index = panel_index(link.name(), prefix)) {return index;}
   }

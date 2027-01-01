@@ -7,5 +7,5 @@ Series Robot Building Specifications V1.3.0, © 2026 DJI. [Official Chinese edit
 - `rm2026_fig3_standard_3.png`: Appendix Figure 3, Standard (infantry) armor sticker No. 3, page 104.
 
 Rendered at 300 dpi, cropped to the white mark, brightness used as alpha,
-padded square. They approximate the armor faces and referee HUD badges of the
-[team look](../../../README.md#team-look).
+padded square. They are the referee HUD badges; the armor faces
+are drawn from `include/sim/led_panel.hpp`.
