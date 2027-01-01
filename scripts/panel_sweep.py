@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright 2026 Thornbots
-# Licensed under the Apache License, Version 2.0.
+# Licensed under the GNU General Public License, version 3 or later.
 """Score panel_sweep's RGB stream with the bench encoder and robot decoder."""
 import argparse
 import ctypes
