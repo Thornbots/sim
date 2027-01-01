@@ -1,5 +1,5 @@
 // Copyright 2026 Thornbots
-// Licensed under the Apache License, Version 2.0.
+// Licensed under the GNU General Public License, version 3 or later.
 
 // nav2's set_initial_pose is lost if sent before the navigation TF exists, so repeat
 // /initialpose until AMCL answers.

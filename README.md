@@ -157,3 +157,7 @@ With a gz window, launcher exits draw balls and credited hits blink the panel
 - Lockstep stages read TF 0.05 s before the tick; 0.1 s breaks the parked p95 bound.
 - Keep the lidar's symmetric ±π endpoints; rf2o refuses a 0-2π grid.
 - Keep approach firing off until every route reaches centre. Never add an old UART-format fallback.
+
+## Licence
+
+[GPL 3.0](LICENSE) or later. `renode/TypeCI2C.cs` is under [MIT](renode/licenses/MIT.txt).
