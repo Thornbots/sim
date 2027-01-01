@@ -98,9 +98,9 @@ install(PROGRAMS scripts/onnx_armor_inference.py DESTINATION lib/${PROJECT_NAME}
 
 add_executable(bench_world src/bench_world.cpp)
 target_compile_features(bench_world PUBLIC cxx_std_17)
-target_link_libraries(bench_world Eigen3::Eigen panel_renderer)
+target_link_libraries(bench_world Eigen3::Eigen nlohmann_json::nlohmann_json panel_renderer)
 ament_target_dependencies(bench_world
-  rclcpp dji_serial_bridge geometry_msgs nav_msgs rosgraph_msgs sensor_msgs std_msgs std_srvs realsense2_camera_msgs tf2_msgs
+  ament_index_cpp rclcpp dji_serial_bridge geometry_msgs nav_msgs rosgraph_msgs sensor_msgs std_msgs std_srvs realsense2_camera_msgs tf2_msgs
   tf2_ros visualization_msgs)
 install(TARGETS bench_world DESTINATION lib/${PROJECT_NAME})
 
@@ -414,8 +414,8 @@ install(TARGETS auto_explore DESTINATION lib/${PROJECT_NAME})
 add_executable(cv_target_emulator src/cv_target_emulator.cpp)
 target_compile_features(cv_target_emulator PUBLIC cxx_std_17)
 target_include_directories(cv_target_emulator PRIVATE include)
-target_link_libraries(cv_target_emulator Eigen3::Eigen)
-ament_target_dependencies(cv_target_emulator
+target_link_libraries(cv_target_emulator Eigen3::Eigen nlohmann_json::nlohmann_json)
+ament_target_dependencies(cv_target_emulator ament_index_cpp
   dji_serial_bridge geometry_msgs nav_msgs rclcpp sensor_msgs visualization_msgs)
 install(TARGETS cv_target_emulator DESTINATION lib/${PROJECT_NAME})
 
@@ -433,8 +433,9 @@ install(TARGETS depth_camera_emulator
 add_library(detector_standin SHARED src/detector_standin.cpp)
 target_compile_features(detector_standin PUBLIC cxx_std_17)
 target_include_directories(detector_standin PRIVATE include)
-target_link_libraries(detector_standin Eigen3::Eigen gz-transport::core gz-msgs::core)
-ament_target_dependencies(detector_standin
+target_link_libraries(detector_standin Eigen3::Eigen nlohmann_json::nlohmann_json
+  gz-transport::core gz-msgs::core)
+ament_target_dependencies(detector_standin ament_index_cpp
   diagnostic_msgs dji_serial_bridge geometry_msgs rclcpp rclcpp_components rosgraph_msgs
   std_msgs urdf)
 rclcpp_components_register_node(detector_standin
@@ -510,7 +511,7 @@ install(TARGETS lockstep_suite DESTINATION lib/${PROJECT_NAME})
 
 ament_python_install_package(${PROJECT_NAME})
 
-install(DIRECTORY launch urdf meshes world rviz foxglove renode DESTINATION share/${PROJECT_NAME}
+install(DIRECTORY detectors launch urdf meshes world rviz foxglove renode DESTINATION share/${PROJECT_NAME}
   PATTERN "cad" EXCLUDE)
 
 if(BUILD_TESTING)
@@ -529,6 +530,12 @@ if(BUILD_TESTING)
   target_link_libraries(test_detector_standin gz-transport::core gz-msgs::core)
   ament_target_dependencies(test_detector_standin
     class_loader diagnostic_msgs dji_serial_bridge rclcpp rclcpp_components rosgraph_msgs std_msgs)
+  ament_add_gtest(test_detector_stats test/cpp/test_detector_stats.cpp)
+  target_include_directories(test_detector_stats PRIVATE include)
+  target_compile_definitions(test_detector_stats PRIVATE
+    SIM_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(test_detector_stats Eigen3::Eigen nlohmann_json::nlohmann_json)
+  ament_target_dependencies(test_detector_stats ament_index_cpp)
   ament_add_gtest(test_lidar_scan test/cpp/test_lidar_scan.cpp)
   target_include_directories(test_lidar_scan PRIVATE include)
   target_compile_definitions(test_lidar_scan PRIVATE SIM_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")

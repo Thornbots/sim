@@ -244,7 +244,8 @@ SUITE_OPTIONS = {
     'duration', 'log_dir', 'headless', 'projectile_balls', 'armor_hit_blinks', 'firmware_fixes',
     'lockstep', 'pytest_args', 'route_team', 'nav_planner'}
 STACK_ARGS = {
-    'amcl_seed', 'red_delay_s', 'detector_seed', 'detector_noise', 'enable_lidar_tracker',
+    'amcl_seed', 'red_delay_s', 'detector_seed', 'detector_noise', 'detector_stats',
+    'detector_confidence', 'enable_lidar_tracker',
     'lidar_looks', 'firmware_binary', 'foxglove',
     'referee_hud', 'mcb_device_link', 'producer_chains', 'epoch_startup_timeout_s'}
 REFUSED_ARGS = {
@@ -328,6 +329,10 @@ def generate_launch_description():
                     PythonExpression([detector_noise, ' * 0.0036']), value_type=float),
                 'noise_lateral_rad': ParameterValue(
                     PythonExpression([detector_noise, ' * 0.003']), value_type=float),
+                'detector_stats': ParameterValue(
+                    LaunchConfiguration('detector_stats'), value_type=str),
+                'detector_confidence': ParameterValue(
+                    LaunchConfiguration('detector_confidence'), value_type=float),
                 'match_referee': match_referee,
                 'class_ids': [2 if name.startswith('ally') else OPPONENT_CLASS
                               for name in opponents],
@@ -702,6 +707,12 @@ def generate_launch_description():
                               description="detector_standin's detection-noise seed"),
         DeclareLaunchArgument('detector_noise', default_value='false',
                               description='Add the D435-shaped ray noise to detections'),
+        DeclareLaunchArgument('detector_stats', default_value='',
+                              description="imitate this model's measured misses, misread "
+                                          'numbers, corner error and false detections: a name '
+                                          'in detectors/ or a path to score_v6.py --json output'),
+        DeclareLaunchArgument('detector_confidence', default_value='0.35',
+                              description='which threshold of detector_stats to use'),
         DeclareLaunchArgument('enable_lidar_tracker', default_value='false',
                               choices=['true', 'false'],
                               description='Publish lidar robot tracks; they do not hold '

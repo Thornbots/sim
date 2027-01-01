@@ -15,6 +15,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <fstream>
 #include <functional>
 #include <memory>
 #include <string>
@@ -103,6 +104,44 @@ TEST(CvTargetEmulator, WorldHeldHeadOnASpinningChassisSeesAStillTargetStill) {
       EXPECT_NEAR(std::hypot(a.x - b.x, a.y - b.y, a.z - b.z), 0.0, 1e-4);
     }
   }
+}
+
+TEST(CvTargetEmulator, FalseDetectionsArriveWithNoPanelInView) {
+  const std::string base = "/tmp/cv_target_emulator_false_" + std::to_string(getpid());
+  std::ofstream(base + ".json") << R"({"recall": 1.0, "klass": 1.0, "images": 1, "false": 5,
+    "corner_px_mean": 0.5})";
+  auto node = std::make_shared<rclcpp::Node>("cv_target_emulator_false_test");
+  auto root = node->create_publisher<nav_msgs::msg::Odometry>("/sim/raw_odom", 10);
+  auto joints = node->create_publisher<sensor_msgs::msg::JointState>("/sim/raw_joint_states", 10);
+  auto target = node->create_publisher<nav_msgs::msg::Odometry>("/target/ground_truth_odom", 10);
+  size_t seen = 0;
+  auto detections = node->create_subscription<dji_serial_bridge::msg::PanelDetectionArray>(
+      "/cv/panel_detections", 100,
+      [&](dji_serial_bridge::msg::PanelDetectionArray::ConstSharedPtr m) {
+        seen += m->detections.size();
+      });
+  sim::LaunchTree tree({CV_TARGET_EMULATOR_EXE, "--ros-args", "-p",
+                        "detector_stats:=" + base + ".json"}, base + ".log");
+  const auto end = std::chrono::steady_clock::now() + 15s;
+  for (int ms = 0; seen == 0 && std::chrono::steady_clock::now() < end; ms += 10) {
+    const rclcpp::Time stamp(1'000'000'000LL + ms * 1'000'000LL);
+    nav_msgs::msg::Odometry odom;
+    odom.header.stamp = stamp;
+    odom.header.frame_id = "odom";
+    odom.pose.pose.position.z = 0.3;
+    odom.pose.pose.orientation.w = 1.0;
+    root->publish(odom);
+    odom.pose.pose.position.x = -3.0;  // behind the camera
+    target->publish(odom);
+    sensor_msgs::msg::JointState joint;
+    joint.header.stamp = stamp;
+    joint.name = {"headlink", "headpitch"};
+    joint.position = {0.0, 0.0};
+    joints->publish(joint);
+    rclcpp::spin_some(node);
+    std::this_thread::sleep_for(10ms);
+  }
+  EXPECT_GT(seen, 0u) << tree.read_log();
 }
 }  // namespace
 

@@ -249,6 +249,15 @@ def generate_launch_description():
         description='Per-sample probability (0-1) cv_target_emulator drops an '
                     'otherwise-valid detection'
     )
+    cv_detector_stats_arg = DeclareLaunchArgument(
+        'cv_detector_stats', default_value='',
+        description="cv_target_emulator's detector_stats: a name in detectors/ or a path; "
+                    'replaces cv_dropout_probability'
+    )
+    cv_detector_confidence_arg = DeclareLaunchArgument(
+        'cv_detector_confidence', default_value='0.35',
+        description='which threshold of cv_detector_stats to use'
+    )
     cv_publish_latency_s_arg = DeclareLaunchArgument(
         'cv_publish_latency_s', default_value='0.06',
         description='Seconds from sample to publish for a cv_target_emulator '
@@ -609,6 +618,12 @@ def generate_launch_description():
             'dropout_probability': ParameterValue(
                 LaunchConfiguration('cv_dropout_probability'), value_type=float
             ),
+            'detector_stats': ParameterValue(
+                LaunchConfiguration('cv_detector_stats'), value_type=str
+            ),
+            'detector_confidence': ParameterValue(
+                LaunchConfiguration('cv_detector_confidence'), value_type=float
+            ),
             'publish_latency_s': ParameterValue(
                 LaunchConfiguration('cv_publish_latency_s'), value_type=float
             ),
@@ -716,6 +731,8 @@ def generate_launch_description():
         target_spin_hz_arg,
         cv_noise_pos_stddev_arg,
         cv_dropout_probability_arg,
+        cv_detector_stats_arg,
+        cv_detector_confidence_arg,
         cv_panel_stagger_m_arg,
         cv_publish_latency_s_arg,
         cv_camera_latency_s_arg,

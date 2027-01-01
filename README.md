@@ -139,6 +139,14 @@ With a gz window, launcher exits draw balls and credited hits blink the panel
   model on the CPU, run `scripts/image_bench_deps.sh`, then `tools/run_suite.sh tracking cv_source:=images
   model_onnx:=<absolute path>`; it doesn't measure robot latency. They use a 640x480 image; the robot
   streams 960x540. The analytic normal noise uses the 640x480 focal length.
+- `detector_stats:=<name or path>` makes the stand-ins imitate a model's measured scores without running
+  it: missed panels and misread numbers by distance, corner error, and false detections. It works in
+  `tracking` and the `mcb_*` suites (in `sim.launch.py`, the arguments are
+  `cv_detector_stats` and `cv_detector_confidence`). Names are files in `detectors/`; for another model, pass the JSON from model-training's `score_v6.py set --json`.
+  `detector_confidence` picks the threshold. It replaces the dropout and, in `tracking`, the corner
+  noise; camera noise stays as set. The suites' limits were measured without it. Each frame is drawn on
+  its own, so it can't show a panel staying missed for many frames, and blur, lighting and view angle
+  have no effect.
 - The tracking bench's plate normals come from `roi_depth_node`'s solver, for the panel in its
   `armor_geometry.yaml` (`plate_bar_spacing_m`, `plate_bar_length_m` override it), and the node's yaw
   std assumes its `normal_yaw_px_std` (`normal_assumed_px_std` overrides it). Corners get 1 px of noise
