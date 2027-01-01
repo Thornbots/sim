@@ -148,10 +148,13 @@ std::vector<Eigen::Vector3d> load_footprint(const std::string & share)
         {
           points.insert(points.end(), triangle.begin(), triangle.end());
         }
-      } else if (const auto * sphere = geometry->FirstChildElement("sphere")) {
-        const double r = sphere->DoubleAttribute("radius");
+      } else if (const auto * cylinder = geometry->FirstChildElement("cylinder")) {
+        const double r = cylinder->DoubleAttribute("radius");
+        const double half = cylinder->DoubleAttribute("length") / 2;
         for (int i = 0; i < 24; ++i) {
-          points.push_back({r * std::cos(i * M_PI / 12), r * std::sin(i * M_PI / 12), 0});
+          for (const double z : {-half, half}) {
+            points.push_back({r * std::cos(i * M_PI / 12), r * std::sin(i * M_PI / 12), z});
+          }
         }
       } else if (const auto * box = geometry->FirstChildElement("box")) {
         Eigen::Vector3d size;

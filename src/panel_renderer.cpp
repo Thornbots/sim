@@ -31,12 +31,16 @@ constexpr double kHalfWidth = 0.005;
 constexpr double kFaceHalfWidth = (0.1258 - 0.012) / 2;
 constexpr double kFaceHalfHeight = 0.115 / 2;
 
-constexpr std::array<std::array<unsigned char, 7>, 4> kGlyphs{{
+constexpr std::array<std::array<unsigned char, 7>, 6> kGlyphs{{
   {{4, 12, 4, 4, 4, 4, 14}},
   {{14, 17, 1, 2, 4, 8, 31}},
   {{30, 1, 1, 14, 1, 1, 30}},
-  {{15, 16, 16, 14, 1, 1, 30}}
+  {{15, 16, 16, 14, 1, 1, 30}},
+  {{2, 6, 10, 18, 31, 2, 2}},
+  {{31, 1, 2, 4, 8, 8, 8}}
 }};
+// Rows of kGlyphs by class: 1, 2, 3, S on the 2026 sticker and 1, 4, 3, 7 on the 2027 panel.
+constexpr std::array<int, 4> kStickerGlyph{0, 1, 2, 3}, kDotMatrixGlyph{0, 4, 2, 5};
 
 bool glyph(double x, double y, int kind, bool dots)
 {
@@ -187,8 +191,9 @@ PanelImage render_panels(const PanelCamera & camera, const std::vector<RenderPan
           image.rgb8[rgb + 2] = channel(value * 1.15);
         }
         if (face) {
-          const bool lit = glyph(f.x(), f.y(), panel.class_id % 4,
-            panel.face == PanelFace::DotMatrix);
+          const bool dots = panel.face == PanelFace::DotMatrix;
+          const bool lit = glyph(f.x(), f.y(),
+            (dots ? kDotMatrixGlyph : kStickerGlyph)[panel.class_id % 4], dots);
           const double value = lit ? 225 : 17;
           image.rgb8[rgb] = channel(value);
           image.rgb8[rgb + 1] = channel(value);

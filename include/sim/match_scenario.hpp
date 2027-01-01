@@ -33,7 +33,7 @@ constexpr double kRouteAccel = 2.0, kRouteSpeed = 2.0;
 constexpr double kMatchParkDurationS = 0.5;
 constexpr Point kCenter{0.6, -1.8};
 constexpr double kCenterZoneY = -2.3, kCenterHalfWidth = 1.8, kCenterHalfHeight = 1.0;
-constexpr double kSpinRadius = 0.42, kSquareHalf = 0.32;
+constexpr double kSpinRadius = 0.42, kSquareHalf = 0.30;
 bool in_center_zone(double x, double y);
 double leg_duration(double length, double speed = kRouteSpeed,
                     double accel = kRouteAccel);

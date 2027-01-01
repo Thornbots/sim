@@ -34,10 +34,10 @@ double gap(double x, double y, double pitch = 0.0)
            Eigen::AngleAxisd(pitch, Eigen::Vector3d::UnitX())))).distance;
 }
 
-TEST(FieldClearance, MeasuresFromTheWheelsToTheCentralWall)
+TEST(FieldClearance, MeasuresFromTheArmorRingToTheCentralWall)
 {
-  EXPECT_NEAR(gap(0.55, 0.0), 0.123, 0.003);
-  EXPECT_LT(gap(0.42, 0.0), sim::field::kContactMargin);
+  EXPECT_NEAR(gap(0.55, 0.0), 0.167, 0.003);
+  EXPECT_LT(gap(0.39, 0.0), sim::field::kContactMargin);
   EXPECT_EQ(gap(0.2, 0.0), 0.0);
 }
 
@@ -75,7 +75,7 @@ TEST(FieldClearance, TheBucketIsAWallOnlyWithThePlanningMap)
   const sim::field::ClearanceMap plain(SIM_SOURCE_DIR);
   EXPECT_EQ(added.clearance(at(0.0, -3.0)).distance, 0.0);
   EXPECT_GT(plain.clearance(at(0.0, -3.0)).distance, 0.1);
-  EXPECT_NEAR(added.clearance(at(0.0, -2.4)).distance, 0.16, 0.05);
+  EXPECT_NEAR(added.clearance(at(0.0, -2.4)).distance, 0.20, 0.05);
 }
 
 TEST(FieldClearance, ZonesDependOnTheTeamAndAreNoWalls)
