@@ -142,3 +142,11 @@ def test_the_real_panel_can_differ_from_the_one_the_node_assumes(monkeypatch):
         0.1309, 0.0596)
     with pytest.raises(RuntimeError, match='both'):
         _bench_world(monkeypatch, plate_real_bar_length_m='0.0596')
+
+
+def test_detector_stats_reach_bench_world(monkeypatch):
+    assert _bench_world(monkeypatch)['detector_stats'] == ''
+    world = _bench_world(monkeypatch, detector_stats='yolo26s_26_midseason_v5',
+                         detector_confidence='0.25')
+    assert (world['detector_stats'], world['detector_confidence']) == (
+        'yolo26s_26_midseason_v5', 0.25)

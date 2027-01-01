@@ -38,6 +38,7 @@
 #include <std_msgs/msg/header.hpp>
 #include <urdf/model.h>
 
+#include "sim/detector_stats.hpp"
 #include "sim/panel_view.hpp"
 
 namespace sim
@@ -111,6 +112,11 @@ public:
     depth_coeff_ = declare_parameter("noise_depth_range_coeff", 0.0);
     lateral_rad_ = declare_parameter("noise_lateral_rad", 0.0);
     seed_ = static_cast<uint64_t>(declare_parameter("seed", 0));
+    const auto stats = declare_parameter("detector_stats", std::string());
+    const double confidence = declare_parameter("detector_confidence", 0.35);
+    if (!stats.empty()) {
+      stats_ = load_detector_stats(stats, confidence);
+    }
     const int w = declare_parameter("image_width", 640);
     const int h = declare_parameter("image_height", 480);
     const double f = w / 2.0 / std::tan(declare_parameter("horizontal_fov", 1.5184) / 2.0);
@@ -199,6 +205,7 @@ public:
   }
 
 private:
+  static constexpr uint64_t kStatsSalt = 0x5d1f00d5ULL;
   static constexpr size_t kMaxPending = 10;
   static constexpr size_t kMaxHistory = 250;  // 1 s at gz's 250 Hz
 
@@ -378,7 +385,18 @@ private:
         {
           continue;
         }
-        const Eigen::Vector3d shift = ray_noise(centre, stamp.nanoseconds(), i, panel);
+        Eigen::Vector3d shift = ray_noise(centre, stamp.nanoseconds(), i, panel);
+        int class_id = static_cast<int>(class_ids_[i]);
+        if (stats_) {
+          std::mt19937_64 rng(
+            noise_key(seed_ ^ kStatsSalt, i, stamp.nanoseconds(), panel));
+          const auto draw = draw_detection(*stats_, centre.norm(), class_id, rng);
+          if (!draw.found) {
+            continue;
+          }
+          class_id = draw.class_id;
+          shift += shift_bearing(centre, draw.centre_rad()) - centre;
+        }
         dji_serial_bridge::msg::PanelDetection d;
         d.header = out.header;
         const auto corners = panel_corners(camera_T_panel, panel_w_, panel_h_);
@@ -388,7 +406,20 @@ private:
         d.center = to_point(centre + shift);
         d.depth_m = static_cast<float>(centre.x() + shift.x());
         d.confidence = static_cast<float>(score_);
-        d.class_id = static_cast<int32_t>(class_ids_[i]);
+        d.class_id = class_id;
+        out.detections.push_back(d);
+      }
+    }
+    if (stats_ && !(hidden_from >= 0 && stamp.seconds() >= hidden_from)) {
+      std::mt19937_64 rng(noise_key(seed_ ^ kStatsSalt, theirs.size(), stamp.nanoseconds()));
+      const double hfov = 2.0 * std::atan(k_.width / (2.0 * k_.fx));
+      const double vfov = 2.0 * std::atan(k_.height / (2.0 * k_.fy));
+      for (const auto & wrong : draw_false_detections(*stats_, rng)) {
+        dji_serial_bridge::msg::PanelDetection d;
+        d.header = out.header;
+        fill_false_detection(d, false_position(wrong, hfov, vfov), panel_w_, panel_h_);
+        d.confidence = static_cast<float>(score_);
+        d.class_id = wrong.class_id;
         out.detections.push_back(d);
       }
     }
@@ -428,6 +459,7 @@ private:
   std::vector<int64_t> class_ids_;
   double half_angle_, score_, depth_coeff_, lateral_rad_, max_range_;
   Intrinsics k_;
+  std::optional<DetectorStats> stats_;
   uint64_t seed_ = 0;
   Eigen::Isometry3d head_pitch_T_camera_;
   std::vector<Eigen::Isometry3d> root_T_panels_;

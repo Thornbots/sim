@@ -124,6 +124,8 @@ def _stack(context):
                  'image_height': int(cfg['image_height']),
                  'image_observer_ack_topic': cfg['image_observer_ack_topic']}
                 if cfg['cv_source'] == 'images' else {}),
+             'detector_stats': cfg['detector_stats'],
+             'detector_confidence': float(cfg['detector_confidence']),
              'face_variant': cfg['face_variant'],
              'normal_model': cfg['normal_model'],
              'normal_keypoint_px_std': float(cfg['normal_keypoint_px_std']),
@@ -239,6 +241,12 @@ def generate_launch_description():
     args = [
         DeclareLaunchArgument('cv_source', default_value='emulator',
                               choices=['emulator', 'images']),
+        DeclareLaunchArgument('detector_stats', default_value='',
+                              description="imitate this model's measured misses, misread "
+                                          'numbers, corner error and false detections: a name '
+                                          'in detectors/ or a path to score_v6.py --json output'),
+        DeclareLaunchArgument('detector_confidence', default_value='0.35',
+                              description='which threshold of detector_stats to use'),
         DeclareLaunchArgument('image_horizontal_fov', default_value='1.204277',
                               description='images camera horizontal field of view (radians)'),
         DeclareLaunchArgument('image_observer_ack_topic', default_value='',
