@@ -110,7 +110,7 @@ TEST(McbDebugBag, FirmwareBytesSurviveBridgeAndMcap)
   const double flood_seconds = std::chrono::duration<double>(
     std::chrono::steady_clock::now() - flood_start).count();
   executor.spin_some();
-  EXPECT_NEAR(static_cast<double>(poses - first_poses), 540.0, 5.0);
+  EXPECT_NEAR(static_cast<double>(poses - first_poses), 600.0, 5.0);
   EXPECT_NEAR(static_cast<double>(refs - first_refs), 60.0, 2.0);
   EXPECT_GT(blobs.size() - first_blobs, 200u);
   for (const auto & blob : blobs) {
@@ -135,7 +135,7 @@ TEST(McbDebugBag, FirmwareBytesSurviveBridgeAndMcap)
     EXPECT_GT(rclcpp::Time(blob.header.stamp).nanoseconds(), 0);
     ++recorded;
   }
-  EXPECT_GT(recorded_poses, 540u);
+  EXPECT_GT(recorded_poses, 600u);
   EXPECT_GT(recorded_refs, 60u);
   EXPECT_GT(recorded, 200u) << recorder.read_log();
   std::cout << "debug bag=" << directory << " recorded=" << recorded
