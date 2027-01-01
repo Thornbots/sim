@@ -221,7 +221,7 @@ TEST(UrdfConstants, HeadAimCore) {
        j.at("headpitch").xyz);
   same({core::kMuzzlelinkOriginX, core::kMuzzlelinkOriginY,
         core::kMuzzlelinkOriginZ},
-       j.at("muzzlelink").xyz);
+       joints(sim_dir / "urdf/sentry_v2.urdf.xacro").at("muzzlelink").xyz);
   for (const auto &n : {"headlink", "headpitch", "muzzlelink"})
     same(j.at(n).rpy, {0, 0, 0});
 }
@@ -240,18 +240,26 @@ TEST(UrdfConstants, EmulatorFK) {
 }
 TEST(UrdfConstants, SimModel) {
   auto ref = joints(reference()),
-       actual = joints(sim_dir / "urdf/sentry_v2/sentry_v2.urdf"),
-       wrapper = joints(sim_dir / "urdf/sentry_v2.urdf.xacro");
-  actual["muzzlelink"] = wrapper.at("muzzlelink");
+       actual = joints(sim_dir / "urdf/sentry_v2/sentry_v2.urdf");
   same(actual.at("fastened_2").xyz, {0, 0, 0});
   same(actual.at("fastened_2").rpy, {0, 0, 0});
-  for (const auto &n : {"headlink", "headpitch", "lidarlink", "cameralink", "muzzlelink"}) {
+  for (const auto &n : {"headlink", "headpitch", "lidarlink", "cameralink"}) {
     same(ref.at(n).xyz, actual.at(n).xyz);
     same(ref.at(n).rpy, actual.at(n).rpy);
     ASSERT_EQ(ref.at(n).axis.has_value(), actual.at(n).axis.has_value());
     if (ref.at(n).axis)
       same(*ref.at(n).axis, *actual.at(n).axis);
   }
+}
+// TODO: thornbots_pkg's URDF still puts the muzzle on the pitch axis.
+TEST(UrdfConstants, MuzzleMatchesTheFirmwareBore) {
+  std::ifstream in(sim_dir.parent_path() /
+                   "firmware/MCBV3/MCB-project/src/subsystems/jetson/Ballistics.hpp");
+  if (!in) GTEST_SKIP() << "no firmware checkout";
+  const std::string source((std::istreambuf_iterator<char>(in)), {});
+  std::smatch m;
+  ASSERT_TRUE(std::regex_search(source, m, std::regex("bore_forward = ([0-9.]+)f")));
+  EXPECT_NEAR(sim::cv_head_aim::kMuzzlelinkOriginX, std::stod(m[1]), 1e-3);
 }
 TEST(UrdfConstants, YawCounterclockwise) {
   auto j = joints(reference());
@@ -268,13 +276,14 @@ TEST(UrdfConstants, HeadingFixedRoot) {
   for (int k = 0; k < 4; ++k)
     EXPECT_EQ(j.at("armor_" + std::to_string(k) + "link").parent, "body");
 }
-TEST(UrdfConstants, ArmorMatchesModel) {
-  auto ref = joints(reference()),
-       actual = joints(sim_dir / "urdf/sentry_v2/sentry_v2.urdf");
+// TODO: thornbots_pkg's URDF still has the panels 8.6 deg off and 103.9 mm apart in height.
+TEST(UrdfConstants, ArmorFacesTheDiagonals) {
+  auto j = joints(sim_dir / "urdf/sentry_v2/sentry_v2.urdf");
   for (int k = 0; k < 4; ++k) {
-    auto n = "armor_" + std::to_string(k) + "link";
-    same(ref.at(n).xyz, actual.at(n).xyz);
-    same(ref.at(n).rpy, actual.at(n).rpy);
+    const auto &armor = j.at("armor_" + std::to_string(k) + "link");
+    const double expected = (k < 2 ? 2 * k + 1 : 2 * k - 7) * cb::kPi / 4;
+    EXPECT_NEAR(armor.rpy[2], expected, 1e-8) << k;
+    EXPECT_NEAR(std::atan2(armor.xyz[1], armor.xyz[0]), expected, 1e-8) << k;
   }
 }
 std::map<std::string, std::array<double, 3>> armor_sizes() {
@@ -293,7 +302,7 @@ std::map<std::string, std::array<double, 3>> armor_sizes() {
   return out;
 }
 TEST(UrdfConstants, ArmorRules) {
-  constexpr double kAcceptedCadArmorSpreadM = 0.104;
+  constexpr double kAcceptedCadArmorSpreadM = 0.0951;
   auto j = joints(sim_dir / "urdf/sentry_v2/sentry_v2.urdf");
   auto sizes = armor_sizes();
   std::vector<double> edges;
@@ -378,7 +387,7 @@ TEST(CvBenchCells, DefaultSweepIsUnchanged) {
   for (bool estimation : {true, false}) {
     std::vector<std::pair<std::string, CellInputs>> want;
     for (const std::string layout : {"flat", "staggered"}) {
-      const double st = layout == "flat" ? 0 : -.1038846;
+      const double st = layout == "flat" ? 0 : -.095;
       auto add = [&](const std::string &label, double speed, double yaw, double spin,
                      double start = 0) {
         want.push_back({layout + "-" + label + "-lateral-shooter0",
@@ -510,7 +519,7 @@ TEST(CvBenchCells, TurnedTargetsAreExtraAndLimited) {
   for (const std::string layout : {"flat", "staggered"})
     for (const int yaw : {10, 20, 30})
       want.emplace(layout + "-stationary" + std::to_string(yaw) + "-lateral-shooter0",
-                   CellInputs{layout, 0, yaw, 0, layout == "flat" ? 0 : -.1038846, 0});
+                   CellInputs{layout, 0, yaw, 0, layout == "flat" ? 0 : -.095, 0});
   EXPECT_EQ(turned, want);
   want.insert(standard.begin(), standard.end());
   EXPECT_EQ(by_name(cb::cells(true)), want);

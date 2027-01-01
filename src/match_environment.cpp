@@ -632,13 +632,15 @@ private:
       yaw += noise.gauss(0.015);
       pitch += noise.gauss(0.015);
       if (deterministic_) {
-        head_targets_[name] = {yaw, std::clamp(pitch, -0.6, 0.6)};
+        head_targets_[name] = {yaw, std::clamp(
+            pitch, sim::cv_head_aim::kPitchLower, sim::cv_head_aim::kPitchUpper)};
       } else {
         gz::msgs::Double yaw_message;
         yaw_message.set_data(yaw);
         head_commands_.at(name)[0].Publish(yaw_message);
         gz::msgs::Double pitch_message;
-        pitch_message.set_data(std::clamp(pitch, -0.6, 0.6));
+        pitch_message.set_data(std::clamp(
+            pitch, sim::cv_head_aim::kPitchLower, sim::cv_head_aim::kPitchUpper));
         head_commands_.at(name)[1].Publish(pitch_message);
       }
       if (!center_ready_) {
